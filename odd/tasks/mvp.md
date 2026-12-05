@@ -59,7 +59,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - Basic limits: body ≤ 4 KB, ≤ 30 groups per player, ≤ 50 members per group, simple per-IP rate limit.
 
 ## Tasks
-- [ ] T01 Generator + logical solver + graded level packs (`tools/`, `public/levels/`), with node tests.
+- [x] T01 Generator + logical solver + graded level packs (`tools/`, `public/levels/`), with node tests.
 - [ ] T02 Game client: board, interactions, art, animations, sound, haptics, progression, daily,
       friends screens, challenge links, PWA (manifest, SW, icons).
 - [x] T03 Server API + persistence + Dockerfile + node tests.
@@ -72,7 +72,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 
 ## Checks
 - TDD: off (no project config, no user choice). Runner: `node --test`.
-- T01: `node --test tools/` green; every shipped level verified unique by the solver.
+- T01: `node --test tools/*.test.mjs` green (Node 24 rejects a bare dir); every shipped level verified unique by the solver.
 - T02: headless Chromium at 390×844 phone viewport: menu, board, win screen render; no console errors.
 - T03: `node --test server.test.mjs` green.
 - Delivery: feature branch `feat/mvp`; deploy follows that branch.
@@ -87,6 +87,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - 2026-12-05: project created, plan written.
 
 - T03 done: f595e94, `node --test server.test.mjs` 14/14 (writer + parent re-run).
+- T01 done: e5e5233, 200 campaign + 400 daily levels, all unique and logically solvable; `node --test tools/*.test.mjs` 8/8 (parent re-run). Generation ~4 min on the Pi.
 
 ## Next step
 Launch T01–T03 writers.
