@@ -1,5 +1,5 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
-import { parseLevel, violations, isSolved, relatedCells, colorRegions, boundaries, missingRegions } from './rules.js';
+import { parseLevel, violations, isSolved, relatedCells, boundaries, missingRegions } from './rules.js';
 import { catEl, setExpr, FABRICS, shade } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced } from './fx.js';
@@ -9,9 +9,6 @@ const EMPTY = 0;
 const STITCH = 1;
 const CAT = 2;
 const AUTO = 3; // stitch placed by the "cruces automáticas" option
-
-// fabrics that read as nearly the same colour: peach/apricot, lilac/heather, mint/aqua/sage, rose/peach
-const SIMILAR = { 0: [7, 5], 7: [0, 1], 4: [9], 9: [4], 2: [8, 6], 8: [2, 6, 3], 6: [2, 8], 5: [0], 1: [7], 3: [8] };
 
 const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (x >>> 13)) * 1274126177; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
@@ -60,12 +57,14 @@ export class Board {
     board.className = 'board';
     board.style.setProperty('--n', n);
     board.setAttribute('role', 'grid');
-    const offset = [...raw.id].reduce((a, c) => a + c.charCodeAt(0), 0) % FABRICS.length;
-    const colors = colorRegions(n, reg, FABRICS.length, offset, SIMILAR);
-    colors.forEach((c, k) => {
-      board.style.setProperty(`--c${k}`, FABRICS[c]);
-      board.style.setProperty(`--d${k}`, shade(FABRICS[c], 0.5));
-    });
+    // one distinct fabric per region, shuffled with a fixed per-level seed (stable across reloads)
+    const seed = [...raw.id].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const order = FABRICS.map((_, i) => i).sort((x, y) => hash(x, seed) - hash(y, seed));
+    for (let k = 0; k < n; k++) {
+      board.style.setProperty(`--c${k}`, FABRICS[order[k]]);
+      board.style.setProperty(`--d${k}`, shade(FABRICS[order[k]], 0.5));
+    }
+    board.style.setProperty('--seam', n >= 9 ? '2.2px' : n >= 8 ? '2.6px' : '3px');
     for (let i = 0; i < n * n; i++) {
       const k = reg[i];
       const cell = document.createElement('div');

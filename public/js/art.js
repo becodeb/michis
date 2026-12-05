@@ -194,7 +194,7 @@ export function iconEl(name, cls = '') {
 }
 
 // ---- fabric palette ----
-export const FABRICS = ['#FFB8A1', '#FFE38A', '#A8E6C3', '#9FD3F5', '#C9B6F2', '#F7B2CF', '#CFE3A0', '#FFD0A0', '#96E3DF', '#D8CFEA'];
+export const FABRICS = ['#FF8F80', '#FFD35A', '#7FDBA6', '#7CC4F4', '#B9A0F2', '#F79BCB', '#C6E27A', '#FFB067', '#63D4CA', '#E6CFA6'];
 
 /** Darker, richer shade of a hex colour (same hue, lower lightness, a touch more saturation). */
 export function shade(hex, f) {
