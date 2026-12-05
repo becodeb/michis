@@ -68,6 +68,8 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T06 Visual redesign after owner feedback (2026-12-05): light theme, flat soft tiles with gaps (replaces the quilt/seam concept), white brush X that draws lifted with a shadow and settles with a wooden tock, face-only cats with idle/pop animations.
 - [x] T07 New controls (owner request 2026-12-05): tap = X / remove X / remove cat, double tap = cat (one undo step), axis-locked drag painting from an empty cell. 338d380.
 - [x] T08 Cache-busting: Cloudflare served stale JS to real browsers even after purge-by-URL. Server computes BUILD (hash of public/), serves `/v/<BUILD>/...` immutable, templates index.html and sw.js. 2c22c45.
+- [ ] T09 Dark mode (owner request 2026-12-05): system-following theme + Automático/Claro/Oscuro setting.
+- [ ] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
