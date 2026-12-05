@@ -1,0 +1,2 @@
+// Dev fixture: hand-verified unique-solution levels used until levels/campaign.json exists.
+export default {"version":1,"levels":[{"id":"f001","n":5,"regions":"bbaaabbddcddddcddddcedddc","solution":[3,1,4,2,0],"difficulty":1},{"id":"f002","n":5,"regions":"aabbbdbbbbddbecddeeeeeeee","solution":[0,2,4,1,3],"difficulty":2},{"id":"f003","n":6,"regions":"baaaadbdaaadbdcdddbdddddbeeddfeeeddf","solution":[3,0,2,4,1,5],"difficulty":3},{"id":"f004","n":8,"regions":"aadddddbcadddddbcdddddddddddddddddddeddfddghhhffddgghhhhhhhhhhhh","solution":[1,7,0,2,4,6,3,5],"difficulty":4}]};
