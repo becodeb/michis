@@ -1,5 +1,11 @@
-// Deterministic level generator. Usage: node tools/gen-levels.mjs [--seed 1]
-import { writeFileSync, mkdirSync } from 'node:fs';
+// Deterministic level generator.
+// node tools/gen-levels.mjs [--seed 1] [--endless 2000] [--jobs N] [--pools DIR]  (generate shards + build)
+// node tools/gen-levels.mjs build --pools DIR   (rebuild from existing shards)
+// daily.json is not regenerated; it is only read to avoid duplicates.
+import { writeFileSync, readFileSync, readdirSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { cpus, tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { countSolutions, logicalSolve, grade } from './solver.mjs';
@@ -160,14 +166,15 @@ function singletons(n, regions) {
   return Object.values(cnt).filter((v) => v === 1).length;
 }
 
-/** Generates a pool of unique, logically solvable boards of one size. */
-function generatePool(n, target, rnd, maxMs) {
+/**
+ * Generates `count` unique, logically solvable boards of size n.
+ * Count-based (no clock) so the output depends only on (n, count, seed).
+ */
+export function generatePool(n, count, seed) {
+  const rnd = mulberry32(seed);
   const pool = [];
   const seen = new Set();
-  const t0 = Date.now();
-  let tries = 0;
-  while (pool.length < target && Date.now() - t0 < maxMs) {
-    tries++;
+  for (let tries = 0; pool.length < count && tries < count * 200; tries++) {
     const sol = randomSolution(n, rnd);
     const regions = makeUnique(n, sol, rnd, n * n * 40);
     if (!regions || seen.has(regions) || singletons(n, regions) > MAX_SINGLETONS(n)) continue;
@@ -175,107 +182,209 @@ function generatePool(n, target, rnd, maxMs) {
     const res = logicalSolve(n, regions);
     if (!res.solved) continue;
     seen.add(regions);
-    pool.push({ n, regions, solution: sol, difficulty: grade(res), maxTechnique: res.maxTechnique, steps: res.steps.length });
+    pool.push({ n, regions, solution: sol, difficulty: grade(res), maxTechnique: res.maxTechnique });
   }
-  pool.sort((a, b) => a.difficulty - b.difficulty || (a.regions < b.regions ? -1 : 1));
-  process.stderr.write(`  pool n=${n}: ${pool.length}/${target} from ${tries} tries in ${((Date.now() - t0) / 1000).toFixed(1)}s\n`);
   return pool;
 }
 
-/** Picks `k` evenly spaced items from sorted[lo..hi) (fractions of the pool). */
-function pickSpread(sorted, lo, hi, k, taken) {
-  const a = Math.floor(lo * sorted.length);
-  const b = Math.max(a + k, Math.floor(hi * sorted.length));
-  const slice = sorted.slice(a, b).filter((x) => !taken.has(x));
-  if (slice.length < k) throw new Error(`pool too small: need ${k}, have ${slice.length}`);
-  const out = [];
-  for (let j = 0; j < k; j++) out.push(slice[Math.round((j * (slice.length - 1)) / (k - 1))]);
-  for (const x of out) taken.add(x);
-  return out;
-}
-
-const CHAPTERS = [
-  { n: 5, band: [0, 0.45] },
-  { n: 6, band: [0, 0.5] },
-  { n: 6, band: [0.5, 1] },
-  { n: 7, band: [0, 0.5] },
-  { n: 7, band: [0.5, 1] },
-  { n: 8, band: [0, 0.5] },
-  { n: 8, band: [0.5, 1] },
-  { n: 9, band: [0, 0.5] },
-  { n: 9, band: [0.5, 1] },
-  { n: 10, band: [0.1, 1] },
+// ---- Layout ----------------------------------------------------------------
+// Campaign: one chapter per size. `techs` = how many levels need each hardest technique.
+const CAMPAIGN = [
+  { n: 5, techs: { 2: 3, 3: 1 } },
+  { n: 6, techs: { 3: 4, 4: 2 } },
+  { n: 7, techs: { 3: 4, 4: 5, 5: 1 } },
+  { n: 8, techs: { 3: 2, 4: 5, 5: 8 } },
+  { n: 9, techs: { 3: 2, 4: 5, 5: 18 } },
 ];
-const POOL_SIZE = { 5: 80, 6: 160, 7: 220, 8: 260, 9: 320, 10: 160 };
-const DAILY_TAKE = { 7: 130, 8: 135, 9: 135 };
+
+/** Shard plan for a run: [{n, count, seed}], sized from the endless length. */
+export function shardPlan(seed, endless) {
+  const need9 = Math.round(endless * 0.4);
+  const need10 = endless - need9;
+  const plan = [];
+  const add = (n, total, per) => {
+    for (let s = 0, left = total; left > 0; s++, left -= per) plan.push({ n, count: Math.min(per, left), seed: seed * 100003 + n * 1009 + s });
+  };
+  add(5, 80, 80);
+  add(6, 600, 300);
+  add(7, 800, 400);
+  add(8, 800, 400);
+  add(9, Math.ceil(need9 * 1.9) + 60, 150);
+  add(10, Math.ceil(need10 * 1.9), 110);
+  return plan;
+}
 
 const round2 = (x) => Math.round(x * 100) / 100;
 const toLevel = (id, l) => ({ id, n: l.n, regions: l.regions, solution: l.solution, difficulty: round2(l.difficulty) });
+const gz = (file) => gzipSync(readFileSync(file)).length;
 
 function writeJson(file, levels) {
   const body = levels.map((l) => JSON.stringify(l)).join(',\n');
   writeFileSync(file, `{"version":1,"levels":[\n${body}\n]}\n`);
 }
 
-function main() {
-  const argSeed = process.argv.indexOf('--seed');
-  const seed = argSeed > 0 ? Number(process.argv[argSeed + 1]) : 1;
-  const maxMs = Number(process.env.POOL_MS || 420000);
-  const t0 = Date.now();
+/** Picks k items from the sorted array with quantiles spread over [0, hi]; k=1 takes the easiest. */
+function pickTier(sorted, hi, k, taken) {
+  const avail = sorted.filter((x) => !taken.has(x));
+  const top = Math.max(k, Math.floor(hi * avail.length));
+  if (avail.length < k) throw new Error(`pool too small: need ${k}, have ${avail.length}`);
+  const slice = avail.slice(0, top);
+  const out = [];
+  for (let j = 0; j < k; j++) out.push(slice[k === 1 ? 0 : Math.round((j * (slice.length - 1)) / (k - 1))]);
+  for (const x of out) taken.add(x);
+  return out;
+}
+
+function pickEndless(pools, E, seed, taken) {
+  const rnd = mulberry32(seed * 31337 + 7);
+  const sizes = [];
+  for (let i = 0; i < E; i++) {
+    const last = sizes.slice(-3);
+    let size = rnd() < 0.4 ? 9 : 10;
+    if (last.length === 3 && last.every((s) => s === last[0])) size = last[0] === 9 ? 10 : 9;
+    sizes.push(size);
+  }
+  const used = { 9: new Uint8Array(pools[9].length), 10: new Uint8Array(pools[10].length) };
+  for (const n of [9, 10]) pools[n].forEach((l, i) => taken.has(l) && (used[n][i] = 1));
+  const out = [];
+  let prevHard = false;
+  for (let i = 0; i < E; i++) {
+    const t = i / (E - 1);
+    let noise = (rnd() - 0.45) * (0.45 + 0.2 * t);
+    if (prevHard) noise = -(0.08 + rnd() * 0.17);
+    prevHard = noise > 0.1;
+    const q = Math.min(0.995, Math.max(0.03, 0.3 + 0.5 * t + noise));
+    const n = sizes[i];
+    const arr = pools[n];
+    const target = Math.round(q * (arr.length - 1));
+    let pick = -1;
+    for (let d = 0; d < arr.length && pick < 0; d++) {
+      if (target - d >= 0 && !used[n][target - d]) pick = target - d;
+      else if (target + d < arr.length && !used[n][target + d]) pick = target + d;
+    }
+    if (pick < 0) throw new Error(`endless pool for ${n}x${n} exhausted`);
+    used[n][pick] = 1;
+    out.push(arr[pick]);
+  }
+  return out;
+}
+
+function build(dir, seed, endless) {
   const pools = {};
-  for (const n of Object.keys(POOL_SIZE).map(Number)) {
-    pools[n] = generatePool(n, POOL_SIZE[n], mulberry32(seed * 1000 + n), maxMs);
-  }
-  const taken = new Set();
-  const campaign = [];
-  const chapterSummary = [];
-  CHAPTERS.forEach((ch, idx) => {
-    const picked = pickSpread(pools[ch.n], ch.band[0], ch.band[1], 20, taken).sort((a, b) => a.difficulty - b.difficulty);
-    picked.forEach((l, j) => campaign.push(toLevel(`c${String(idx * 20 + j + 1).padStart(3, '0')}`, l)));
-    chapterSummary.push({ ch: idx + 1, n: ch.n, picked });
-  });
-  // Chapter 1 opens with three T1/T2-only boards.
-  for (let j = 0; j < 3; j++) {
-    const l = chapterSummary[0].picked[j];
-    if (l.maxTechnique > 2) throw new Error(`c00${j + 1} needs technique ${l.maxTechnique}; enlarge the 5x5 pool`);
-  }
-  // Daily pack: harder half of what is left of each size, spread over the range.
-  let daily = [];
-  for (const n of [7, 8, 9]) {
-    const rest = pools[n].filter((l) => !taken.has(l));
-    daily.push(...pickSpread(rest, 0.25, 1, DAILY_TAKE[n], new Set()));
-  }
-  const rnd = mulberry32(seed * 7919 + 13);
-  for (let i = daily.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [daily[i], daily[j]] = [daily[j], daily[i]];
-  }
-  const sortedD = daily.map((l) => l.difficulty).sort((a, b) => a - b);
-  const veryHard = sortedD[Math.floor(sortedD.length * 0.85)];
-  const isHard = (l) => l.difficulty >= veryHard;
-  for (let i = 1; i < daily.length; i++) {
-    if (isHard(daily[i]) && isHard(daily[i - 1])) {
-      let j = i + 1;
-      while (j < daily.length && isHard(daily[j])) j++;
-      if (j < daily.length) [daily[i], daily[j]] = [daily[j], daily[i]];
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+  const dailyRegions = new Set(JSON.parse(readFileSync(join(OUT_DIR, 'daily.json'), 'utf8')).levels.map((l) => l.regions));
+  const seen = new Set(dailyRegions);
+  for (const f of files) {
+    for (const l of JSON.parse(readFileSync(join(dir, f), 'utf8'))) {
+      if (seen.has(l.regions)) continue;
+      seen.add(l.regions);
+      (pools[l.n] ||= []).push(l);
     }
   }
-  writeJson(join(OUT_DIR, 'campaign.json'), campaign);
-  writeJson(join(OUT_DIR, 'daily.json'), daily.map((l, i) => toLevel(`d${String(i + 1).padStart(3, '0')}`, l)));
+  for (const n of Object.keys(pools)) pools[n].sort((a, b) => a.difficulty - b.difficulty || (a.regions < b.regions ? -1 : 1));
 
-  console.log('\nch  n   min    avg    max    techniques (count of levels by hardest technique)');
-  for (const { ch, n, picked } of chapterSummary) {
-    const d = picked.map((l) => l.difficulty);
-    const techs = {};
-    for (const l of picked) techs[`T${l.maxTechnique}`] = (techs[`T${l.maxTechnique}`] || 0) + 1;
-    const avg = d.reduce((a, b) => a + b, 0) / d.length;
-    console.log(`${String(ch).padStart(2)}  ${String(n).padStart(2)}  ${d[0].toFixed(2)}  ${avg.toFixed(2)}  ${d[d.length - 1].toFixed(2)}  ${JSON.stringify(techs)}`);
+  const taken = new Set();
+  const campaign = [];
+  const ladders = [];
+  CAMPAIGN.forEach((ch, idx) => {
+    const tiers = Object.keys(ch.techs).map(Number).sort();
+    let picked = [];
+    tiers.forEach((tech, ti) => {
+      const tierPool = pools[ch.n].filter((l) => l.maxTechnique === tech);
+      const hi = ti === tiers.length - 1 ? 0.9 : 0.5;
+      picked.push(...pickTier(tierPool, hi, ch.techs[tech], taken));
+    });
+    picked.sort((a, b) => a.difficulty - b.difficulty);
+    ladders.push(picked);
+    campaign.push(...picked);
+  });
+  if (campaign[0].maxTechnique > 2 || campaign[1].maxTechnique > 2) throw new Error('c001/c002 must be T1/T2');
+  const levels = campaign.map((l, i) => toLevel(`c${String(i + 1).padStart(3, '0')}`, l));
+  writeJson(join(OUT_DIR, 'campaign.json'), levels);
+
+  const ends = pickEndless(pools, endless, seed, taken);
+  const chunk = 250;
+  const chunks = Math.ceil(endless / chunk);
+  for (let c = 0; c < chunks; c++) {
+    const part = ends.slice(c * chunk, (c + 1) * chunk).map((l, j) => toLevel(`e${String(c * chunk + j + 1).padStart(4, '0')}`, l));
+    writeJson(join(OUT_DIR, `endless-${c}.json`), part);
   }
-  const dd = daily.map((l) => l.difficulty);
-  const dt = {};
-  for (const l of daily) dt[`n${l.n}/T${l.maxTechnique}`] = (dt[`n${l.n}/T${l.maxTechnique}`] || 0) + 1;
-  console.log(`daily ${daily.length} levels: min ${Math.min(...dd).toFixed(2)} avg ${(dd.reduce((a, b) => a + b, 0) / dd.length).toFixed(2)} max ${Math.max(...dd).toFixed(2)} ${JSON.stringify(dt)}`);
-  console.log(`total runtime ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  writeFileSync(
+    join(OUT_DIR, 'index.json'),
+    JSON.stringify({ version: 2, campaign: 60, chapters: CAMPAIGN.map((c) => Object.values(c.techs).reduce((a, b) => a + b, 0)), endless, endlessChunk: chunk }) + '\n',
+  );
+
+  const stat = (arr) => {
+    const d = arr.map((l) => l.difficulty);
+    const t = {};
+    for (const l of arr) t[`T${l.maxTechnique}`] = (t[`T${l.maxTechnique}`] || 0) + 1;
+    return `count ${arr.length}  min ${Math.min(...d).toFixed(2)} avg ${(d.reduce((a, b) => a + b, 0) / d.length).toFixed(2)} max ${Math.max(...d).toFixed(2)}  ${JSON.stringify(t)}`;
+  };
+  console.log('\nCampaign chapters (ladder = hardest technique per level, in order):');
+  ladders.forEach((p, i) => {
+    console.log(` ch${i + 1} ${p[0].n}x${p[0].n}: ${stat(p)}`);
+    console.log(`     ladder ${p.map((l) => l.maxTechnique).join(' ')}`);
+    console.log(`     diff   ${p.map((l) => round2(l.difficulty)).join(' ')}`);
+  });
+  console.log('\nEndless by chunk:');
+  for (let c = 0; c < chunks; c++) {
+    const part = ends.slice(c * chunk, (c + 1) * chunk);
+    console.log(` chunk ${c}: ${stat(part)}  9x9 ${part.filter((l) => l.n === 9).length}`);
+  }
+  console.log(` endless first 100: avg ${(ends.slice(0, 100).reduce((a, l) => a + l.difficulty, 0) / 100).toFixed(2)}`);
+  console.log('\nEndless sizes: ' + stat(ends.filter((l) => l.n === 9)).split('  ')[0] + ' @9x9, ' + stat(ends.filter((l) => l.n === 10)).split('  ')[0] + ' @10x10');
+  console.log('\nFile sizes (raw / gzip):');
+  for (const f of readdirSync(OUT_DIR).sort()) {
+    const p = join(OUT_DIR, f);
+    console.log(` ${f}: ${statSync(p).size} / ${gz(p)}`);
+  }
+}
+
+// ---- CLI ---------------------------------------------------------------------
+const arg = (name, def) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : def;
+};
+
+async function main() {
+  const cmd = process.argv[2];
+  const seed = Number(arg('seed', 1));
+  const endless = Number(arg('endless', 2000));
+  if (cmd === 'pool') {
+    const pool = generatePool(Number(arg('n')), Number(arg('count')), Number(arg('seed')));
+    writeFileSync(arg('out'), JSON.stringify(pool));
+    return;
+  }
+  const t0 = Date.now();
+  let dir = arg('pools');
+  if (cmd !== 'build') {
+    // Generate every shard as a child process (fixed seeds), then merge deterministically.
+    dir = dir || mkdtempSync(join(tmpdir(), 'michis-pools-'));
+    mkdirSync(dir, { recursive: true });
+    const jobs = Number(arg('jobs', cpus().length));
+    const queue = shardPlan(seed, endless).map((s, i) => ({ ...s, out: join(dir, `${String(i).padStart(3, '0')}-n${s.n}.json`) }));
+    const here = fileURLToPath(import.meta.url);
+    let running = 0;
+    await new Promise((resolve, reject) => {
+      const next = () => {
+        if (!queue.length && !running) return resolve();
+        while (running < jobs && queue.length) {
+          const s = queue.shift();
+          running++;
+          const p = spawn(process.execPath, [here, 'pool', '--n', s.n, '--count', s.count, '--seed', s.seed, '--out', s.out], { stdio: 'inherit' });
+          p.on('exit', (code) => {
+            running--;
+            if (code) return reject(new Error(`shard ${s.out} failed`));
+            process.stderr.write(`  shard n=${s.n} count=${s.count} done (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
+            next();
+          });
+        }
+      };
+      next();
+    });
+  }
+  build(dir, seed, endless);
+  console.log(`\ntotal runtime ${((Date.now() - t0) / 1000).toFixed(1)}s (${cpus().length} cores)`);
 }
 
 main();
