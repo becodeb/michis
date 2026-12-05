@@ -5,7 +5,7 @@ const KEY = 'michis.v1';
 const defaults = () => ({
   progress: { solved: {} },
   boards: {},
-  settings: { sound: true, haptics: true, autoX: false, showTimer: true },
+  settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto' },
   skin: 'naranja',
   daily: {},
   player: null,

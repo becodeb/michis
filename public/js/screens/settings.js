@@ -5,6 +5,7 @@ import { SKINS, catEl } from '../art.js';
 import { unlockedSkins } from '../levels.js';
 import { setEnabled, sfx } from '../audio.js';
 import * as api from '../api.js';
+import { applyTheme } from '../theme.js';
 
 export function openSettings() {
   const s = store.settings();
@@ -15,6 +16,19 @@ export function openSettings() {
     toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v)),
     toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v)),
   );
+
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tema' });
+  const drawSeg = () => {
+    seg.replaceChildren();
+    for (const [v, label] of [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']]) {
+      seg.append(h('button', {
+        type: 'button', class: store.settings().theme === v ? 'on' : '', 'aria-pressed': String(store.settings().theme === v),
+        onclick: () => { sfx.button(); store.setSetting('theme', v); applyTheme(); drawSeg(); },
+      }, label));
+    }
+  };
+  drawSeg();
+  root.append(h('div', { class: 'field' }, 'Tema', seg));
 
   const player = store.get().player;
   if (player) {

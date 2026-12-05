@@ -6,6 +6,18 @@
 <title>Michis</title>
 <meta name="description" content="Un michi por fila, por columna y por color. Rompecabezas de lógica para el celular.">
 <meta name="theme-color" content="#F1F4FB">
+<script>
+// pick the theme before first paint (?theme=dark|light is a preview override that is not saved)
+(function () {
+  var t = 'auto';
+  try { t = (JSON.parse(localStorage.getItem('michis.v1')).settings || {}).theme || 'auto'; } catch (e) {}
+  var q = /[?&]theme=(dark|light)/.exec(location.search);
+  if (q) t = q[1];
+  if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#1C1A2B' : '#F1F4FB');
+})();
+</script>
 <meta name="build" content="%BUILD%">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">

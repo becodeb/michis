@@ -21,6 +21,20 @@ try {
   await page.waitForSelector('.home');
   const camp = await page.evaluate(async () => (await (await fetch(V('/levels/campaign.json'))).json()).levels);
 
+  // theme: Oscuro sets data-theme=dark and survives a reload; Automático follows the system
+  const themeOf = () => page.evaluate(() => document.documentElement.dataset.theme);
+  check('Automático follows the system (light here)', (await themeOf()) === 'light');
+  await page.click('.gear'); await page.waitForSelector('.seg');
+  await page.click('.seg >> text=Oscuro');
+  check('choosing Oscuro sets data-theme=dark', (await themeOf()) === 'dark');
+  check('theme-color meta follows the theme', (await page.getAttribute('meta[name="theme-color"]', 'content')) === '#1C1A2B');
+  await page.reload(); await page.waitForSelector('.home');
+  check('Oscuro persists after reload', (await themeOf()) === 'dark');
+  await page.click('.gear'); await page.waitForSelector('.seg');
+  await page.click('.seg >> text=Automático');
+  check('back to Automático returns to light', (await themeOf()) === 'light');
+  await page.mouse.click(200, 60); await page.waitForTimeout(400);
+
   // hint places a correct cat and stitches the rest of its region
   await page.evaluate(() => { location.hash = '#/play/c001'; });
   await page.waitForSelector('.board .cell'); await settled(page);

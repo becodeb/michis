@@ -15,7 +15,7 @@ function wordmark() {
   const svg = document.createElementNS(SVGNS, 'svg');
   svg.setAttribute('viewBox', '0 0 250 80');
   svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = '<text x="125" y="64" text-anchor="middle" font-family="Fredoka, ui-rounded, system-ui, sans-serif" font-size="74" font-weight="700" letter-spacing="1" fill="#4A3A5C">Michis</text>';
+  svg.innerHTML = '<text x="125" y="64" text-anchor="middle" font-family="Fredoka, ui-rounded, system-ui, sans-serif" font-size="74" font-weight="700" letter-spacing="1" fill="currentColor">Michis</text>';
   title.append(svg);
   return title;
 }

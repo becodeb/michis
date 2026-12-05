@@ -1,5 +1,6 @@
 // Entry point: sprites, settings, level packs, hash router, launch links and service worker.
 import { installSprites } from './art.js';
+import { initTheme } from './theme.js';
 import { startIdleLife } from './board.js';
 import * as store from './storage.js';
 import { loadLevels, levelById, levelNumber, dailyLevel, todayStr, fmtTime, campaignLevels, levelUnlocked } from './levels.js';
@@ -18,6 +19,7 @@ let current = null;
 
 // settings drive audio and haptics globally
 setEnabled(store.settings().sound);
+initTheme();
 store.subscribe((d) => setEnabled(d.settings.sound));
 
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { once: false, passive: true });
