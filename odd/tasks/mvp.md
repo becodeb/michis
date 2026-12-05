@@ -1,0 +1,90 @@
+# Michis — MVP
+
+## Objective
+An installable mobile web game (PWA) of the "one cat per row, column and color region" logic
+genre, with original name, art, levels and look. Satisfying feel (animations, sound, haptics),
+progression, and asynchronous competition with friends. Deployed at https://michis.becode.com.ar.
+
+## Problem / why
+The owner plays a commercial game of this genre (Meowdoku) and wants his own version for his phone:
+same core feel, nicer, no ads, no useless buttons, no lives, and a way to compete with friends.
+
+## Constraints
+- Original game: own name ("Michis"), own SVG art, own generated levels. Do NOT copy the
+  commercial game's name, characters, art, sounds, levels or layout.
+- Mechanics of the genre are fine: N×N board, N colored regions, exactly one cat per row,
+  per column and per region; no two cats touch (including diagonally). Every level has exactly
+  one solution.
+- No lives, no "wrong move" penalty, no checking moves against the solution. Rule violations
+  (two cats in a row/column/region, or touching) are shown softly so the player understands why.
+- Minimal UI: back, undo, hint, settings. No other chrome.
+- UI copy in Spanish (neutral, short). Code, comments, identifiers in English.
+- No-build vanilla ES modules frontend; tiny Node server with zero npm dependencies.
+- Must run well on a mid-range Android phone; touch-first; works offline after first load.
+
+## Architecture
+- `tools/gen-levels.mjs` + `tools/solver.mjs`: offline generator and logical solver.
+  Output: `public/levels/campaign.json`, `public/levels/daily.json`.
+- `public/`: `index.html`, `styles.css`, `js/*.js`, `sw.js`, `manifest.webmanifest`, `icons/`.
+- `server.js`: static files + JSON API, data in `$DATA_DIR/db.json` (default `./data`).
+- `Dockerfile` (node:22-alpine), port 3000, `GET /health`, volume `/data`.
+
+### Level format (contract between generator and client)
+```json
+{ "version": 1, "levels": [
+  { "id": "c001", "n": 5, "regions": "aabbbaacbb...", "solution": [0,2,4,1,3], "difficulty": 1.4 }
+]}
+```
+- `regions`: string of length n*n, row-major, letters `a`.. (one letter per region, n regions).
+- `solution[r]` = column of the cat in row r.
+- `difficulty`: float from the solver grade (higher = harder). Campaign sorted by chapter then difficulty.
+- `daily.json`: same shape, ~400 levels (n 7–9, medium/hard). Daily index =
+  days since 2026-12-01 (UTC-3 local date) modulo length.
+
+### Campaign layout
+10 chapters × 20 levels = 200 levels: ch1 5×5, ch2 6×6, ch3 6×6 harder, ch4 7×7, ch5 7×7 harder,
+ch6 8×8, ch7 8×8 harder, ch8 9×9, ch9 9×9 harder, ch10 10×10. Difficulty rises within a chapter.
+
+### API contract (server)
+All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never exposed in GET responses.
+- `POST /api/players` `{name}` → `{id, token, name}` (name 1–16 chars, trimmed).
+- `PATCH /api/players/me` `{token, name?, levelsDone?, catSkin?}` → `{ok}` (levelsDone only increases).
+- `POST /api/daily` `{token, date:"YYYY-MM-DD", ms, hints}` → `{ok, best}` (keeps best ms per date).
+- `POST /api/groups` `{token, name}` → `{code}` (6 chars, no ambiguous letters); creator joins.
+- `POST /api/groups/:code/join` `{token}` → `{ok, group}`.
+- `POST /api/groups/:code/leave` `{token}` → `{ok}`.
+- `GET /api/groups/:code?date=YYYY-MM-DD` → `{code, name, members:[{id, name, catSkin, levelsDone, streak, daily:{ms,hints}|null}]}`.
+- `GET /api/players/me/groups?token=` → `{groups:[{code,name,members:count}]}`.
+- Challenge links need no server: `/?reto=<levelId>&t=<ms>&de=<name>`.
+- Basic limits: body ≤ 4 KB, ≤ 30 groups per player, ≤ 50 members per group, simple per-IP rate limit.
+
+## Tasks
+- [ ] T01 Generator + logical solver + graded level packs (`tools/`, `public/levels/`), with node tests.
+- [ ] T02 Game client: board, interactions, art, animations, sound, haptics, progression, daily,
+      friends screens, challenge links, PWA (manifest, SW, icons).
+- [ ] T03 Server API + persistence + Dockerfile + node tests.
+- [ ] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
+- [ ] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
+
+## Routes (delegation evidence)
+- T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
+- T04: parent inline review + delegated fixes. T05: parent inline (API calls).
+
+## Checks
+- TDD: off (no project config, no user choice). Runner: `node --test`.
+- T01: `node --test tools/` green; every shipped level verified unique by the solver.
+- T02: headless Chromium at 390×844 phone viewport: menu, board, win screen render; no console errors.
+- T03: `node --test server.test.mjs` green.
+- Delivery: feature branch `feat/mvp`; deploy follows that branch.
+
+## Acceptance
+- Installs on Android from Chrome ("Agregar a pantalla principal"), opens fullscreen, works offline.
+- Tap cycles empty → X → cat → empty; drag paints/erases X's; undo; no lives.
+- Solving shows a satisfying win sequence; progress persists; chapters unlock cat skins.
+- Daily puzzle identical for everyone; friends group shows levels done and today's daily time.
+
+## Progress
+- 2026-12-05: project created, plan written.
+
+## Next step
+Launch T01–T03 writers.
