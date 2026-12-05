@@ -1,21 +1,16 @@
 import { launch, BASE, cellCenter, tapCell, doubleTap } from './lib.mjs';
 const { browser, page, errors } = await launch();
-const pre = process.argv[2] || 'c001';
+const pre = process.argv[2] || '1'; // level number
 try {
   await page.goto(BASE + '/#/home');
   await page.evaluate(() => localStorage.clear());
-  // unlock everything for screenshots
-  await page.evaluate(async () => {
-    const lv = (await (await fetch(V('/levels/campaign.json'))).json()).levels;
-    const solved = {};
-    lv.slice(0, 190).forEach((l) => { solved[l.id] = { ms: 60000, hints: l.id.endsWith('3') ? 1 : 0 }; });
-    localStorage.setItem('michis.v1', JSON.stringify({ progress: { solved } }));
-  });
+  await page.waitForSelector('.home');
+  await page.evaluate((num) => localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: +num, best: {} } })), pre);
   await page.reload();
   await page.evaluate((id) => { location.hash = '#/play/' + id; }, pre);
   await page.waitForSelector('.board'); await page.waitForTimeout(400);
   const n = await page.evaluate(() => +getComputedStyle(document.querySelector('.board')).getPropertyValue('--n'));
-  const lvl = await page.evaluate(async (id) => (await (await fetch(V('/levels/campaign.json'))).json()).levels.find((l) => l.id === id), pre);
+  const lvl = await page.evaluate(async (num) => (await import(V('/js/levels.js'))).levelByNumber(+num), pre);
   // a few cats at the solution, a stitch drag, and a wrong cat for a violation
   const sol = lvl.solution;
   for (const r of [0, 2, 4]) { await doubleTap(page, r * n + sol[r]); }

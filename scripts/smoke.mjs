@@ -15,7 +15,8 @@ try {
   await page.waitForSelector('.home .wordmark');
   check('home renders without console errors', errors.length === 0, errors.join(' | '));
 
-  await page.click('text=Jugar nivel 1');
+  check('home shows the current level big', (await page.textContent('.level-no b')).trim() === '1');
+  await page.click('.home-actions >> text=Jugar');
   await page.waitForSelector('.board .cell');
   const n = await page.evaluate(() => +getComputedStyle(document.querySelector('.board')).getPropertyValue('--n'));
   const level = await page.evaluate(async () => (await (await fetch(V('/levels/campaign.json'))).json()).levels[0]);
@@ -106,10 +107,10 @@ try {
   await page.evaluate(() => { location.hash = '#/home'; });
   await page.reload();
   await page.waitForSelector('.home');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).progress.solved.c001);
-  check('progress persisted after reload', !!stored && stored.ms > 0, JSON.stringify(stored));
-  const label = await page.textContent('.home-actions .btn.primary');
-  check('home continues at level 2', /nivel 2/.test(label), label.trim());
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).progress);
+  check('progress persisted after reload', stored.next === 2 && stored.best[1].ms > 0, JSON.stringify(stored));
+  const big2 = await page.textContent('.level-no b');
+  check('home continues at level 2', big2.trim() === '2', big2.trim());
 
   check('every script, style, font and level file is loaded from /v/<build>/', unversioned.length === 0, unversioned.join(','));
   check('no console errors during the run', errors.length === 0, errors.join(' | '));

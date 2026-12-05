@@ -36,7 +36,7 @@ try {
   await page.mouse.click(200, 60); await page.waitForTimeout(400);
 
   // hint places a correct cat and stitches the rest of its region
-  await page.evaluate(() => { location.hash = '#/play/c001'; });
+  await page.evaluate(() => { location.hash = '#/play/1'; });
   await page.waitForSelector('.board .cell'); await settled(page);
   const n = await nOf();
   await page.click('button[aria-label="Pista"]');
@@ -52,8 +52,8 @@ try {
   // resume: partial board survives leaving the level
   await doubleTap(page, 12);
   await page.click('button[aria-label="Volver"]');
-  await page.waitForSelector('.chapters, .chapter');
-  await page.evaluate(() => { location.hash = '#/play/c001'; });
+  await page.waitForSelector('.home');
+  await page.evaluate(() => { location.hash = '#/play/1'; });
   await page.waitForSelector('.board .cell'); await settled(page);
   await page.waitForTimeout(300);
   check('board state resumes after leaving', (await page.locator('.cell .cat').count()) === 1);
@@ -82,7 +82,7 @@ try {
   check('daily result stored in history', day.length === 1, day.join(','));
 
   // challenge flow
-  await page.goto(BASE + '/?reto=c001&t=1500&de=Ana');
+  await page.goto(BASE + '/?reto=1&t=1500&de=Ana');
   await page.waitForSelector('.sheet h2');
   const lead = await page.textContent('.sheet .lead');
   check('challenge sheet names the challenger', /Ana resolvió el nivel 1 en 0:01/.test(lead), lead);
@@ -93,6 +93,61 @@ try {
   await page.waitForSelector('.sheet .who', { timeout: 10000 });
   const who = await page.textContent('.sheet .who');
   check('challenge win sheet says who won', /Ana/.test(who), who);
+
+  // ---- endless sequence ----
+  const lv = (num) => page.evaluate(async (n) => { const m = await import(V('/js/levels.js')); return m.levelByNumber(n); }, num);
+  const l61 = await lv(61);
+  check('level 61 comes from endless-0', l61.id === 'e0001' && l61.n >= 9, l61.id);
+  const l1061 = await lv(1061);
+  check('level 1061 is the same base level, transformed', l1061.id === 'e0001.1' && l1061.regions !== l61.regions && l1061.solution.join() !== l61.solution.join());
+  check('same number gives the same board', JSON.stringify(await lv(1061)) === JSON.stringify(l1061));
+
+  // ---- streak: once per day, consecutive days, resets after a gap ----
+  const streakCall = (day) => page.evaluate(async (d) => { const m = await import(V('/js/storage.js')); return m.touchStreak(d); }, day);
+  const a1 = await streakCall('2031-01-01'); const a2 = await streakCall('2031-01-01'); const a3 = await streakCall('2031-01-02'); const a4 = await streakCall('2031-01-05');
+  check('streak counts once per day, +1 next day, resets after a gap', a1.cur === 1 && a1.extended && !a2.extended && a2.cur === 1 && a3.cur === 2 && a4.cur === 1, JSON.stringify([a1, a2, a3, a4]));
+  await page.evaluate(async () => { const m = await import(V('/js/storage.js')); m.get().streak = { cur: 0, best: 0, last: null }; m.save(); });
+
+  await page.goto(BASE + '/#/home'); await page.waitForSelector('.home');
+
+  // ---- migration: 28 solved old c-ids -> Nivel 29, skins kept, old boards dropped ----
+  await page.evaluate(() => {
+    const solved = {}; for (let i = 1; i <= 28; i++) solved[`c${String(i).padStart(3, '0')}`] = { ms: 50000, hints: 0 };
+    localStorage.setItem('michis.v1', JSON.stringify({ progress: { solved }, boards: { c030: { marks: '0', ms: 1, hints: 0 } }, skin: 'naranja', daily: {} }));
+  });
+  await page.reload(); await page.waitForSelector('.home');
+  const big = await page.textContent('.level-no b');
+  const mig = await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')));
+  check('old save with 28 solved levels migrates to Nivel 29', big.trim() === '29', big);
+  check('migration keeps the chapter skin and drops old boards', mig.unlocked.includes(1) && !mig.boards.c030 && mig.progress.solved === undefined);
+
+  // ---- milestone badge at level 10, streak line, counter ----
+  await page.evaluate(async () => { const m = await import(V('/js/storage.js')); m.get().progress.next = 10; m.get().streak = { cur: 0, best: 0, last: null }; m.save(); });
+  await page.reload(); await page.waitForSelector('.home');
+  check('home continues at the current level', (await page.textContent('.level-no b')).trim() === '10');
+  await page.click('.home-actions >> text=Jugar'); await page.waitForSelector('.board .cell'); await settled(page);
+  await solve(await lv(10));
+  await page.waitForSelector('.sheet .tenth', { timeout: 10000 });
+  check('level 10 shows the milestone badge', /¡Nivel 10!/.test(await page.textContent('.sheet .tenth')));
+  await page.waitForTimeout(900);
+  check('win sheet counts the level up to 11', (await page.textContent('.sheet .lvl-count b')).trim() === '11');
+  check('first solve of the day shows the streak line', /Racha: 1 día/.test(await page.textContent('.sheet .streak-line')));
+  check('solving persists the next level', (await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).progress.next)) === 11);
+  await page.click('.sheet >> text=Volver'); await page.waitForSelector('.home'); await settled(page);
+  check('home shows Nivel 11 after solving', (await page.textContent('.level-no b')).trim() === '11');
+
+  // ---- friends nudge on home ----
+  const post = async (p, b, m = 'POST') => (await fetch(BASE + p, { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json();
+  const me = await post('/api/players', { name: 'Yo' });
+  const ana = await post('/api/players', { name: 'Ana' });
+  const grp = await post('/api/groups', { token: me.token, name: 'Los michis' });
+  await post(`/api/groups/${grp.code}/join`, { token: ana.token });
+  await post('/api/players/me', { token: ana.token, levelsDone: 140 }, 'PATCH');
+  await page.evaluate(async (p) => { const m = await import(V('/js/storage.js')); m.setPlayer(p); }, { id: me.id, token: me.token, name: 'Yo' });
+  await page.reload(); await page.waitForSelector('.nudge:not([hidden])', { timeout: 8000 });
+  const nudgeText = await page.textContent('.nudge');
+  check('home nudges about the member ahead', /Ana va por el nivel 141, te lleva 130/.test(nudgeText), nudgeText);
+  await page.evaluate(async () => { const m = await import(V('/js/storage.js')); m.setPlayer(null); m.setNudge(null); m.setGroups(null); });
 
   // offline friends: API unreachable shows a clear message
   await page.evaluate(async () => (await import(V('/js/storage.js'))).setPlayer({ id: 'x', token: 'y', name: 'Test' }));
