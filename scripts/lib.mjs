@@ -1,0 +1,31 @@
+// Shared helpers for the headless Chromium checks (Playwright installed outside the repo).
+import { createRequire } from 'node:module';
+const require = createRequire((process.env.PW_DIR || '/tmp/pw') + '/');
+export const { chromium } = require('playwright');
+
+export const BASE = process.env.BASE || 'http://localhost:3000';
+
+export async function launch() {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox', '--disable-gpu'] });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  return { browser, context, page, errors };
+}
+
+/** Cell centre in viewport coordinates. */
+export async function cellCenter(page, i) {
+  return page.evaluate((i) => {
+    const r = document.querySelectorAll('.cell')[i].getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, i);
+}
+
+export async function tapCell(page, i) {
+  const { x, y } = await cellCenter(page, i);
+  await page.touchscreen.tap(x, y);
+}
