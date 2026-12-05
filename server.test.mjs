@@ -221,23 +221,28 @@ test('tokens and hashes never leak', async () => {
   assert.ok(!S.logs().includes('token='));
 });
 
-test('streak counts consecutive days ending today or yesterday', async () => {
+test('streak is reported by the client and only counts while fresh', async () => {
   const c = (await call('POST', '/api/players', { name: 'Streaky' })).json;
-  const t = c.token;
-  for (const off of [-2, -1, 0]) await call('POST', '/api/daily', { token: t, date: baDate(off), ms: 20000, hints: 0 });
-  await call('POST', `/api/groups/${code}/join`, { token: t });
-  let g = await call('GET', `/api/groups/${code}`);
-  assert.equal(g.json.members.find((m) => m.id === c.id).streak, 3);
-  const d = (await call('POST', '/api/players', { name: 'Gap' })).json;
-  await call('POST', '/api/daily', { token: d.token, date: baDate(-2), ms: 20000 });
-  await call('POST', `/api/groups/${code}/join`, { token: d.token });
-  g = await call('GET', `/api/groups/${code}`);
-  assert.equal(g.json.members.find((m) => m.id === d.id).streak, 0);
-  const e = (await call('POST', '/api/players', { name: 'Yday' })).json;
-  await call('POST', '/api/daily', { token: e.token, date: baDate(-1), ms: 20000 });
-  await call('POST', `/api/groups/${code}/join`, { token: e.token });
-  g = await call('GET', `/api/groups/${code}`);
-  assert.equal(g.json.members.find((m) => m.id === e.id).streak, 1);
+  assert.equal((await call('PATCH', '/api/players/me', { token: c.token, streak: 6, streakDate: baDate(0) })).json.ok, true);
+  await call('POST', `/api/groups/${code}/join`, { token: c.token });
+  const streakOfMember = async (id) => (await call('GET', `/api/groups/${code}`)).json.members.find((m) => m.id === id).streak;
+  assert.equal(await streakOfMember(c.id), 6);
+  const y = (await call('POST', '/api/players', { name: 'Yday' })).json;
+  await call('PATCH', '/api/players/me', { token: y.token, streak: 3, streakDate: baDate(-1) });
+  await call('POST', `/api/groups/${code}/join`, { token: y.token });
+  assert.equal(await streakOfMember(y.id), 3);
+  const old = (await call('POST', '/api/players', { name: 'Old' })).json;
+  await call('PATCH', '/api/players/me', { token: old.token, streak: 9, streakDate: baDate(-2) });
+  await call('POST', `/api/groups/${code}/join`, { token: old.token });
+  assert.equal(await streakOfMember(old.id), 0);
+  const none = (await call('POST', '/api/players', { name: 'None' })).json;
+  await call('POST', `/api/groups/${code}/join`, { token: none.token });
+  assert.equal(await streakOfMember(none.id), 0);
+  // validation
+  for (const bad of [{ streak: -1, streakDate: baDate(0) }, { streak: 1.5, streakDate: baDate(0) }, { streak: 100001, streakDate: baDate(0) },
+    { streak: 2 }, { streak: 2, streakDate: 'nope' }, { streak: 2, streakDate: baDate(-5) }, { streak: 2, streakDate: baDate(5) }]) {
+    assert.equal((await call('PATCH', '/api/players/me', { token: c.token, ...bad })).status, 400, JSON.stringify(bad));
+  }
 });
 
 test('leave removes member; empty group disappears', async () => {

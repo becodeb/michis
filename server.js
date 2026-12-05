@@ -92,13 +92,12 @@ function newCode() {
   }
 }
 
+// The streak is reported by the client (days in a row with a solved level or daily); it only
+// counts while its last day is today or yesterday in Buenos Aires.
 function streakOf(player, today) {
-  const days = new Set(Object.keys(player.daily || {}));
-  let d = dayNumber(today);
-  if (!days.has(new Date(d * 86400000).toISOString().slice(0, 10))) d -= 1;
-  let n = 0;
-  while (days.has(new Date(d * 86400000).toISOString().slice(0, 10))) { n++; d--; }
-  return n;
+  if (!player.streakDate || !player.streak) return 0;
+  const age = dayNumber(today) - dayNumber(player.streakDate);
+  return age === 0 || age === 1 ? player.streak : 0;
 }
 
 const groupsOf = (pid) => Object.values(db.groups).filter((g) => g.members.includes(pid));
@@ -131,6 +130,13 @@ function handleApi(method, url, body) {
     if (body.name !== undefined) p.name = cleanName(body.name);
     if (body.levelsDone !== undefined) {
       p.levelsDone = Math.max(p.levelsDone, intIn(body.levelsDone, 0, 100000, 'levelsDone'));
+    }
+    if (body.streak !== undefined || body.streakDate !== undefined) {
+      const streak = intIn(body.streak, 0, 100000, 'streak');
+      if (!isDate(body.streakDate)) throw new HttpError(400, 'streakDate must be YYYY-MM-DD');
+      if (Math.abs(dayNumber(body.streakDate) - dayNumber(todayBA())) > 2) throw new HttpError(400, 'streakDate out of range');
+      p.streak = streak;
+      p.streakDate = body.streakDate;
     }
     if (body.catSkin !== undefined) {
       if (typeof body.catSkin !== 'string' || !/^[a-z0-9_-]{1,24}$/i.test(body.catSkin)) {
