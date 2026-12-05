@@ -104,6 +104,8 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T07+T08 deployed: a real browser on production loads the current board.js (md5 match through `/v/<BUILD>/`), double tap places a cat, production smoke all green.
 - T09 done: be18349 (writer); dark screenshots reviewed by parent. theme.js precache handed to the T10 writer (owns sw.js).
 - T10 done: 009cd0f, 8 CC0 samples (Kenney Interface Sounds via Calinou mirror, Kenney pizzicato jingle, 3 CC0 meows from OpenGameArt), credits in public/sounds/CREDITS.md. T09+T10 deployed; prod smoke green, dark theme and 8/8 samples decoded in a real browser. Sound choices unheard: owner to judge.
+- T11a done: 26472a6, 60 campaign + 1000 endless (PC unreachable, generated on the Pi; `--endless 2000` later). T11b (client) in progress.
+- T12: preview page cacb97d. Published via a temporary branch `preview/gatos` (= deployed feat/mvp + the preview commit) because feat/mvp already holds the new level packs the old client can't use. **Coolify app now follows `preview/gatos`: switch it back to `feat/mvp` on the next deploy.**
 
 ## Next step
 Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
