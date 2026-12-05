@@ -65,6 +65,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T03 Server API + persistence + Dockerfile + node tests.
 - [x] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
 - [x] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
+- [ ] T06 Visual redesign after owner feedback (2026-12-05): light theme, flat soft tiles with gaps (replaces the quilt/seam concept), white brush X that draws lifted with a shadow and settles with a wooden tock, face-only cats with idle/pop animations.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
