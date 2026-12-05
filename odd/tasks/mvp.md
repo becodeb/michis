@@ -70,7 +70,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T08 Cache-busting: Cloudflare served stale JS to real browsers even after purge-by-URL. Server computes BUILD (hash of public/), serves `/v/<BUILD>/...` immutable, templates index.html and sw.js. 2c22c45.
 - [x] T09 Dark mode (owner request 2026-12-05): system-following theme + Automático/Claro/Oscuro setting.
 - [x] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
-- [ ] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10. Owner 2026-12-05: campaign and endless are ONE continuous numbered sequence behind a single "Jugar" button (nobody uses a level selector); motivation hooks: big level number, day streak, milestone celebrations, next-skin progress bar, distance to friends.
+- [x] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10. Owner 2026-12-05: campaign and endless are ONE continuous numbered sequence behind a single "Jugar" button (nobody uses a level selector); motivation hooks: big level number, day streak, milestone celebrations, next-skin progress bar, distance to friends.
 - [ ] T12 Cat style options: preview page /gatos.html with 6 original styles (A current, B flat, C soft volume, D colour line, E mochi, F sticker); owner picks one, then port it into art.js.
 
 ## Routes (delegation evidence)
@@ -105,7 +105,8 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T09 done: be18349 (writer); dark screenshots reviewed by parent. theme.js precache handed to the T10 writer (owns sw.js).
 - T10 done: 009cd0f, 8 CC0 samples (Kenney Interface Sounds via Calinou mirror, Kenney pizzicato jingle, 3 CC0 meows from OpenGameArt), credits in public/sounds/CREDITS.md. T09+T10 deployed; prod smoke green, dark theme and 8/8 samples decoded in a real browser. Sound choices unheard: owner to judge.
 - T11a done: 26472a6, 60 campaign + 1000 endless (PC unreachable, generated on the Pi; `--endless 2000` later). T11b (client) in progress.
-- T12: preview page cacb97d. Published via a temporary branch `preview/gatos` (= deployed feat/mvp + the preview commit) because feat/mvp already holds the new level packs the old client can't use. **Coolify app now follows `preview/gatos`: switch it back to `feat/mvp` on the next deploy.**
+- T12: preview page cacb97d. Published via a temporary branch `preview/gatos` (= deployed feat/mvp + the preview commit) because feat/mvp already holds the new level packs the old client can't use. Coolify switched back to `feat/mvp` on the T11b deploy; preview branch deleted.
+- T11b done: 069d385, 370f5d3, dc43b45 + server streak commit. One endless numbered sequence (60 campaign + 1000 endless, laps apply board symmetries), chapters screen removed, day streak, milestone skins, medals, friends nudge. Deployed; prod smoke green.
 
 ## Next step
-Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
+Owner picks a cat style (A–F at /gatos.html), then port it into art.js. Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
