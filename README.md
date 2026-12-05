@@ -45,3 +45,7 @@ Mount a persistent volume at `/data`: it stores all players, groups and daily re
 docker build -t michis .
 docker run -p 3000:3000 -v michis-data:/data michis
 ```
+
+## Credits
+
+Sound effects are CC0 recordings by Kenney, IgnasD, AntumDeluge and Kerzoven; see `public/sounds/CREDITS.md`.

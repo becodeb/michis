@@ -8,9 +8,11 @@ const SHELL = [
   ...[
     'styles.css', 'fonts/fredoka-latin.woff2',
     'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/fx.js', 'js/levels.js',
-    'js/nav.js', 'js/rules.js', 'js/storage.js', 'js/ui.js', 'js/dev-fixture.js',
+    'js/nav.js', 'js/rules.js', 'js/storage.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/chapters.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
+    'sounds/x.mp3', 'sounds/x-off.mp3', 'sounds/violate.mp3', 'sounds/button.mp3', 'sounds/cat1.mp3',
+    'sounds/cat2.mp3', 'sounds/cat3.mp3', 'sounds/win.mp3',
     'levels/campaign.json', 'levels/daily.json',
   ].map((p) => V + p),
 ];
