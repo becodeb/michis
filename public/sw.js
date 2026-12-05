@@ -1,6 +1,6 @@
 // Michis service worker: precache the shell, serve static files from cache first and
 // refresh them in the background; the API is never cached.
-const VERSION = 'michis-v2';
+const VERSION = 'michis-v3';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'fonts/fredoka-latin.woff2',
@@ -13,7 +13,17 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // The CDN in front of the server caches static files for hours, so fetch every shell file
+  // with a version query (a fresh CDN key) and store it under its plain URL.
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    await Promise.all(SHELL.map(async (path) => {
+      const res = await fetch(`${path}${path.includes('?') ? '&' : '?'}v=${VERSION}`, { cache: 'reload' });
+      if (!res.ok) throw new Error(`precache failed: ${path}`);
+      await cache.put(path, res);
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (e) => {
@@ -33,12 +43,14 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-    const refresh = fetch(req).then((res) => {
+    // Shell files are versioned by the install step: serve them from cache, never refresh them
+    // from the network (the CDN could hand back a stale copy). Anything else goes to the network.
+    if (hit) return hit;
+    try {
+      const res = await fetch(req);
       if (res.ok) cache.put(req, res.clone());
       return res;
-    });
-    if (hit) { refresh.catch(() => {}); return hit; }
-    try { return await refresh; } catch {
+    } catch {
       if (req.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
       return Response.error();
     }
