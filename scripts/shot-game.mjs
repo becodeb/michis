@@ -6,7 +6,7 @@ try {
   await page.evaluate(() => localStorage.clear());
   // unlock everything for screenshots
   await page.evaluate(async () => {
-    const lv = (await (await fetch('levels/campaign.json')).json()).levels;
+    const lv = (await (await fetch(V('/levels/campaign.json'))).json()).levels;
     const solved = {};
     lv.slice(0, 190).forEach((l) => { solved[l.id] = { ms: 60000, hints: l.id.endsWith('3') ? 1 : 0 }; });
     localStorage.setItem('michis.v1', JSON.stringify({ progress: { solved } }));
@@ -15,7 +15,7 @@ try {
   await page.evaluate((id) => { location.hash = '#/play/' + id; }, pre);
   await page.waitForSelector('.board'); await page.waitForTimeout(400);
   const n = await page.evaluate(() => +getComputedStyle(document.querySelector('.board')).getPropertyValue('--n'));
-  const lvl = await page.evaluate(async (id) => (await (await fetch('levels/campaign.json')).json()).levels.find((l) => l.id === id), pre);
+  const lvl = await page.evaluate(async (id) => (await (await fetch(V('/levels/campaign.json'))).json()).levels.find((l) => l.id === id), pre);
   // a few cats at the solution, a stitch drag, and a wrong cat for a violation
   const sol = lvl.solution;
   for (const r of [0, 2, 4]) { await doubleTap(page, r * n + sol[r]); }

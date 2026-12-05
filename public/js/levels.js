@@ -11,7 +11,7 @@ const byId = new Map();
 
 async function loadPack(url) {
   try {
-    const res = await fetch(url, { cache: 'no-cache' });
+    const res = await fetch(url);
     if (!res.ok) throw new Error(String(res.status));
     const json = await res.json();
     if (!json.levels || !json.levels.length) throw new Error('empty');
@@ -24,8 +24,8 @@ async function loadPack(url) {
 export async function loadLevels() {
   let fixture = null;
   const getFixture = async () => fixture || (fixture = (await import('./dev-fixture.js')).default.levels);
-  campaign = (await loadPack('levels/campaign.json')) || (await getFixture());
-  daily = (await loadPack('levels/daily.json')) || (await getFixture());
+  campaign = (await loadPack(new URL('../levels/campaign.json', import.meta.url))) || (await getFixture());
+  daily = (await loadPack(new URL('../levels/daily.json', import.meta.url))) || (await getFixture());
   byId.clear();
   daily.forEach((l) => byId.set(l.id, l));
   campaign.forEach((l) => byId.set(l.id, l));

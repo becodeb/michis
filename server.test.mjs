@@ -10,7 +10,8 @@ const SERVER = path.resolve('server.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'michis-'));
 const pub = path.join(tmp, 'public');
 fs.mkdirSync(path.join(pub, 'levels'), { recursive: true });
-fs.writeFileSync(path.join(pub, 'index.html'), '<!doctype html><title>michis</title>');
+fs.writeFileSync(path.join(pub, 'index.html'), '<!doctype html><title>michis</title><meta name="build" content="%BUILD%"><script src="/v/%BUILD%/app.js"></script>');
+fs.writeFileSync(path.join(pub, 'sw.js'), "const VERSION = 'michis-%BUILD%'; const V = '/v/%BUILD%/';");
 fs.writeFileSync(path.join(pub, 'app.js'), 'console.log(1);'.repeat(50));
 fs.writeFileSync(path.join(pub, 'levels', 'x.json'), '{"a":1}');
 fs.writeFileSync(path.join(tmp, 'secret.txt'), 'TOPSECRET');
@@ -69,6 +70,50 @@ test('health and static', async () => {
   assert.equal(js.headers['cache-control'], 'public, max-age=3600');
   const lv = await rawGet(S.port, '/levels/x.json');
   assert.match(lv.headers['content-type'], /json/);
+});
+
+const buildOf = (html) => /name="build" content="([0-9a-f]+)"/.exec(html)[1];
+
+test('index.html and sw.js are templated with BUILD and never cached', async () => {
+  const idx = await rawGet(S.port, '/');
+  assert.ok(!idx.body.includes('%BUILD%'));
+  const b = buildOf(idx.body);
+  assert.match(b, /^[0-9a-f]{10}$/);
+  assert.ok(idx.body.includes(`/v/${b}/app.js`));
+  assert.equal(idx.headers['cache-control'], 'no-cache');
+  const spa = await rawGet(S.port, '/amigos/xyz');
+  assert.equal(buildOf(spa.body), b); assert.equal(spa.headers['cache-control'], 'no-cache');
+  const sw = await rawGet(S.port, '/sw.js?b=' + b);
+  assert.ok(!sw.body.includes('%BUILD%')); assert.ok(sw.body.includes(`michis-${b}`));
+  assert.equal(sw.headers['cache-control'], 'no-cache');
+});
+
+test('/v/<key>/ serves current files as immutable, whatever the key', async () => {
+  const a = await rawGet(S.port, '/v/xyz/app.js');
+  assert.equal(a.status, 200); assert.match(a.headers['content-type'], /javascript/);
+  assert.equal(a.headers['cache-control'], 'public, max-age=31536000, immutable');
+  assert.ok(a.body.startsWith('console.log(1);'));
+  const j = await rawGet(S.port, '/v/old123/levels/x.json');
+  assert.equal(j.status, 200); assert.equal(j.headers['cache-control'], 'public, max-age=31536000, immutable');
+  assert.equal((await rawGet(S.port, '/v/xyz/nope.js')).status, 404);
+  const t = await rawGet(S.port, '/v/xyz/../../secret.txt');
+  assert.ok(!t.body.includes('TOPSECRET'));
+  const t2 = await rawGet(S.port, '/v/xyz/%2e%2e/%2e%2e/secret.txt');
+  assert.ok(!t2.body.includes('TOPSECRET'));
+});
+
+test('BUILD changes when a file changes and is stable otherwise', async () => {
+  const pub2 = path.join(tmp, 'public2');
+  fs.cpSync(pub, pub2, { recursive: true });
+  const dd = fs.mkdtempSync(path.join(tmp, 'd-'));
+  const run = async () => { const s = await start(dd, { PUBLIC_DIR: pub2 }); const r = await rawGet(s.port, '/'); await stop(s); return buildOf(r.body); };
+  const b1 = await run();
+  assert.equal(await run(), b1);
+  fs.writeFileSync(path.join(pub2, 'app.js'), 'console.log(2);');
+  const b2 = await run();
+  assert.notEqual(b2, b1);
+  fs.writeFileSync(path.join(pub2, 'newfile.txt'), 'x');
+  assert.notEqual(await run(), b2);
 });
 
 test('gzip for text when accepted', async () => {

@@ -27,6 +27,15 @@ node tools/gen-levels.mjs
 
 Writes `public/levels/campaign.json` and `public/levels/daily.json`.
 
+## Caching and builds
+
+At startup the server hashes every file under `public/` into a `BUILD` id. `index.html` and `sw.js`
+are served with `%BUILD%` replaced and `no-cache`; the app loads everything else from
+`/v/<BUILD>/...` (immutable, cached for a year), so every deploy gets fresh URLs and a CDN such as
+Cloudflare cannot serve stale scripts or styles. The service worker cache name also derives from
+`BUILD`: there is nothing to bump by hand. New files only need adding to the precache list in
+`public/sw.js` if they should work offline from the first visit.
+
 ## Deploy
 
 Docker image based on `node:22-alpine`, listens on port 3000, health check at `/health`.

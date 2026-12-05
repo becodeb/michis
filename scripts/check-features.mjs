@@ -7,6 +7,7 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox', '--disable-gpu'] });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const page = await context.newPage();
+page.addInitScript(() => { window.V = (p) => `/v/${document.querySelector('meta[name="build"]').content}${p}`; });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
@@ -18,7 +19,7 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForSelector('.home');
-  const camp = await page.evaluate(async () => (await (await fetch('levels/campaign.json')).json()).levels);
+  const camp = await page.evaluate(async () => (await (await fetch(V('/levels/campaign.json'))).json()).levels);
 
   // hint places a correct cat and stitches the rest of its region
   await page.evaluate(() => { location.hash = '#/play/c001'; });
@@ -44,7 +45,7 @@ try {
   check('board state resumes after leaving', (await page.locator('.cell .cat').count()) === 1);
 
   // auto stitches option
-  await page.evaluate(async () => (await import('/js/storage.js')).setSetting('autoX', true));
+  await page.evaluate(async () => (await import(V('/js/storage.js'))).setSetting('autoX', true));
   await page.reload(); await page.waitForSelector('.board .cell'); await settled(page);
   await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(300);
   await doubleTap(page, 12);
@@ -57,8 +58,8 @@ try {
   // daily: solve, share button, history
   await page.evaluate(() => { location.hash = '#/daily'; });
   await page.waitForSelector('.board .cell'); await settled(page);
-  const dl = await page.evaluate(async () => { const m = await import('/js/levels.js'); return m.dailyLevel(); });
-  await page.evaluate(async () => (await import('/js/storage.js')).setSetting('autoX', false));
+  const dl = await page.evaluate(async () => { const m = await import(V('/js/levels.js')); return m.dailyLevel(); });
+  await page.evaluate(async () => (await import(V('/js/storage.js'))).setSetting('autoX', false));
   await solve(dl);
   await page.waitForSelector('.sheet h2', { timeout: 10000 }).catch(async (e) => { await page.screenshot({ path: 'shots/dbg-daily.png' }); throw e; });
   const labels = await page.locator('.sheet .btn').allTextContents();
@@ -80,7 +81,7 @@ try {
   check('challenge win sheet says who won', /Ana/.test(who), who);
 
   // offline friends: API unreachable shows a clear message
-  await page.evaluate(async () => (await import('/js/storage.js')).setPlayer({ id: 'x', token: 'y', name: 'Test' }));
+  await page.evaluate(async () => (await import(V('/js/storage.js'))).setPlayer({ id: 'x', token: 'y', name: 'Test' }));
   await page.route('**/api/**', (r) => r.abort());
   await page.goto(BASE + '/#/friends'); await page.reload();
   await page.waitForSelector('text=No hay conexión', { timeout: 15000 });

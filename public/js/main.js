@@ -91,7 +91,11 @@ async function start() {
   if (launch) launch();
   startIdleLife();
   api.syncProfile();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    // the build id comes from the server-templated <meta name="build">; sw.js is re-fetched per build
+    const build = document.querySelector('meta[name="build"]')?.content || '';
+    navigator.serviceWorker.register(`/sw.js?b=${encodeURIComponent(build)}`).catch(() => {});
+  }
 }
 
 start();

@@ -1,29 +1,22 @@
-// Michis service worker: precache the shell, serve static files from cache first and
-// refresh them in the background; the API is never cached.
-const VERSION = 'michis-v5';
+// Michis service worker. The server replaces %BUILD% with a hash of the shipped files,
+// so every deploy gets a new cache name and new /v/<build>/ URLs: nothing to bump by hand.
+const VERSION = 'michis-%BUILD%';
+const V = '/v/%BUILD%/';
 const SHELL = [
-  './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'fonts/fredoka-latin.woff2',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/fx.js', 'js/levels.js',
-  'js/nav.js', 'js/rules.js', 'js/storage.js', 'js/ui.js', 'js/dev-fixture.js',
-  'js/screens/home.js', 'js/screens/chapters.js', 'js/screens/game.js', 'js/screens/friends.js',
-  'js/screens/settings.js', 'js/screens/collection.js',
-  'levels/campaign.json', 'levels/daily.json',
+  '/', '/manifest.webmanifest',
+  '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',
+  ...[
+    'styles.css', 'fonts/fredoka-latin.woff2',
+    'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/fx.js', 'js/levels.js',
+    'js/nav.js', 'js/rules.js', 'js/storage.js', 'js/ui.js', 'js/dev-fixture.js',
+    'js/screens/home.js', 'js/screens/chapters.js', 'js/screens/game.js', 'js/screens/friends.js',
+    'js/screens/settings.js', 'js/screens/collection.js',
+    'levels/campaign.json', 'levels/daily.json',
+  ].map((p) => V + p),
 ];
 
 self.addEventListener('install', (e) => {
-  // The CDN in front of the server caches static files for hours, so fetch every shell file
-  // with a version query (a fresh CDN key) and store it under its plain URL.
-  e.waitUntil((async () => {
-    const cache = await caches.open(VERSION);
-    await Promise.all(SHELL.map(async (path) => {
-      const res = await fetch(`${path}${path.includes('?') ? '&' : '?'}v=${VERSION}`, { cache: 'reload' });
-      if (!res.ok) throw new Error(`precache failed: ${path}`);
-      await cache.put(path, res);
-    }));
-    await self.skipWaiting();
-  })());
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -40,19 +33,40 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/health') return; // network only
 
-  e.respondWith((async () => {
-    const cache = await caches.open(VERSION);
-    const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-    // Shell files are versioned by the install step: serve them from cache, never refresh them
-    // from the network (the CDN could hand back a stale copy). Anything else goes to the network.
-    if (hit) return hit;
-    try {
+  // versioned files never change under the same URL: cache first
+  if (url.pathname.startsWith('/v/')) {
+    e.respondWith((async () => {
+      const cache = await caches.open(VERSION);
+      const hit = await cache.match(req);
+      if (hit) return hit;
       const res = await fetch(req);
       if (res.ok) cache.put(req, res.clone());
       return res;
-    } catch {
-      if (req.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
-      return Response.error();
-    }
+    })());
+    return;
+  }
+
+  // navigations: network first so a new deploy shows up, cached shell when offline
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(VERSION);
+      try {
+        const res = await fetch(req);
+        if (res.ok) cache.put('/', res.clone());
+        return res;
+      } catch {
+        return (await cache.match('/')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // manifest and icons: cached, refreshed in the background
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const hit = await cache.match(req);
+    const refresh = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; });
+    if (hit) { refresh.catch(() => {}); return hit; }
+    return refresh;
   })());
 });

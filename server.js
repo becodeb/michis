@@ -264,6 +264,24 @@ const MIME = {
 };
 const COMPRESSIBLE = /^(text\/|application\/json|application\/manifest|image\/svg)/;
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest']);
+const TEMPLATED = new Set(['index.html', 'sw.js']); // %BUILD% is replaced in these
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
+// BUILD identifies the shipped files: a hash over every path and content under PUBLIC_DIR.
+// Static URLs live under /v/<BUILD>/ so a CDN can cache them forever and every deploy gets new URLs.
+function computeBuild() {
+  const h = crypto.createHash('sha1');
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.isFile()) { h.update(path.relative(PUBLIC_DIR, full).split(path.sep).join('/')); h.update('\0'); h.update(fs.readFileSync(full)); h.update('\0'); }
+    }
+  };
+  try { walk(PUBLIC_DIR); } catch { /* missing public dir: hash of nothing */ }
+  return h.digest('hex').slice(0, 10);
+}
+const BUILD = computeBuild();
 const gzCache = new Map();
 
 function sendJson(res, status, obj) {
@@ -276,13 +294,17 @@ function serveStatic(req, res, pathname) {
   let rel;
   try { rel = decodeURIComponent(pathname); } catch { return sendJson(res, 400, { error: 'bad path' }); }
   if (rel.includes('\0')) return sendJson(res, 400, { error: 'bad path' });
+  // /v/<anything>/<path> serves the current PUBLIC_DIR/<path>; the segment is only a cache key
+  let versioned = false;
+  const vm = /^\/v\/[^/]+\/(.+)$/.exec(rel);
+  if (vm) { versioned = true; rel = vm[1]; }
   let file = path.resolve(PUBLIC_DIR, '.' + path.sep + rel);
   if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) return sendJson(res, 403, { error: 'forbidden' });
   let st = null;
   try { st = fs.statSync(file); if (st.isDirectory()) { file = path.join(file, 'index.html'); st = fs.statSync(file); } } catch { st = null; }
   if (!st) {
     const ext = path.extname(rel);
-    if (ext && ext !== '.html') return sendJson(res, 404, { error: 'not found' });
+    if (versioned || (ext && ext !== '.html')) return sendJson(res, 404, { error: 'not found' });
     file = path.join(PUBLIC_DIR, 'index.html'); // SPA fallback
     try { st = fs.statSync(file); } catch { return sendJson(res, 404, { error: 'not found' }); }
   }
@@ -290,22 +312,25 @@ function serveStatic(req, res, pathname) {
   const base = path.basename(file);
   const headers = {
     'content-type': type,
-    'cache-control': NO_CACHE.has(base) ? 'no-cache' : 'public, max-age=3600',
+    'cache-control': versioned && !TEMPLATED.has(base) ? IMMUTABLE : NO_CACHE.has(base) ? 'no-cache' : 'public, max-age=3600',
     vary: 'accept-encoding',
   };
+  const templated = TEMPLATED.has(base);
+  if (versioned && templated) headers['cache-control'] = IMMUTABLE;
   const gz = COMPRESSIBLE.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   let body;
   try {
+    const raw = () => (templated ? Buffer.from(fs.readFileSync(file, 'utf8').replaceAll('%BUILD%', BUILD)) : fs.readFileSync(file));
     if (gz) {
       const key = `${file}:${st.mtimeMs}:${st.size}`;
       body = gzCache.get(key);
       if (!body) {
-        body = zlib.gzipSync(fs.readFileSync(file));
+        body = zlib.gzipSync(raw());
         if (gzCache.size > 200) gzCache.clear();
         gzCache.set(key, body);
       }
       headers['content-encoding'] = 'gzip';
-    } else body = fs.readFileSync(file);
+    } else body = raw();
   } catch { return sendJson(res, 404, { error: 'not found' }); }
   headers['content-length'] = body.length;
   res.writeHead(200, headers);

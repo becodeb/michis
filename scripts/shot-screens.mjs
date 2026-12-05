@@ -6,7 +6,7 @@ try {
   await page.goto(BASE + '/');
   await page.evaluate(async () => {
     localStorage.clear();
-    const lv = (await (await fetch('levels/campaign.json')).json()).levels;
+    const lv = (await (await fetch(V('/levels/campaign.json'))).json()).levels;
     const solved = {}; lv.slice(0, 27).forEach((l, i) => { solved[l.id] = { ms: 45000 + i * 1000, hints: i % 4 === 3 ? 1 : 0 }; });
     localStorage.setItem('michis.v1', JSON.stringify({ progress: { solved }, daily: { '2026-12-04': { ms: 80000, hints: 0 }, '2026-12-05': { ms: 90000, hints: 0 } } }));
   });

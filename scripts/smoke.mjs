@@ -6,6 +6,8 @@ const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
 
 const { browser, page, errors } = await launch();
+const unversioned = [];
+page.on('request', (r) => { const u = new URL(r.url()); if (/\.(js|css|json|woff2)$/.test(u.pathname) && !u.pathname.startsWith('/v/') && u.pathname !== '/manifest.webmanifest') unversioned.push(u.pathname); });
 try {
   await page.goto(BASE + '/');
   await page.evaluate(() => localStorage.clear());
@@ -16,7 +18,7 @@ try {
   await page.click('text=Jugar nivel 1');
   await page.waitForSelector('.board .cell');
   const n = await page.evaluate(() => +getComputedStyle(document.querySelector('.board')).getPropertyValue('--n'));
-  const level = await page.evaluate(async () => (await (await fetch('levels/campaign.json')).json()).levels[0]);
+  const level = await page.evaluate(async () => (await (await fetch(V('/levels/campaign.json'))).json()).levels[0]);
   check('level 1 opens as a 5x5 board', n === 5 && level.id === 'c001', `n=${n}`);
 
   const wait = (ms = 400) => page.waitForTimeout(ms); // keep separate taps outside the 300 ms double-tap window
@@ -109,6 +111,7 @@ try {
   const label = await page.textContent('.home-actions .btn.primary');
   check('home continues at level 2', /nivel 2/.test(label), label.trim());
 
+  check('every script, style, font and level file is loaded from /v/<build>/', unversioned.length === 0, unversioned.join(','));
   check('no console errors during the run', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();
