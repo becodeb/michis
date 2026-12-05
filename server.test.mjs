@@ -158,7 +158,7 @@ test('PATCH me: levelsDone only increases, validation', async () => {
   const patch = (b) => call('PATCH', '/api/players/me', { token: ana.token, ...b });
   assert.equal((await patch({ levelsDone: 10, catSkin: 'tux' })).json.ok, true);
   assert.equal((await patch({ levelsDone: 4 })).json.ok, true); // ignored, stays 10
-  assert.equal((await patch({ levelsDone: 201 })).status, 400);
+  assert.equal((await patch({ levelsDone: 100001 })).status, 400);
   assert.equal((await patch({ levelsDone: 1.5 })).status, 400);
   assert.equal((await patch({ levelsDone: -1 })).status, 400);
   assert.equal((await patch({ name: '' })).status, 400);

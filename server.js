@@ -130,7 +130,7 @@ function handleApi(method, url, body) {
     const p = playerFromToken(body.token);
     if (body.name !== undefined) p.name = cleanName(body.name);
     if (body.levelsDone !== undefined) {
-      p.levelsDone = Math.max(p.levelsDone, intIn(body.levelsDone, 0, 200, 'levelsDone'));
+      p.levelsDone = Math.max(p.levelsDone, intIn(body.levelsDone, 0, 100000, 'levelsDone'));
     }
     if (body.catSkin !== undefined) {
       if (typeof body.catSkin !== 'string' || !/^[a-z0-9_-]{1,24}$/i.test(body.catSkin)) {
