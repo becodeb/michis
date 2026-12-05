@@ -1,121 +1,108 @@
-// Original SVG art: loaf cats (10 skins x 5 expressions), tails and UI icons.
+// Original SVG art: round cat faces (10 skins x 4 expressions) and UI icons.
 
-const OUT = '#2B2440';
+const OUT = '#5A4468';
+const DARKEYE = '#3B2F4F';
 
 export const SKINS = [
-  { id: 'naranja', name: 'Naranja', pattern: 'tabby', base: '#F6A04D', alt: '#D9772A', ear: '#FFB7B0', eye: '#2B2440' },
-  { id: 'carbon', name: 'Carbón', pattern: 'plain', base: '#4A4458', alt: '#625B78', ear: '#D8909F', eye: '#FFD84A', light: true },
-  { id: 'siames', name: 'Siamés', pattern: 'points', base: '#F3E3C8', alt: '#7A5844', ear: '#7A5844', eye: '#6EB8F2', light: true },
-  { id: 'tricolor', name: 'Tricolor', pattern: 'calico', base: '#FFF6EA', alt: '#F2A04A', alt2: '#3B3548', ear: '#FFB7B0', eye: '#2B2440' },
-  { id: 'nube', name: 'Nube', pattern: 'plain', base: '#B9BFCC', alt: '#D9DDE7', ear: '#F2B8C6', eye: '#2B2440' },
-  { id: 'copito', name: 'Copito', pattern: 'plain', base: '#FFF9F0', alt: '#EDE2D4', ear: '#FFC2CF', eye: '#2B2440' },
-  { id: 'smoking', name: 'Smoking', pattern: 'tuxedo', base: '#3A3548', alt: '#FFFFFF', ear: '#E7A7B5', eye: '#9BE08A', light: true },
-  { id: 'tigre', name: 'Tigre', pattern: 'tabby', base: '#9AA3B5', alt: '#5E6678', ear: '#F2B8C6', eye: '#2B2440' },
-  { id: 'carey', name: 'Carey', pattern: 'tortie', base: '#4B3A3E', alt: '#E58A3C', alt2: '#C95F2B', ear: '#D8909F', eye: '#F7D154', light: true },
-  { id: 'miel', name: 'Miel', pattern: 'plain', base: '#F2C25B', alt: '#FFE3A0', ear: '#FFB59F', eye: '#2B2440' },
+  { id: 'naranja', name: 'Naranja', pattern: 'tabby', base: '#F6A04D', alt: '#D9772A', ear: '#FFB7B0', eye: DARKEYE },
+  { id: 'carbon', name: 'Carbón', pattern: 'plain', base: '#4A4458', alt: '#635C7A', ear: '#D8909F', eye: '#FFD84A', light: true, dark: true },
+  { id: 'siames', name: 'Siamés', pattern: 'points', base: '#F3E3C8', alt: '#7A5844', ear: '#9A7660', eye: '#6EB8F2', light: true },
+  { id: 'tricolor', name: 'Tricolor', pattern: 'calico', base: '#FFF6EA', alt: '#F2A04A', alt2: '#3B3548', ear: '#FFB7B0', eye: DARKEYE },
+  { id: 'nube', name: 'Nube', pattern: 'plain', base: '#B9BFCC', alt: '#D9DDE7', ear: '#F2B8C6', eye: DARKEYE },
+  { id: 'copito', name: 'Copito', pattern: 'plain', base: '#FFFFFF', alt: '#EEE6F4', ear: '#FFC2CF', eye: DARKEYE },
+  { id: 'smoking', name: 'Smoking', pattern: 'tuxedo', base: '#3A3548', alt: '#FFFFFF', ear: '#E7A7B5', eye: '#9BE08A', light: true, dark: true },
+  { id: 'tigre', name: 'Tigre', pattern: 'tabby', base: '#9AA3B5', alt: '#5E6678', ear: '#F2B8C6', eye: DARKEYE },
+  { id: 'carey', name: 'Carey', pattern: 'tortie', base: '#4B3A3E', alt: '#E58A3C', alt2: '#C95F2B', ear: '#D8909F', eye: '#F7D154', light: true, dark: true },
+  { id: 'miel', name: 'Miel', pattern: 'plain', base: '#F2C25B', alt: '#FFE3A0', ear: '#FFB59F', eye: DARKEYE },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
 export const EXPRESSIONS = ['normal', 'blink', 'happy', 'worried'];
 
-const EARS = [
-  '<path d="M23 40 L25 9 L50 25 Z"/>',
-  '<path d="M77 40 L75 9 L50 25 Z"/>',
-];
-const shapes = (fill, stroke) => {
-  const a = stroke ? ` stroke="${OUT}" stroke-width="7" stroke-linejoin="round"` : '';
-  return `<g fill="${fill}"${a}>${EARS.join('')}<ellipse cx="50" cy="71" rx="33" ry="23"/><ellipse cx="50" cy="46" rx="29" ry="24"/></g>`;
-};
+const HEAD = '<ellipse cx="50" cy="55" rx="42" ry="37"/>';
+const EAR_L = 'M13 47 L15 9 L47 24 Z';
+const EAR_R = 'M87 47 L85 9 L53 24 Z';
+const INNER_L = 'M21 39 L22 20 L38 28 Z';
+const INNER_R = 'M79 39 L78 20 L62 28 Z';
+
+function earSymbol(s, side) {
+  const fill = s.pattern === 'points' ? s.alt : s.base;
+  const outer = side === 'L' ? EAR_L : EAR_R;
+  const inner = side === 'L' ? INNER_L : INNER_R;
+  return `<symbol id="ear${side}-${s.id}" viewBox="0 0 100 100">
+    <path d="${outer}" fill="${fill}" stroke="${OUT}" stroke-width="3.4" stroke-linejoin="round"/>
+    <path d="${inner}" fill="${s.ear}" stroke="${s.ear}" stroke-width="2" stroke-linejoin="round"/></symbol>`;
+}
 
 function patternLayer(s) {
   switch (s.pattern) {
     case 'tabby':
-      return `<g stroke="${s.alt}" stroke-width="4" stroke-linecap="round" fill="none">
-        <path d="M43 24 v8 M50 22 v9 M57 24 v8"/>
-        <path d="M17 64 h12 M17 73 h10 M71 64 h12 M73 73 h10 M20 82 h9 M71 82 h9"/>
-        <path d="M22 44 h6 M72 44 h6" opacity=".8"/></g>`;
+      return `<g stroke="${s.alt}" stroke-width="4.2" stroke-linecap="round" fill="none">
+        <path d="M42 21 v11 M50 19 v13 M58 21 v11"/><path d="M9 52 h9 M10 59 h8 M91 52 h-9 M90 59 h-8"/></g>`;
     case 'tuxedo':
-      return `<g fill="${s.alt}"><ellipse cx="50" cy="76" rx="15" ry="17"/><ellipse cx="50" cy="55" rx="11" ry="9"/></g>`;
+      return `<g fill="${s.alt}"><ellipse cx="50" cy="73" rx="18" ry="13"/><path d="M50 20 L43 56 L57 56 Z"/></g>`;
     case 'calico':
-      return `<g><ellipse cx="33" cy="33" rx="15" ry="12" fill="${s.alt}" transform="rotate(-20 33 33)"/>
-        <ellipse cx="72" cy="40" rx="11" ry="9" fill="${s.alt2}"/>
-        <ellipse cx="72" cy="78" rx="15" ry="13" fill="${s.alt2}"/>
-        <ellipse cx="28" cy="82" rx="12" ry="9" fill="${s.alt}"/></g>`;
+      return `<g><ellipse cx="27" cy="32" rx="17" ry="14" fill="${s.alt}" transform="rotate(-25 27 32)"/>
+        <ellipse cx="76" cy="36" rx="15" ry="12" fill="${s.alt2}"/><ellipse cx="80" cy="76" rx="12" ry="9" fill="${s.alt}"/></g>`;
     case 'points':
-      return `<g fill="${s.alt}"><ellipse cx="50" cy="52" rx="13" ry="11" opacity=".92"/>
-        <path d="M23 40 L25 9 L50 25 Z M77 40 L75 9 L50 25 Z"/></g>`;
+      return `<ellipse cx="50" cy="64" rx="23" ry="19" fill="${s.alt}" opacity=".9"/>`;
     case 'tortie':
-      return `<g><ellipse cx="34" cy="34" rx="14" ry="12" fill="${s.alt}" transform="rotate(-15 34 34)"/>
-        <ellipse cx="74" cy="76" rx="15" ry="14" fill="${s.alt}"/>
-        <ellipse cx="68" cy="38" rx="9" ry="8" fill="${s.alt2}"/>
-        <ellipse cx="30" cy="80" rx="11" ry="9" fill="${s.alt2}"/></g>`;
+      return `<g><ellipse cx="28" cy="33" rx="16" ry="13" fill="${s.alt}" transform="rotate(-20 28 33)"/>
+        <ellipse cx="78" cy="70" rx="14" ry="12" fill="${s.alt}"/><ellipse cx="72" cy="32" rx="11" ry="9" fill="${s.alt2}"/>
+        <ellipse cx="22" cy="74" rx="10" ry="8" fill="${s.alt2}"/></g>`;
     default:
-      return `<ellipse cx="50" cy="80" rx="19" ry="14" fill="${s.alt}" opacity=".75"/>`;
+      return `<ellipse cx="50" cy="71" rx="16" ry="12" fill="${s.alt}" opacity=".7"/>`;
   }
 }
 
 function eyes(s, expr) {
-  const L = 38;
-  const R = 62;
-  const Y = 47;
-  const stroke = (s.light || s.pattern === 'points') && expr !== 'normal' ? OUT : OUT;
+  const L = 32;
+  const R = 68;
+  const Y = 54;
+  const brow = s.dark ? '#F3EEF8' : OUT;
   if (expr === 'blink') {
-    return `<path d="M${L - 5} ${Y + 1} q5 4 10 0 M${R - 5} ${Y + 1} q5 4 10 0" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+    return `<path d="M${L - 7} ${Y} q7 6 14 0 M${R - 7} ${Y} q7 6 14 0" stroke="${DARKEYE}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
   }
   if (expr === 'happy') {
-    return `<path d="M${L - 5} ${Y + 2} q5 -7 10 0 M${R - 5} ${Y + 2} q5 -7 10 0" stroke="${OUT}" stroke-width="3.4" stroke-linecap="round" fill="none"/>
-      <ellipse cx="29" cy="55" rx="4.5" ry="3" fill="#FF8FA8" opacity=".55"/><ellipse cx="71" cy="55" rx="4.5" ry="3" fill="#FF8FA8" opacity=".55"/>`;
+    return `<path d="M${L - 7} ${Y + 3} q7 -10 14 0 M${R - 7} ${Y + 3} q7 -10 14 0" stroke="${DARKEYE}" stroke-width="3.4" stroke-linecap="round" fill="none"/>`;
   }
   if (expr === 'worried') {
-    return `<g><circle cx="${L}" cy="${Y}" r="6.4" fill="#fff" stroke="${OUT}" stroke-width="2.2"/><circle cx="${R}" cy="${Y}" r="6.4" fill="#fff" stroke="${OUT}" stroke-width="2.2"/>
-      <circle cx="${L + 0.5}" cy="${Y + 0.8}" r="2.6" fill="${OUT}"/><circle cx="${R + 0.5}" cy="${Y + 0.8}" r="2.6" fill="${OUT}"/>
-      <path d="M${L - 7} ${Y - 10} l9 3 M${R + 7} ${Y - 10} l-9 3" stroke="${OUT}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+    return `<g><circle cx="${L}" cy="${Y}" r="9.2" fill="#fff" stroke="${OUT}" stroke-width="2"/><circle cx="${R}" cy="${Y}" r="9.2" fill="#fff" stroke="${OUT}" stroke-width="2"/>
+      <circle cx="${L}" cy="${Y - 1}" r="4.2" fill="${DARKEYE}"/><circle cx="${R}" cy="${Y - 1}" r="4.2" fill="${DARKEYE}"/>
+      <circle cx="${L - 1.4}" cy="${Y - 2.4}" r="1.4" fill="#fff"/><circle cx="${R - 1.4}" cy="${Y - 2.4}" r="1.4" fill="#fff"/>
+      <path d="M${L - 9} ${Y - 14} L${L + 6} ${Y - 19} M${R + 9} ${Y - 14} L${R - 6} ${Y - 19}" stroke="${brow}" stroke-width="3" stroke-linecap="round"/></g>`;
   }
+  const hl = (cx) => `<circle cx="${cx - 2.8}" cy="${Y - 3.2}" r="3" fill="#fff"/><circle cx="${cx + 3.2}" cy="${Y + 3.2}" r="1.5" fill="#fff" opacity=".9"/>`;
   if (s.light) {
-    return `<g><circle cx="${L}" cy="${Y}" r="6.2" fill="${s.eye}"/><circle cx="${R}" cy="${Y}" r="6.2" fill="${s.eye}"/>
-      <ellipse cx="${L}" cy="${Y}" rx="2" ry="4.8" fill="${OUT}"/><ellipse cx="${R}" cy="${Y}" rx="2" ry="4.8" fill="${OUT}"/>
-      <circle cx="${L - 1.8}" cy="${Y - 2.5}" r="1.4" fill="#fff"/><circle cx="${R - 1.8}" cy="${Y - 2.5}" r="1.4" fill="#fff"/></g>`;
+    return `<g><circle cx="${L}" cy="${Y}" r="9" fill="${s.eye}"/><circle cx="${R}" cy="${Y}" r="9" fill="${s.eye}"/>
+      <ellipse cx="${L}" cy="${Y}" rx="3.6" ry="6.4" fill="${DARKEYE}"/><ellipse cx="${R}" cy="${Y}" rx="3.6" ry="6.4" fill="${DARKEYE}"/>${hl(L)}${hl(R)}</g>`;
   }
-  return `<g fill="${OUT}"><ellipse cx="${L}" cy="${Y}" rx="4.2" ry="5.2"/><ellipse cx="${R}" cy="${Y}" rx="4.2" ry="5.2"/></g>
-    <g fill="#fff"><circle cx="${L - 1.4}" cy="${Y - 2}" r="1.5"/><circle cx="${R - 1.4}" cy="${Y - 2}" r="1.5"/></g>`;
+  return `<g><circle cx="${L}" cy="${Y}" r="8.6" fill="${DARKEYE}"/><circle cx="${R}" cy="${Y}" r="8.6" fill="${DARKEYE}"/>${hl(L)}${hl(R)}</g>`;
 }
 
 function face(s, expr) {
-  const sweat = expr === 'worried'
-    ? '<path d="M82 30 q5 8 0 11 q-5 -3 0 -11 Z" fill="#9FD3F5" stroke="#2B2440" stroke-width="1.6" stroke-linejoin="round"/>'
+  const worried = expr === 'worried';
+  const mouth = worried
+    ? `<path d="M44 71.5 q6 -4.5 12 0" stroke="${OUT}" stroke-width="2.3" fill="none" stroke-linecap="round"/>`
+    : `<path d="M50 65.5 v2 M41 67.5 Q45.5 74.5 50 67.5 Q54.5 74.5 59 67.5" stroke="${OUT}" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const sweat = worried
+    ? `<path d="M87 24 q7 10 0 15 q-7 -5 0 -15 Z" fill="#9FD3F5" stroke="${OUT}" stroke-width="1.8" stroke-linejoin="round"/>`
     : '';
-  const mouth = expr === 'worried'
-    ? `<path d="M44 61 q3 -3 6 0 q3 -3 6 0" stroke="${OUT}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
-    : `<path d="M50 57.5 q-3 3.4 -6.4 1 M50 57.5 q3 3.4 6.4 1" stroke="${OUT}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  const blush = expr === 'happy' ? 0.75 : 0.55;
   return `${eyes(s, expr)}
-    <path d="M46.5 53 h7 l-3.5 4 Z" fill="#F08AA3" stroke="#F08AA3" stroke-width="1.6" stroke-linejoin="round"/>
+    <g fill="#FF8FA8" opacity="${blush}"><ellipse cx="19" cy="68" rx="7.5" ry="4.8"/><ellipse cx="81" cy="68" rx="7.5" ry="4.8"/></g>
+    <ellipse cx="50" cy="63" rx="4.2" ry="3" fill="#F28AA5"/>
     ${mouth}
-    <g stroke="${OUT}" stroke-width="1.8" stroke-linecap="round" opacity=".75">
-      <path d="M23 52 L10 49 M23 56 L11 59 M77 52 L90 49 M77 56 L89 59"/></g>${sweat}`;
+    <g stroke="${OUT}" stroke-width="1.8" stroke-linecap="round" opacity=".7"><path d="M13 62 L2 59 M13 68 L3 72 M87 62 L98 59 M87 68 L97 72"/></g>${sweat}`;
 }
 
-function bodySymbol(s, expr) {
-  const paws = s.pattern === 'tuxedo' ? s.alt : s.pattern === 'points' ? s.alt : s.pattern === 'plain' ? s.base : s.pattern === 'calico' ? '#FFF6EA' : s.base;
-  const earInner = `<g fill="${s.ear}"><path d="M30 33 L31 18 L43 26 Z"/><path d="M70 33 L69 18 L57 26 Z"/></g>`;
-  return `<symbol id="cat-${s.id}-${expr}" viewBox="0 0 100 100">
-    <ellipse cx="50" cy="94" rx="33" ry="5.5" fill="#1A1438" opacity=".28"/>
-    ${shapes(OUT, true)}
-    ${shapes(s.base, false)}
-    <clipPath id="clip-${s.id}-${expr}"><path d="M23 40 L25 9 L50 25 Z M77 40 L75 9 L50 25 Z"/><ellipse cx="50" cy="71" rx="33" ry="23"/><ellipse cx="50" cy="46" rx="29" ry="24"/></clipPath>
-    <g clip-path="url(#clip-${s.id}-${expr})">${patternLayer(s)}</g>
-    ${earInner}
-    <g fill="${paws}" stroke="${OUT}" stroke-width="2.4"><ellipse cx="40" cy="88" rx="9" ry="6"/><ellipse cx="60" cy="88" rx="9" ry="6"/></g>
+function headSymbol(s, expr) {
+  const id = `${s.id}-${expr}`;
+  return `<symbol id="cat-${id}" viewBox="0 0 100 100">
+    <g fill="${s.base}" stroke="${OUT}" stroke-width="3.4">${HEAD}</g>
+    <clipPath id="clip-${id}">${HEAD}</clipPath>
+    <g clip-path="url(#clip-${id})">${patternLayer(s)}</g>
     ${face(s, expr)}
-  </symbol>`;
-}
-
-function tailSymbol(s) {
-  const tip = s.pattern === 'points' || s.pattern === 'tabby' ? s.alt : s.pattern === 'calico' ? s.alt : s.base;
-  const d = 'M76 86 C99 90 100 56 84 58';
-  return `<symbol id="tail-${s.id}" viewBox="0 0 100 100">
-    <path d="${d}" stroke="${OUT}" stroke-width="13" fill="none" stroke-linecap="round"/>
-    <path d="${d}" stroke="${s.base}" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <path d="M90 66 C88 60 86 58 84 58" stroke="${tip}" stroke-width="7" fill="none" stroke-linecap="round"/>
   </symbol>`;
 }
 
@@ -140,8 +127,8 @@ export function installSprites() {
   if (document.getElementById('sprites')) return;
   let defs = '';
   for (const s of SKINS) {
-    for (const e of EXPRESSIONS) defs += bodySymbol(s, e);
-    defs += tailSymbol(s);
+    for (const e of EXPRESSIONS) defs += headSymbol(s, e);
+    defs += earSymbol(s, 'L') + earSymbol(s, 'R');
   }
   for (const [k, v] of Object.entries(ICONS)) defs += `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`;
   const svg = `<svg id="sprites" xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${defs}</defs></svg>`;
@@ -160,13 +147,13 @@ function useSvg(cls, href) {
   return svg;
 }
 
-/** A cat element: tail layer behind, body layer in front. */
+/** A cat face element: ears behind (each can twitch on its own), head in front. */
 export function catEl(skinId, expr = 'normal', extra = '') {
   const el = document.createElement('span');
   el.className = `cat ${extra}`.trim();
   el.dataset.skin = skinId;
   el.dataset.expr = expr;
-  el.append(useSvg('ct', `#tail-${skinId}`), useSvg('cb', `#cat-${skinId}-${expr}`));
+  el.append(useSvg('el', `#earL-${skinId}`), useSvg('er', `#earR-${skinId}`), useSvg('cb', `#cat-${skinId}-${expr}`));
   return el;
 }
 
@@ -178,7 +165,8 @@ export function setExpr(el, expr) {
 
 export function setSkin(el, skinId) {
   el.dataset.skin = skinId;
-  el.querySelector('.ct use').setAttribute('href', `#tail-${skinId}`);
+  el.querySelector('.el use').setAttribute('href', `#earL-${skinId}`);
+  el.querySelector('.er use').setAttribute('href', `#earR-${skinId}`);
   el.querySelector('.cb use').setAttribute('href', `#cat-${skinId}-${el.dataset.expr}`);
 }
 
@@ -193,30 +181,8 @@ export function iconEl(name, cls = '') {
   return svg;
 }
 
-// ---- fabric palette ----
-export const FABRICS = ['#FF8F80', '#FFD35A', '#7FDBA6', '#7CC4F4', '#B9A0F2', '#F79BCB', '#C6E27A', '#FFB067', '#63D4CA', '#E6CFA6'];
+// ---- tile palette: one distinct flat colour per region ----
+export const FABRICS = ['#EBC35A', '#F6AECB', '#79BCEB', '#A9D99A', '#BCA7EE', '#F7B48E', '#7DD3C8', '#EF8E8E', '#DCC7A8', '#D3E58A'];
 
-/** Darker, richer shade of a hex colour (same hue, lower lightness, a touch more saturation). */
-export function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let hh = 0;
-  const l = (max + min) / 2;
-  const d = max - min;
-  let s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-  if (d !== 0) {
-    if (max === r) hh = ((g - b) / d) % 6;
-    else if (max === g) hh = (b - r) / d + 2;
-    else hh = (r - g) / d + 4;
-    hh *= 60;
-    if (hh < 0) hh += 360;
-  }
-  s = Math.min(1, s * 1.15 + 0.1);
-  return `hsl(${hh.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100 * f).toFixed(0)}%)`;
-}
-
-// ---- skins as unlock order ----
-// skin 0 is free; skin k (k >= 1) unlocks when chapter k is finished.
+// Skin k (k >= 1) unlocks when chapter k is finished; skin 0 is free.
 export const CHAPTER_NAMES = ['Canasto', 'Sillón', 'Alféizar', 'Cajón de medias', 'Biblioteca', 'Lavadero', 'Tejado', 'Jardín', 'Cocina', 'La cama grande'];

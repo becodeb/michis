@@ -13,7 +13,7 @@ function fxLayer() {
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
-const COLORS = ['#FFC94A', '#F47C9C', '#A8E6C3', '#9FD3F5', '#C9B6F2', '#FFF4E0'];
+const COLORS = ['#FFC94A', '#F6AECB', '#7DD3C8', '#79BCEB', '#BCA7EE', '#F7B48E'];
 
 function spawn(el, x, y, keyframes, dur, delay = 0) {
   el.style.left = `${x}px`;

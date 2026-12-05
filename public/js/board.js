@@ -1,6 +1,6 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
-import { parseLevel, violations, isSolved, relatedCells, boundaries, missingRegions } from './rules.js';
-import { catEl, setExpr, FABRICS, shade } from './art.js';
+import { parseLevel, violations, isSolved, relatedCells, missingRegions } from './rules.js';
+import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced } from './fx.js';
 
@@ -12,21 +12,37 @@ const AUTO = 3; // stitch placed by the "cruces automáticas" option
 
 const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (x >>> 13)) * 1274126177; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
-function stitchSvg(i, auto, still) {
-  const j = (k) => (hash(i, k) - 0.5) * 2.4;
+/** One tapered brush stroke, drawn horizontally (length 46, thick in the middle, rounded ends). */
+function strokePath(thick) {
+  const L = 46;
+  const top = [];
+  const bot = [];
+  for (let k = 0; k <= 14; k++) {
+    const t = k / 14;
+    const w = 1.5 + thick * Math.pow(Math.sin(Math.PI * t), 0.7);
+    top.push(`${(t * L).toFixed(1)} ${(-w).toFixed(2)}`);
+    bot.unshift(`${(t * L).toFixed(1)} ${w.toFixed(2)}`);
+  }
+  return `M${top.join(' L')} L${bot.join(' L')} Z`;
+}
+
+/** Chunky white X: two tapered strokes that draw in, lifted with a shadow, then settle. */
+function stitchSvg(i, auto, still, fast) {
+  const j = (k, m) => (hash(i, k) - 0.5) * 2 * m;
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 20 20');
-  svg.setAttribute('class', `st${auto ? ' auto' : ''}${still ? ' still' : ''}`);
-  const rot = (hash(i, 9) - 0.5) * 14;
-  svg.style.transform = `rotate(${rot.toFixed(1)}deg)`;
-  const mk = (d) => {
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.setAttribute('class', `st${auto ? ' auto' : ''}${still ? ' still' : ''}${fast ? ' fast' : ''}`);
+  const mk = (cls, angle, dx, dy, thick) => {
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', `translate(${20 + dx} ${20 + dy}) rotate(${angle}) translate(-23 0)`);
     const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
-    p.setAttribute('pathLength', '1');
-    svg.appendChild(p);
+    p.setAttribute('class', cls);
+    p.setAttribute('d', strokePath(thick));
+    g.appendChild(p);
+    svg.appendChild(g);
   };
-  mk(`M${4.6 + j(1)} ${4.8 + j(2)} L${15.2 + j(3)} ${15.1 + j(4)}`);
-  mk(`M${15.4 + j(5)} ${4.6 + j(6)} L${4.7 + j(7)} ${15.3 + j(8)}`);
+  mk('s1', 45 + j(1, 6), j(2, 0.8), j(3, 0.8), 3.6 + j(4, 0.5));
+  mk('s2', -45 + j(5, 6), j(6, 0.8), j(7, 0.8), 3.6 + j(8, 0.5));
   return svg;
 }
 
@@ -57,47 +73,19 @@ export class Board {
     board.className = 'board';
     board.style.setProperty('--n', n);
     board.setAttribute('role', 'grid');
-    // one distinct fabric per region, shuffled with a fixed per-level seed (stable across reloads)
+    // one distinct flat colour per region, shuffled with a fixed per-level seed (stable across reloads)
     const seed = [...raw.id].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const order = FABRICS.map((_, i) => i).sort((x, y) => hash(x, seed) - hash(y, seed));
-    for (let k = 0; k < n; k++) {
-      board.style.setProperty(`--c${k}`, FABRICS[order[k]]);
-      board.style.setProperty(`--d${k}`, shade(FABRICS[order[k]], 0.5));
-    }
-    board.style.setProperty('--seam', n >= 9 ? '2.2px' : n >= 8 ? '2.6px' : '3px');
+    for (let k = 0; k < n; k++) board.style.setProperty(`--c${k}`, FABRICS[order[k]]);
     for (let i = 0; i < n * n; i++) {
       const k = reg[i];
       const cell = document.createElement('div');
-      cell.className = `cell p${k % 10}`;
+      cell.className = 'cell';
       cell.style.setProperty('--c', `var(--c${k})`);
-      cell.style.setProperty('--d', `var(--d${k})`);
       cell.dataset.i = i;
-      if (i === 0) cell.classList.add('tl');
-      if (i === n - 1) cell.classList.add('tr');
-      if (i === n * (n - 1)) cell.classList.add('bl');
-      if (i === n * n - 1) cell.classList.add('br');
       board.appendChild(cell);
       this.cells.push(cell);
     }
-    // seams and stitched borders between regions, plus per-region violation outlines
-    const b = boundaries(n, reg);
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'seams');
-    svg.setAttribute('viewBox', `0 0 ${n} ${n}`);
-    svg.setAttribute('preserveAspectRatio', 'none');
-    const d = (segs) => segs.map(([x1, y1, x2, y2]) => `M${x1} ${y1}L${x2} ${y2}`).join('');
-    const mkPath = (cls, dd, extra = {}) => {
-      const p = document.createElementNS(NS, 'path');
-      p.setAttribute('class', cls);
-      p.setAttribute('d', dd);
-      for (const [kk, v] of Object.entries(extra)) p.setAttribute(kk, v);
-      svg.appendChild(p);
-      return p;
-    };
-    mkPath('seam', d(b.seams));
-    mkPath('thread', d(b.seams));
-    this.regOutlines = b.outline.map((segs, k) => mkPath('rout', d(segs), { 'data-r': k }));
-    board.appendChild(svg);
     wrap.appendChild(board);
     host.appendChild(wrap);
     this.wrap = wrap;
@@ -106,10 +94,11 @@ export class Board {
   }
 
   fit(w, h) {
-    const pad = 20; // binding + stitched edge
+    const pad = 24; // card padding
     const size = Math.min(w, h, 540) - pad;
-    this.cellPx = Math.max(24, Math.floor(size / this.n));
+    this.cellPx = Math.max(24, Math.floor(size / (this.n + (this.n - 1) * 0.06)));
     this.board.style.setProperty('--cell', `${this.cellPx}px`);
+    this.board.style.setProperty('--gap', `${Math.max(2, Math.round(this.cellPx * 0.06))}px`);
   }
 
   // ---- state ----
@@ -143,12 +132,13 @@ export class Board {
     if (old) this.retire(old, animate);
     this.catEls.delete(i);
     if (now === STITCH || now === AUTO) {
-      cell.appendChild(stitchSvg(i, now === AUTO, !animate));
+      cell.appendChild(stitchSvg(i, now === AUTO, !animate, this.fast));
       if (animate && !reduced()) { cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }
     } else if (now === CAT) {
       const cat = catEl(this.skin, 'normal', `live${animate && !reduced() ? ' drop' : ''}`);
       cell.appendChild(cat);
       this.catEls.set(i, cat);
+      if (animate && !reduced()) { cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }
       if (animate) {
         const r = cell.getBoundingClientRect();
         puff(r.left + r.width / 2, r.top + r.height * 0.86);
@@ -234,11 +224,8 @@ export class Board {
   refresh(sound) {
     const { n, reg } = this.level;
     const v = violations(n, reg, this.marks);
-    const hatch = new Set();
-    v.rows.forEach((r) => { for (let c = 0; c < n; c++) hatch.add(r * n + c); });
-    v.cols.forEach((c) => { for (let r = 0; r < n; r++) hatch.add(r * n + c); });
     for (let i = 0; i < n * n; i++) {
-      this.cells[i].classList.toggle('hx', hatch.has(i));
+      this.cells[i].classList.toggle('hx', v.bad.has(i));
       const cat = this.catEls.get(i);
       if (cat) {
         const isBad = v.bad.has(i);
@@ -246,7 +233,6 @@ export class Board {
         if (cat.dataset.expr !== 'happy') setExpr(cat, isBad ? 'worried' : 'normal');
       }
     }
-    this.regOutlines.forEach((p, k) => p.classList.toggle('on', v.regions.has(k)));
     let fresh = false;
     v.bad.forEach((i) => { if (!this.prevBad.has(i)) fresh = true; });
     this.prevBad = v.bad;
@@ -261,8 +247,10 @@ export class Board {
     let drag = null;
     const idxAt = (e) => {
       const r = drag.rect;
-      const c = Math.floor((e.clientX - r.left) / (r.width / this.n));
-      const rr = Math.floor((e.clientY - r.top) / (r.height / this.n));
+      const gap = parseFloat(board.style.getPropertyValue('--gap')) || 0;
+      const pitch = (r.width + gap) / this.n;
+      const c = Math.floor((e.clientX - r.left) / pitch);
+      const rr = Math.floor((e.clientY - r.top) / pitch);
       if (c < 0 || rr < 0 || c >= this.n || rr >= this.n) return -1;
       return rr * this.n + c;
     };
@@ -270,7 +258,9 @@ export class Board {
       if (i < 0) return;
       const cur = this.marks[i];
       if (drag.mode === 'paint' && cur === EMPTY) {
+        this.fast = true;
         this.put(i, STITCH);
+        this.fast = false;
         sfx.tick(drag.count++);
         haptic(6);
       } else if (drag.mode === 'erase' && (cur === STITCH || cur === AUTO)) {
@@ -371,7 +361,7 @@ export class Board {
   }
 }
 
-/** Idle life: random blinks every 3-7 s and an occasional tail swish on every `.cat.live`. */
+/** Idle life: random blinks every 3-7 s and an occasional ear twitch on every `.cat.live`. */
 export function startIdleLife() {
   const timer = setInterval(() => {
     if (document.hidden) return;
@@ -385,8 +375,8 @@ export function startIdleLife() {
         setTimeout(() => { if (el.dataset.expr === 'blink') setExpr(el, 'normal'); }, 140);
       }
       if (!reduced() && Math.random() < 0.4) {
-        el.classList.add('swish');
-        setTimeout(() => el.classList.remove('swish'), 1000);
+        el.classList.add(Math.random() < 0.5 ? 'twitch-l' : 'twitch-r');
+        setTimeout(() => el.classList.remove('twitch-l', 'twitch-r'), 600);
       }
     });
   }, 400);

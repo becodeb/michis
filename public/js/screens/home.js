@@ -9,16 +9,13 @@ import { openSettings } from './settings.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
-/** "Michis" as an appliqué: wool letters with a dashed rose stitch along the edge. */
+/** "Michis" wordmark in plum Fredoka with a little cat-ear dot on the i. */
 function wordmark() {
   const title = h('h1', { class: 'wordmark', 'aria-label': 'Michis' });
   const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 270 86');
+  svg.setAttribute('viewBox', '0 0 250 80');
   svg.setAttribute('aria-hidden', 'true');
-  const attrs = 'x="135" y="68" text-anchor="middle" font-size="76" font-weight="700" letter-spacing="1"';
-  svg.innerHTML = `<g font-family="Fredoka, ui-rounded, system-ui, sans-serif">
-    <text ${attrs} fill="#FFF4E0" stroke="#FFF4E0" stroke-width="7" stroke-linejoin="round" opacity=".96">Michis</text>
-    <text ${attrs} fill="none" stroke="#F47C9C" stroke-width="1.8" stroke-dasharray="4 4.5" stroke-linecap="round">Michis</text></g>`;
+  svg.innerHTML = '<text x="125" y="64" text-anchor="middle" font-family="Fredoka, ui-rounded, system-ui, sans-serif" font-size="74" font-weight="700" letter-spacing="1" fill="#4A3A5C">Michis</text>';
   title.append(svg);
   return title;
 }
@@ -32,7 +29,7 @@ export function homeScreen() {
 
   const cat = catEl(store.get().skin, 'blink');
   const nap = h('div', { class: 'nap', role: 'button', 'aria-label': 'Despertar al michi' },
-    h('div', { class: 'patch p1' }), cat, h('span', { class: 'zz' }, 'z'), h('span', { class: 'zz b' }, 'z'));
+    h('div', { class: 'patch' }), cat, h('span', { class: 'zz' }, 'z'), h('span', { class: 'zz b' }, 'z'));
   let t = null;
   nap.addEventListener('pointerdown', () => {
     clearTimeout(t);
@@ -66,8 +63,8 @@ export function homeScreen() {
       (() => {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('class', 'wordmark-thread');
-        svg.setAttribute('viewBox', '0 0 214 14');
-        svg.innerHTML = '<path d="M4 8 C30 2 50 13 80 7 S130 2 160 8 S196 11 210 6" fill="none" stroke="#F47C9C" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 8"/>';
+        svg.setAttribute('viewBox', '0 0 150 10');
+        svg.innerHTML = '<path d="M4 5 C24 -1 40 11 64 5 S110 -1 146 5" fill="none" stroke="#FFC94A" stroke-width="4.5" stroke-linecap="round"/>';
         return svg;
       })(),
       nap),
