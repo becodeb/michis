@@ -7,6 +7,22 @@ import { sfx } from '../audio.js';
 import { go } from '../nav.js';
 import { openSettings } from './settings.js';
 
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+/** "Michis" as an appliqué: wool letters with a dashed rose stitch along the edge. */
+function wordmark() {
+  const title = h('h1', { class: 'wordmark', 'aria-label': 'Michis' });
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 270 86');
+  svg.setAttribute('aria-hidden', 'true');
+  const attrs = 'x="135" y="68" text-anchor="middle" font-size="76" font-weight="700" letter-spacing="1"';
+  svg.innerHTML = `<g font-family="Fredoka, ui-rounded, system-ui, sans-serif">
+    <text ${attrs} fill="#FFF4E0" stroke="#FFF4E0" stroke-width="7" stroke-linejoin="round" opacity=".96">Michis</text>
+    <text ${attrs} fill="none" stroke="#F47C9C" stroke-width="1.8" stroke-dasharray="4 4.5" stroke-linecap="round">Michis</text></g>`;
+  title.append(svg);
+  return title;
+}
+
 export function homeScreen() {
   const levels = campaignLevels();
   const idx = firstUnsolvedIndex();
@@ -46,7 +62,7 @@ export function homeScreen() {
   const el = h('main', { class: 'screen home' },
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
     h('div', { class: 'home-top' },
-      h('h1', { class: 'wordmark' }, 'Michis'),
+      wordmark(),
       (() => {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('class', 'wordmark-thread');

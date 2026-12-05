@@ -40,7 +40,7 @@ export function puff(x, y) {
 }
 
 /** Burst of paws, hearts and yarn-coloured confetti from a rect. */
-export function burst(rect, count = 38) {
+export function burst(rect, count = 60) {
   if (reduced()) return;
   for (let i = 0; i < count; i++) {
     const kind = i % 5 === 0 ? 'paw' : i % 5 === 1 ? 'heart' : 'conf';
@@ -50,16 +50,16 @@ export function burst(rect, count = 38) {
     el.style.color = color;
     if (kind === 'conf') {
       el.style.background = color;
-      el.style.width = `${rand(5, 9)}px`;
-      el.style.height = `${rand(8, 13)}px`;
+      el.style.width = `${rand(7, 11)}px`;
+      el.style.height = `${rand(11, 16)}px`;
     } else {
-      el.style.width = el.style.height = `${rand(14, 22)}px`;
+      el.style.width = el.style.height = `${rand(18, 28)}px`;
       el.innerHTML = `<svg viewBox="0 0 24 24"><use href="#i-${kind}"/></svg>`;
     }
     const x = rect.left + rect.width * rand(0.15, 0.85);
     const y = rect.top + rect.height * rand(0.45, 0.9);
     const dx = rand(-90, 90);
-    const up = rand(120, 300);
+    const up = rand(150, 340);
     const fall = rand(40, 140);
     const rot = rand(-260, 260);
     spawn(el, x, y, [
