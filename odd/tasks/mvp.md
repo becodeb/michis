@@ -69,7 +69,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T07 New controls (owner request 2026-12-05): tap = X / remove X / remove cat, double tap = cat (one undo step), axis-locked drag painting from an empty cell. 338d380.
 - [x] T08 Cache-busting: Cloudflare served stale JS to real browsers even after purge-by-URL. Server computes BUILD (hash of public/), serves `/v/<BUILD>/...` immutable, templates index.html and sw.js. 2c22c45.
 - [x] T09 Dark mode (owner request 2026-12-05): system-following theme + Automático/Claro/Oscuro setting.
-- [ ] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
+- [x] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
 - [ ] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10.
 
 ## Routes (delegation evidence)
@@ -102,6 +102,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - 2026-12-05: kept our own SVG cats after comparing with Fluent Emoji 3D (MIT) — owner delegated the choice. Icon, splash and theme colours moved to the light theme (sw v4); Chrome installability check on production: no errors besides the test's incognito mode. Cloudflare cache purged for icons and assets.
 - T07+T08 deployed: a real browser on production loads the current board.js (md5 match through `/v/<BUILD>/`), double tap places a cat, production smoke all green.
 - T09 done: be18349 (writer); dark screenshots reviewed by parent. theme.js precache handed to the T10 writer (owns sw.js).
+- T10 done: 009cd0f, 8 CC0 samples (Kenney Interface Sounds via Calinou mirror, Kenney pizzicato jingle, 3 CC0 meows from OpenGameArt), credits in public/sounds/CREDITS.md. T09+T10 deployed; prod smoke green, dark theme and 8/8 samples decoded in a real browser. Sound choices unheard: owner to judge.
 
 ## Next step
 Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
