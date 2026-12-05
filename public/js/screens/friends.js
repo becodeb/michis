@@ -35,10 +35,10 @@ function nameForm(onDone) {
       go_.disabled = false;
     }
   });
-  return h('div', { class: 'card stack' },
+  return h('div', null, h('div', { class: 'hello' }, catEl(store.get().skin, 'normal', 'live')), h('div', { class: 'card stack' },
     h('h3', { style: 'font-size:22px;font-weight:600' }, '¿Cómo te llamás?'),
     h('p', { class: 'lead', style: 'text-align:left;margin:0' }, 'Tus amigos te van a ver con este nombre.'),
-    input, err, go_);
+    input, err, go_));
 }
 
 export function friendsScreen() {
@@ -135,7 +135,10 @@ export function groupScreen(code) {
     body.replaceChildren(h('div', { class: 'empty' }, 'Cargando…'));
     if (!store.get().player) { pending.group = code; go('#/friends'); return; }
     try {
-      data = await api.getGroup(code, todayStr());
+      const today = todayStr();
+      const mine = store.get().daily[today];
+      if (mine) await api.postDaily(today, mine.ms, mine.hints).catch(() => {});
+      data = await api.getGroup(code, today);
       if (dead) return;
       title.textContent = data.name;
       draw();

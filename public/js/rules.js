@@ -66,16 +66,24 @@ export function adjacency(n, reg) {
   return adj;
 }
 
-/** Greedy graph colouring so neighbouring regions never share a fabric. */
-export function colorRegions(n, reg, paletteSize, offset = 0) {
+/**
+ * Greedy graph colouring so neighbouring regions never share a fabric. `similar[c]` lists
+ * palette indices that look too close to colour c; they are avoided next to it when possible.
+ */
+export function colorRegions(n, reg, paletteSize, offset = 0, similar = []) {
   const adj = adjacency(n, reg);
   const order = [...Array(n).keys()].sort((a, b) => adj[b].size - adj[a].size || a - b);
   const color = new Array(n).fill(-1);
   for (const r of order) {
-    const taken = new Set([...adj[r]].map((x) => color[x]));
-    for (let k = 0; k < paletteSize; k++) {
-      const cand = (k + offset) % paletteSize;
-      if (!taken.has(cand)) { color[r] = cand; break; }
+    const taken = new Set([...adj[r]].map((x) => color[x]).filter((c) => c >= 0));
+    const strict = new Set(taken);
+    taken.forEach((c) => (similar[c] || []).forEach((o) => strict.add(o)));
+    for (const banned of [strict, taken]) {
+      for (let k = 0; k < paletteSize && color[r] < 0; k++) {
+        const cand = (k + offset) % paletteSize;
+        if (!banned.has(cand)) color[r] = cand;
+      }
+      if (color[r] >= 0) break;
     }
     if (color[r] < 0) color[r] = r % paletteSize;
   }

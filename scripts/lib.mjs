@@ -29,3 +29,9 @@ export async function tapCell(page, i) {
   const { x, y } = await cellCenter(page, i);
   await page.touchscreen.tap(x, y);
 }
+
+/** Wait until the previous screen has finished leaving, so cell indexes refer to the new board. */
+export async function settled(page) {
+  await page.waitForFunction(() => document.querySelectorAll('.screen').length === 1);
+  await page.waitForTimeout(80);
+}

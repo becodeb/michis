@@ -8,7 +8,7 @@ try {
   await page.evaluate(async () => {
     const lv = (await (await fetch('levels/campaign.json')).json()).levels;
     const solved = {};
-    lv.slice(0, 120).forEach((l) => { solved[l.id] = { ms: 60000, hints: l.id.endsWith('3') ? 1 : 0 }; });
+    lv.slice(0, 190).forEach((l) => { solved[l.id] = { ms: 60000, hints: l.id.endsWith('3') ? 1 : 0 }; });
     localStorage.setItem('michis.v1', JSON.stringify({ progress: { solved } }));
   });
   await page.reload();
