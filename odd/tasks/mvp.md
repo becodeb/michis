@@ -60,10 +60,10 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 
 ## Tasks
 - [x] T01 Generator + logical solver + graded level packs (`tools/`, `public/levels/`), with node tests.
-- [ ] T02 Game client: board, interactions, art, animations, sound, haptics, progression, daily,
+- [x] T02 Game client: board, interactions, art, animations, sound, haptics, progression, daily,
       friends screens, challenge links, PWA (manifest, SW, icons).
 - [x] T03 Server API + persistence + Dockerfile + node tests.
-- [ ] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
+- [x] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
 - [ ] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
 
 ## Routes (delegation evidence)
@@ -88,6 +88,9 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 
 - T03 done: f595e94, `node --test server.test.mjs` 14/14 (writer + parent re-run).
 - T01 done: e5e5233, 200 campaign + 400 daily levels, all unique and logically solvable; `node --test tools/*.test.mjs` 8/8 (parent re-run). Generation ~4 min on the Pi.
+- T02 done: 2adecd4..4430e6f; smoke 13/13 + check-features green (parent re-ran smoke).
+- T04 done: 1e35b74 one distinct vivid fabric per region, solid seams, bigger cats. Screenshots reviewed by parent.
+- T05 blocked: creating the public GitHub repo becodeb/michis was denied by the permission classifier; waiting for the owner's decision. Local server on the Pi LAN :3000 meanwhile.
 
 ## Next step
-Launch T01–T03 writers.
+Owner decides how to publish (repo creation needs his OK); then Coolify app + volume /data + domain.
