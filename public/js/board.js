@@ -14,12 +14,12 @@ const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (
 
 /** One tapered brush stroke, drawn horizontally (length 46, thick in the middle, rounded ends). */
 function strokePath(thick) {
-  const L = 46;
+  const L = 54;
   const top = [];
   const bot = [];
   for (let k = 0; k <= 14; k++) {
     const t = k / 14;
-    const w = 1.5 + thick * Math.pow(Math.sin(Math.PI * t), 0.7);
+    const w = 2.2 + thick * Math.pow(Math.sin(Math.PI * t), 0.45);
     top.push(`${(t * L).toFixed(1)} ${(-w).toFixed(2)}`);
     bot.unshift(`${(t * L).toFixed(1)} ${w.toFixed(2)}`);
   }
@@ -34,15 +34,15 @@ function stitchSvg(i, auto, still, fast) {
   svg.setAttribute('class', `st${auto ? ' auto' : ''}${still ? ' still' : ''}${fast ? ' fast' : ''}`);
   const mk = (cls, angle, dx, dy, thick) => {
     const g = document.createElementNS(NS, 'g');
-    g.setAttribute('transform', `translate(${20 + dx} ${20 + dy}) rotate(${angle}) translate(-23 0)`);
+    g.setAttribute('transform', `translate(${20 + dx} ${20 + dy}) rotate(${angle}) translate(-27 0)`);
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('class', cls);
     p.setAttribute('d', strokePath(thick));
     g.appendChild(p);
     svg.appendChild(g);
   };
-  mk('s1', 45 + j(1, 6), j(2, 0.8), j(3, 0.8), 3.6 + j(4, 0.5));
-  mk('s2', -45 + j(5, 6), j(6, 0.8), j(7, 0.8), 3.6 + j(8, 0.5));
+  mk('s1', 45 + j(1, 6), j(2, 0.8), j(3, 0.8), 4.4 + j(4, 0.4));
+  mk('s2', -45 + j(5, 6), j(6, 0.8), j(7, 0.8), 4.4 + j(8, 0.4));
   return svg;
 }
 
