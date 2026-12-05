@@ -1,6 +1,6 @@
 // Smoke test: home, level 1, drag stitch, undo, solve by tapping, win sheet, persistence.
 // Run: NODE_PATH=/tmp/pw/node_modules node scripts/smoke.mjs   (server on :3000, or BASE=...)
-import { launch, BASE, cellCenter, tapCell } from './lib.mjs';
+import { launch, BASE, cellCenter, tapCell, doubleTap } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
@@ -19,39 +19,71 @@ try {
   const level = await page.evaluate(async () => (await (await fetch('levels/campaign.json')).json()).levels[0]);
   check('level 1 opens as a 5x5 board', n === 5 && level.id === 'c001', `n=${n}`);
 
-  // drag paints stitches across row 4 (drag starts on an empty cell)
+  const wait = (ms = 400) => page.waitForTimeout(ms); // keep separate taps outside the 300 ms double-tap window
+  const live = (sel) => page.locator(`.cell ${sel}:not(.leaving)`).count();
+  const drag = async (from, to, steps = 8) => { // from/to are viewport points
+    await page.mouse.move(from.x, from.y); await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps }); await page.mouse.up();
+  };
+
+  // drag from an empty cell paints X's along the start row
   const a = await cellCenter(page, 4 * n);
   const b = await cellCenter(page, 4 * n + 3);
-  await page.mouse.move(a.x, a.y); await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps: 8 }); await page.mouse.up();
-  const stitched = await page.locator('.cell .st').count();
-  check('drag stitches the crossed cells', stitched === 4, `stitches=${stitched}`);
+  await drag(a, b);
+  check('drag paints the start cell and every cell crossed', (await live('.st')) === 4, `stitches=${await live('.st')}`);
 
   // undo reverts the whole drag as one step
   await page.click('button[aria-label="Deshacer"]');
-  await page.waitForTimeout(250);
-  const afterUndo = await page.locator('.cell .st').count();
-  check('undo reverts the whole drag', afterUndo === 0, `stitches=${afterUndo}`);
+  await wait(250);
+  check('undo reverts the whole drag', (await live('.st')) === 0, `stitches=${await live('.st')}`);
 
-  // drag starting on a stitch erases stitches
-  await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up();
-  await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up();
-  await page.waitForTimeout(250);
-  check('drag from a stitch erases stitches', (await page.locator('.cell .st').count()) === 0);
+  // axis lock: the first move decides the row, then drifting diagonally never leaves it
+  const start = await cellCenter(page, 2 * n);
+  const drift = await cellCenter(page, 3 * n + 3); // two columns right and one row down
+  await page.mouse.move(start.x, start.y); await page.mouse.down();
+  await page.mouse.move(start.x + 20, start.y + 3, { steps: 3 });
+  await page.mouse.move(drift.x, drift.y, { steps: 6 }); await page.mouse.up();
+  const rows = await page.evaluate((n) => [...document.querySelectorAll('.cell')].map((c, i) => (c.querySelector('.st') ? Math.floor(i / n) : -1)).filter((r) => r >= 0), n);
+  check('axis-locked drag only marks the start row', rows.length === 4 && rows.every((r) => r === 2), rows.join(','));
+  await page.click('button[aria-label="Deshacer"]'); await wait(250);
 
-  // tap cycles empty -> stitch -> cat -> empty
-  await tapCell(page, 0);
-  const s1 = await page.locator('.cell').nth(0).locator('.st').count();
-  await tapCell(page, 0);
-  const s2 = await page.locator('.cell').nth(0).locator('.cat').count();
-  await tapCell(page, 0);
-  await page.waitForTimeout(250);
-  const s3 = await page.locator('.cell').nth(0).locator('.st:not(.leaving), .cat:not(.leaving)').count();
-  check('tap cycles stitch, cat, empty', s1 === 1 && s2 === 1 && s3 === 0, `${s1}${s2}${s3}`);
+  // fast swipe: one big jump still fills every cell between
+  await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 1 }); await page.mouse.up();
+  check('fast swipe leaves no gaps', (await live('.st')) === 4, `stitches=${await live('.st')}`);
+
+  // drag starting on an X erases along the row
+  await drag(a, b, 6);
+  await wait(250);
+  check('drag from an X erases X\'s', (await live('.st')) === 0);
+
+  // single tap: empty -> X, X -> empty
+  await tapCell(page, 0); await wait();
+  const s1 = await live('.st');
+  await tapCell(page, 0); await wait();
+  const s2 = await live('.st');
+  check('single tap places an X, a second single tap removes it', s1 === 1 && s2 === 0, `${s1}${s2}`);
+
+  // double tap -> cat as ONE undo step; undo returns to the state before the first tap
+  await doubleTap(page, 0); await wait();
+  check('double tap places a cat (no X left)', (await live('.cat')) === 1 && (await live('.st')) === 0);
+  await page.click('button[aria-label="Deshacer"]'); await wait(250);
+  check('double tap is a single undo step', (await live('.cat')) === 0 && (await live('.st')) === 0);
+
+  // double tap on an X also ends in a cat, and undo brings the X back
+  await tapCell(page, 0); await wait();
+  await doubleTap(page, 0); await wait();
+  check('double tap on an X ends with a cat', (await live('.cat')) === 1 && (await live('.st')) === 0);
+  await page.click('button[aria-label="Deshacer"]'); await wait(250);
+  check('undo of that double tap restores the X', (await live('.cat')) === 0 && (await live('.st')) === 1);
+
+  // single tap on a cat removes it
+  await doubleTap(page, 0); await wait();
+  await tapCell(page, 0); await wait();
+  check('single tap on a cat removes it', (await live('.cat')) === 0 && (await live('.st')) === 0);
 
   // two cats in one row show the soft violation (worried face), no penalty
-  await tapCell(page, 0); await tapCell(page, 0);
-  await tapCell(page, 4); await tapCell(page, 4);
+  await doubleTap(page, 0);
+  await doubleTap(page, 4);
   const worried = await page.locator('.cat[data-expr="worried"]').count();
   check('conflicting cats turn worried', worried === 2, `worried=${worried}`);
   await page.click('button[aria-label="Borrar"]');
@@ -60,7 +92,7 @@ try {
   check('clear (with confirm) empties the board', (await page.locator('.cell .cat:not(.leaving), .cell .st:not(.leaving)').count()) === 0);
 
   // play the solution
-  for (let r = 0; r < n; r++) { const i = r * n + level.solution[r]; await tapCell(page, i); await tapCell(page, i); }
+  for (let r = 0; r < n; r++) { const i = r * n + level.solution[r]; await doubleTap(page, i); }
   await page.waitForSelector('.sheet h2', { timeout: 8000 });
   const title = await page.textContent('.sheet h2');
   check('win sheet appears', /Resuelto/.test(title), title.trim());

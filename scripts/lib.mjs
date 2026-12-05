@@ -35,3 +35,10 @@ export async function settled(page) {
   await page.waitForFunction(() => document.querySelectorAll('.screen').length === 1);
   await page.waitForTimeout(80);
 }
+
+/** Double tap = two taps on the same cell, well under 300 ms apart (places a cat). */
+export async function doubleTap(page, i) {
+  const { x, y } = await cellCenter(page, i);
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+}

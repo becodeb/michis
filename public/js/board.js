@@ -245,17 +245,19 @@ export class Board {
     board.addEventListener('contextmenu', (e) => e.preventDefault());
     board.addEventListener('dblclick', (e) => e.preventDefault());
     let drag = null;
-    const idxAt = (e) => {
-      const r = drag.rect;
+    const geometry = () => {
+      const r = board.getBoundingClientRect();
       const gap = parseFloat(board.style.getPropertyValue('--gap')) || 0;
-      const pitch = (r.width + gap) / this.n;
-      const c = Math.floor((e.clientX - r.left) / pitch);
-      const rr = Math.floor((e.clientY - r.top) / pitch);
-      if (c < 0 || rr < 0 || c >= this.n || rr >= this.n) return -1;
-      return rr * this.n + c;
+      return { r, pitch: (r.width + gap) / this.n };
+    };
+    const colAt = (e) => Math.max(0, Math.min(this.n - 1, Math.floor((e.clientX - drag.r.left) / drag.pitch)));
+    const rowAt = (e) => Math.max(0, Math.min(this.n - 1, Math.floor((e.clientY - drag.r.top) / drag.pitch)));
+    const cellAt = (e) => {
+      const c = Math.floor((e.clientX - drag.r.left) / drag.pitch);
+      const r = Math.floor((e.clientY - drag.r.top) / drag.pitch);
+      return c < 0 || r < 0 || c >= this.n || r >= this.n ? -1 : r * this.n + c;
     };
     const paintCell = (i) => {
-      if (i < 0) return;
       const cur = this.marks[i];
       if (drag.mode === 'paint' && cur === EMPTY) {
         this.fast = true;
@@ -272,62 +274,89 @@ export class Board {
       if (this.locked || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
       e.preventDefault();
       board.setPointerCapture(e.pointerId);
-      drag = { id: e.pointerId, rect: board.getBoundingClientRect(), count: 0, mode: null, moved: false, last: -1 };
-      drag.start = idxAt(e);
-      drag.last = drag.start;
+      const g = geometry();
+      drag = { id: e.pointerId, r: g.r, pitch: g.pitch, x0: e.clientX, y0: e.clientY, count: 0, mode: null, moved: false, axis: null };
+      drag.start = cellAt(e);
       if (drag.start < 0) { drag = null; return; }
       drag.startVal = this.marks[drag.start];
       this.begin();
     });
     board.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const i = idxAt(e);
-      if (i < 0 || i === drag.last) return;
       if (!drag.moved) {
+        if (cellAt(e) === drag.start) return;
+        // the first move that leaves the start cell decides the axis
         drag.moved = true;
+        drag.axis = Math.abs(e.clientX - drag.x0) > Math.abs(e.clientY - drag.y0) ? 'row' : 'col';
         drag.mode = drag.startVal === EMPTY ? 'paint' : drag.startVal === CAT ? null : 'erase';
         if (drag.mode) paintCell(drag.start);
       }
-      if (drag.mode) {
-        // walk the straight line from the last cell so fast swipes do not skip cells
-        const a = drag.last;
-        const steps = Math.max(Math.abs(((i / this.n) | 0) - ((a / this.n) | 0)), Math.abs((i % this.n) - (a % this.n)));
-        for (let s = 1; s <= steps; s++) {
-          const r = Math.round(((a / this.n) | 0) + ((((i / this.n) | 0) - ((a / this.n) | 0)) * s) / steps);
-          const c = Math.round((a % this.n) + (((i % this.n) - (a % this.n)) * s) / steps);
-          paintCell(r * this.n + c);
-        }
+      if (!drag.mode) return;
+      const sr = (drag.start / this.n) | 0;
+      const sc = drag.start % this.n;
+      // project the finger onto the locked line and fill everything between start and there
+      if (drag.axis === 'row') {
+        const to = colAt(e);
+        const step = to >= sc ? 1 : -1;
+        for (let c = sc; c !== to + step; c += step) paintCell(sr * this.n + c);
+      } else {
+        const to = rowAt(e);
+        const step = to >= sr ? 1 : -1;
+        for (let r = sr; r !== to + step; r += step) paintCell(r * this.n + sc);
       }
-      drag.last = i;
     });
     const end = (e, cancelled) => {
       if (!drag || e.pointerId !== drag.id) return;
       const d = drag;
       drag = null;
       if (!d.moved && !cancelled) this.tap(d.start);
+      else this.lastTap = null;
       this.commit();
     };
     board.addEventListener('pointerup', (e) => end(e, false));
     board.addEventListener('pointercancel', (e) => end(e, true));
   }
 
+  /**
+   * Single tap: empty -> X, X -> empty, cat -> empty. A second tap on the same cell within 300 ms
+   * turns the result into a cat and merges both taps into one undo step.
+   */
   tap(i) {
-    const cur = this.marks[i];
-    if (cur === EMPTY) {
-      this.put(i, STITCH);
-      sfx.stitch();
-      haptic(6);
-    } else if (cur === STITCH || cur === AUTO) {
+    const now = performance.now();
+    const lt = this.lastTap;
+    if (lt && lt.i === i && now - lt.t < 300 && this.hist[this.hist.length - 1] === lt.step) {
+      this.lastTap = null;
+      this.hist.pop();
+      // drop whatever the first tap left in the cell (cut its animation short) and restore the original state
+      const cell = this.cells[i];
+      cell.querySelectorAll('.st, .cat').forEach((el) => el.remove());
+      this.catEls.delete(i);
+      this.marks[i] = lt.orig;
+      if (lt.orig === CAT) {
+        // a double tap on a cat leaves it as it was
+        this.paint(i, EMPTY, CAT, false);
+        this.refresh(false);
+        this.opts.onChange && this.opts.onChange();
+        return;
+      }
       this.put(i, CAT);
       sfx.cat();
       haptic(12);
       if (this.opts.settings && this.opts.settings().autoX) {
         for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
       }
+      return;
+    }
+    const orig = this.marks[i];
+    if (orig === EMPTY) {
+      this.put(i, STITCH);
+      sfx.stitch();
+      haptic(6);
     } else {
       this.put(i, EMPTY);
       sfx.remove();
     }
+    this.lastTap = { i, t: now, orig, step: this.step };
   }
 
   // ---- win ----

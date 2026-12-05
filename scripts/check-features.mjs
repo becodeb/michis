@@ -1,5 +1,5 @@
 // Extra feature checks: hint, auto stitches, resume, daily, challenge, offline friends, service worker.
-import { chromium, BASE, cellCenter, tapCell, settled } from './lib.mjs';
+import { chromium, BASE, cellCenter, tapCell, doubleTap, settled } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
@@ -11,7 +11,7 @@ const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 const nOf = () => page.evaluate(() => +getComputedStyle(document.querySelector('.board')).getPropertyValue('--n'));
-const solve = async (level) => { const n = level.n; for (let r = 0; r < n; r++) { const i = r * n + level.solution[r]; await tapCell(page, i); await tapCell(page, i); } };
+const solve = async (level) => { const n = level.n; for (let r = 0; r < n; r++) { const i = r * n + level.solution[r]; await doubleTap(page, i); } };
 
 try {
   await page.goto(BASE + '/');
@@ -35,7 +35,7 @@ try {
   check('undo reverts a hint as one step', (await page.locator('.cell .cat:not(.leaving), .cell .st:not(.leaving)').count()) === 0);
 
   // resume: partial board survives leaving the level
-  await tapCell(page, 12); await tapCell(page, 12);
+  await doubleTap(page, 12);
   await page.click('button[aria-label="Volver"]');
   await page.waitForSelector('.chapters, .chapter');
   await page.evaluate(() => { location.hash = '#/play/c001'; });
@@ -47,7 +47,7 @@ try {
   await page.evaluate(async () => (await import('/js/storage.js')).setSetting('autoX', true));
   await page.reload(); await page.waitForSelector('.board .cell'); await settled(page);
   await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(300);
-  await tapCell(page, 12); await tapCell(page, 12);
+  await doubleTap(page, 12);
   await page.waitForTimeout(300);
   const auto = await page.locator('.cell .st.auto').count();
   check('cruces automáticas stitches row, column, region, neighbours', auto >= 8, `auto=${auto}`);
