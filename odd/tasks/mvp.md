@@ -62,7 +62,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [ ] T01 Generator + logical solver + graded level packs (`tools/`, `public/levels/`), with node tests.
 - [ ] T02 Game client: board, interactions, art, animations, sound, haptics, progression, daily,
       friends screens, challenge links, PWA (manifest, SW, icons).
-- [ ] T03 Server API + persistence + Dockerfile + node tests.
+- [x] T03 Server API + persistence + Dockerfile + node tests.
 - [ ] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
 - [ ] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
 
@@ -85,6 +85,8 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 
 ## Progress
 - 2026-12-05: project created, plan written.
+
+- T03 done: f595e94, `node --test server.test.mjs` 14/14 (writer + parent re-run).
 
 ## Next step
 Launch T01–T03 writers.
