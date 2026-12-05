@@ -3,13 +3,12 @@ import { installSprites } from './art.js';
 import { initTheme } from './theme.js';
 import { startIdleLife } from './board.js';
 import * as store from './storage.js';
-import { loadLevels, levelById, levelNumber, dailyLevel, todayStr, fmtTime, campaignLevels, levelUnlocked } from './levels.js';
+import { loadLevels, levelByNumber, dailyLevel, todayStr, fmtTime, campaignCount } from './levels.js';
 import { setEnabled, unlock } from './audio.js';
 import { h, openSheet, btn } from './ui.js';
 import { go, pending } from './nav.js';
 import * as api from './api.js';
 import { homeScreen } from './screens/home.js';
-import { chaptersScreen } from './screens/chapters.js';
 import { gameScreen } from './screens/game.js';
 import { friendsScreen, groupScreen } from './screens/friends.js';
 import { collectionScreen } from './screens/collection.js';
@@ -25,19 +24,17 @@ store.subscribe((d) => setEnabled(d.settings.sound));
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { once: false, passive: true });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
 
-function route() {
+async function route() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [name, arg] = raw.split('/');
-  const level = (id) => levelById(id);
   switch (name) {
-    case 'chapters': return chaptersScreen();
     case 'play': {
-      const lv = level(arg);
-      if (!lv) return homeScreen();
-      const ch = pending.playChallenge && pending.playChallenge.id === lv.id ? pending.playChallenge : null;
-      const at = campaignLevels().findIndex((l) => l.id === lv.id);
-      if (!ch && at >= 0 && !levelUnlocked(at)) { history.replaceState(null, '', '#/chapters'); return chaptersScreen(); }
-      return gameScreen({ level: lv, mode: 'campaign', challenge: ch });
+      const num = parseInt(arg, 10);
+      const ch = pending.playChallenge && pending.playChallenge.num === num ? pending.playChallenge : null;
+      // only the current level (or a friend's challenge) can be played: there is no level selector
+      if (!(num >= 1) || (!ch && num > store.nextLevel())) { history.replaceState(null, '', '#/home'); return homeScreen(); }
+      const level = await levelByNumber(num);
+      return gameScreen({ level, mode: 'campaign', challenge: ch });
     }
     case 'daily': return gameScreen({ level: dailyLevel(), mode: 'daily', date: todayStr() });
     case 'friends': return friendsScreen();
@@ -47,26 +44,29 @@ function route() {
   }
 }
 
-function render() {
+let renderToken = 0;
+async function render() {
+  const token = ++renderToken;
+  let next;
+  try { next = await route(); } catch (e) { console.error(e); next = homeScreen(); }
+  if (token !== renderToken) { next.destroy(); return; } // a newer navigation won
   const prev = current;
   if (prev) {
     prev.el.classList.add('out');
     prev.destroy();
     setTimeout(() => prev.el.remove(), 150);
   }
-  current = route();
+  current = next;
   app.append(current.el);
 }
 
 function challengeSheet(c) {
-  const lv = levelById(c.id);
-  if (!lv) return;
   const who = c.de || 'Un amigo';
   const root = h('div', null,
     h('h2', null, 'Un reto para vos'),
-    h('p', { class: 'lead' }, `${who} resolvió el nivel ${levelNumber(c.id)} en ${fmtTime(c.t)}. ¿Le ganás?`),
+    h('p', { class: 'lead' }, `${who} resolvió el nivel ${c.num} en ${fmtTime(c.t)}. ¿Le ganás?`),
     h('div', { class: 'actions' },
-      btn('Jugar', 'primary', () => { pending.playChallenge = c; sheet.close(); go(`#/play/${c.id}`); }),
+      btn('Jugar', 'primary', () => { pending.playChallenge = c; sheet.close(); go(`#/play/${c.num}`); }),
       btn('Ahora no', 'ghost', () => sheet.close())));
   const sheet = openSheet(root);
 }
@@ -79,13 +79,15 @@ function readLaunchLinks() {
   history.replaceState(null, '', location.pathname + location.hash);
   if (grupo) { pending.group = grupo.trim().toUpperCase().slice(0, 8); return () => go('#/friends'); }
   const t = parseInt(q.get('t'), 10);
-  if (reto && t > 0) return () => challengeSheet({ id: reto, t, de: (q.get('de') || '').slice(0, 16) });
+  const num = parseInt(reto, 10);
+  if (num >= 1 && t > 0) return () => challengeSheet({ num, t, de: (q.get('de') || '').slice(0, 16) });
   return null;
 }
 
 async function start() {
   installSprites();
   await loadLevels();
+  store.migrate(campaignCount(), todayStr());
   const launch = readLaunchLinks();
   window.addEventListener('hashchange', render);
   if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/home');

@@ -1,13 +1,13 @@
 // Game screen shared by campaign levels, the daily challenge and friend challenges.
 import { h, openSheet, btn, ask, share } from '../ui.js';
 import { Board } from '../board.js';
-import { catEl, iconEl, CHAPTER_NAMES, SKINS } from '../art.js';
+import { catEl, iconEl } from '../art.js';
+import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
-import {
-  campaignLevels, levelNumber, levelUnlocked, firstUnsolvedIndex, chapterOf, chapterDone, fmtTime,
-  longDate, shortDate,
-} from '../levels.js';
+import { fmtTime, longDate, shortDate, todayStr } from '../levels.js';
+import { recordSolve, nextTarget } from '../progress.js';
+import { burst } from '../fx.js';
 import { sfx } from '../audio.js';
 import { go } from '../nav.js';
 
@@ -19,14 +19,14 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function gameScreen(opts) {
   const { level, mode } = opts;
   const daily = mode === 'daily';
-  const key = daily ? `d:${opts.date}` : level.id;
-  const idx = daily ? -1 : campaignLevels().findIndex((l) => l.id === level.id);
+  const num = level.num;
+  const key = daily ? `d:${opts.date}` : `n:${num}`;
   const challenge = opts.challenge || null;
-  const locked = !daily && idx >= 0 && !levelUnlocked(idx);
-  const alreadySolved = daily ? !!store.get().daily[opts.date] : store.isSolved(level.id);
+  // a level already behind us (replayed from a challenge link) never moves progress
+  const alreadySolved = daily ? !!store.get().daily[opts.date] : num < store.nextLevel();
 
-  const title = daily ? 'Desafío del día' : `Nivel ${idx + 1}`;
-  const sub = daily ? cap(longDate(opts.date)) : (CHAPTER_NAMES[chapterOf(idx)] || '');
+  const title = daily ? 'Desafío del día' : `Nivel ${num}`;
+  const sub = daily ? cap(longDate(opts.date)) : `Tablero ${level.n}×${level.n}`;
   const timerEl = h('span', { class: 'timer' }, '0:00');
   if (!store.settings().showTimer) timerEl.style.visibility = 'hidden';
   const stage = h('div', { class: 'stage' });
@@ -39,7 +39,7 @@ export function gameScreen(opts) {
   });
   const toolbar = h('div', { class: 'toolbar' }, undoBtn, hintBtn, clearBtn);
 
-  const back = () => go(daily ? '#/home' : '#/chapters');
+  const back = () => go('#/home');
   const el = h('main', { class: 'screen game' },
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => { sfx.button(); back(); } }, iconEl('back')),
@@ -96,27 +96,33 @@ export function gameScreen(opts) {
     const ms = Math.max(1000, Math.round(elapsed));
     const hints = board.hints;
     store.dropBoard(key);
-    let prev = null;
-    let newSkin = null;
-    const countedAsProgress = !challenge || !locked;
+    let res;
     if (daily) {
-      prev = store.get().daily[opts.date] || null;
+      const prev = store.get().daily[opts.date] || null;
       store.recordDaily(opts.date, ms, hints);
       if (store.get().player) api.postDaily(opts.date, ms, hints).catch(() => {});
-    } else if (countedAsProgress) {
-      const wasChapterDone = chapterDone(chapterOf(idx));
-      prev = store.markSolved(level.id, ms, hints);
-      if (!wasChapterDone && chapterDone(chapterOf(idx))) newSkin = SKINS[chapterOf(idx) + 1] || null;
-      api.syncProfile();
+      res = { prev, advanced: false, newSkin: null, milestone: null, streak: store.touchStreak(todayStr()) };
+    } else {
+      res = recordSolve(num, ms, hints);
     }
+    api.syncProfile();
     await board.celebrate();
-    showWin({ ms, hints, prev, newSkin });
+    showWin({ ms, hints, ...res });
   }
 
-  function showWin({ ms, hints, prev, newSkin }) {
+  function showWin({ ms, hints, prev, advanced, newSkin, milestone, streak }) {
     const best = prev ? Math.min(prev.ms, ms) : ms;
     const root = h('div', null,
-      h('h2', null, '¡Resuelto!', hints === 0 ? iconEl('crown', 'crown-big') : null),
+      h('h2', null, '¡Resuelto!', hints === 0 ? iconEl('crown', 'crown-big') : null));
+    let count = null;
+    if (!daily && advanced) {
+      count = h('b', null, num);
+      root.append(h('div', { class: 'lvl-count' }, h('span', null, 'Nivel'), count));
+      setTimeout(() => { count.textContent = num + 1; count.classList.add('bump'); sfx.button(); }, 650);
+    }
+    if (milestone === 'tenth') root.append(h('div', { class: 'tenth' }, `¡Nivel ${num}!`));
+    if (milestone === 'medal') root.append(h('div', { class: 'medal-card' }, medalEl(num), h('div', null, h('b', null, `Medalla: nivel ${num}`), h('span', null, 'Quedó guardada en tu colección'))));
+    root.append(
       h('div', { class: 'win-stats' },
         h('div', null, h('b', null, fmtTime(ms)), h('span', null, 'Tu tiempo')),
         h('div', null, h('b', null, fmtTime(best)), h('span', null, best === ms && !(prev && prev.ms === ms) ? 'Récord' : 'Mejor tiempo'))),
@@ -129,9 +135,19 @@ export function gameScreen(opts) {
         : ms === challenge.t ? `Empate con ${they}.` : `${they} ganó esta vez por ${Math.max(1, Math.round(diff / 1000))} s.`;
       root.append(h('p', { class: 'who' }, msg));
     }
+    if (streak && streak.extended) {
+      root.append(h('div', { class: 'streak-line' }, flameEl('bump'), h('b', null, `Racha: ${streak.cur} ${streak.cur === 1 ? 'día' : 'días'}`)));
+    }
     if (newSkin) {
       const c = catEl(newSkin.id, 'happy');
       root.append(h('div', { class: 'unlock' }, c, h('div', null, h('b', null, `Nuevo michi: ${newSkin.name}`), h('span', null, 'Lo encontrás en tu colección'))));
+    } else if (!daily && advanced) {
+      const t = nextTarget();
+      root.append(h('div', { class: 'next-bar static' },
+        h('span', { class: 'sil-wrap' }, t.kind === 'skin' ? catEl(t.skin.id, 'blink', 'sil') : medalEl(t.medal, 'sil-medal')),
+        h('span', { class: 'next-text' },
+          h('span', null, `${t.kind === 'skin' ? 'Próximo michi' : 'Próxima medalla'} en ${t.remaining} ${t.remaining === 1 ? 'nivel' : 'niveles'}`),
+          h('span', { class: 'meter' }, h('i', { style: `width:${Math.max(4, Math.round(t.ratio * 100))}%` })))));
     }
 
     const actions = h('div', { class: 'actions' });
@@ -141,18 +157,18 @@ export function gameScreen(opts) {
         share({ title: 'Michis', text, url: 'https://michis.becode.com.ar' });
       }, 'share'));
     } else {
-      const nextIdx = challenge && locked ? firstUnsolvedIndex() : idx + 1;
-      const next = campaignLevels()[nextIdx];
-      if (next) actions.append(btn(challenge && locked ? `Jugar nivel ${nextIdx + 1}` : 'Siguiente nivel', 'primary', () => { sheet.close(); go(`#/play/${next.id}`); }));
+      const nextNum = advanced ? num + 1 : store.nextLevel();
+      actions.append(btn(advanced ? 'Siguiente nivel' : `Jugar nivel ${nextNum}`, 'primary', () => { sheet.close(); go(`#/play/${nextNum}`); }));
       actions.append(btn('Retar a un amigo', 'rose', () => {
         const de = store.get().player ? store.get().player.name : '';
-        const url = `${location.origin}/?reto=${level.id}&t=${ms}${de ? `&de=${encodeURIComponent(de)}` : ''}`;
-        share({ title: 'Michis', text: `Resolví el nivel ${idx + 1} en ${fmtTime(ms)}. ¿Me ganás?`, url });
+        const url = `${location.origin}/?reto=${num}&t=${ms}${de ? `&de=${encodeURIComponent(de)}` : ''}`;
+        share({ title: 'Michis', text: `Resolví el nivel ${num} en ${fmtTime(ms)}. ¿Me ganás?`, url });
       }, 'share'));
     }
     actions.append(btn('Volver', 'ghost', () => { sheet.close(); back(); }));
     root.append(actions);
     const sheet = openSheet(root, { dismissible: false });
+    if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);
   }
 
   return {

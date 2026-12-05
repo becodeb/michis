@@ -3,7 +3,11 @@
 const KEY = 'michis.v1';
 
 const defaults = () => ({
-  progress: { solved: {} },
+  progress: { next: 1, best: {} },
+  medals: [],
+  unlocked: [],
+  streak: { cur: 0, best: 0, last: null },
+  nudge: null,
   boards: {},
   settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto' },
   skin: 'naranja',
@@ -16,6 +20,8 @@ let data;
 try {
   data = { ...defaults(), ...(JSON.parse(localStorage.getItem(KEY)) || {}) };
   data.settings = { ...defaults().settings, ...data.settings };
+  data.progress = { ...defaults().progress, ...data.progress };
+  data.streak = { ...defaults().streak, ...data.streak };
 } catch {
   data = defaults();
 }
@@ -32,15 +38,83 @@ export const get = () => data;
 export const settings = () => data.settings;
 export function setSetting(k, v) { data.settings[k] = v; save(); }
 
-export const solvedMap = () => data.progress.solved;
-export const isSolved = (id) => !!data.progress.solved[id];
-export function markSolved(id, ms, hints) {
-  const prev = data.progress.solved[id];
+// ---- progress: one endless sequence of level numbers ----
+export const nextLevel = () => data.progress.next;
+export const levelsDone = () => data.progress.next - 1;
+export const bestOf = (num) => data.progress.best[num] || null;
+
+/** Records a finished level. Only solving the current level advances `next`. */
+export function recordLevel(num, ms, hints) {
+  const prev = data.progress.best[num] || null;
   const better = !prev || ms < prev.ms;
-  data.progress.solved[id] = { ms: better ? ms : prev.ms, hints: better ? hints : Math.min(prev.hints, hints) };
+  data.progress.best[num] = { ms: better ? ms : prev.ms, hints: better ? hints : Math.min(prev.hints, hints) };
+  const advanced = num === data.progress.next;
+  if (advanced) data.progress.next = num + 1;
   save();
-  return prev || null;
+  return { prev, advanced };
 }
+
+export function addMedal(n) { if (!data.medals.includes(n)) { data.medals.push(n); save(); } }
+export function addUnlocked(idx) { if (!data.unlocked.includes(idx)) { data.unlocked.push(idx); save(); } }
+
+/** Day streak: days in a row with a solved level or daily. Returns { cur, extended }. */
+export function touchStreak(today) {
+  const st = data.streak;
+  if (st.last === today) return { cur: st.cur, extended: false };
+  const day = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000);
+  st.cur = st.last && day(today) - day(st.last) === 1 ? st.cur + 1 : 1;
+  st.best = Math.max(st.best, st.cur);
+  st.last = today;
+  save();
+  return { cur: st.cur, extended: true };
+}
+
+/** The streak as it stands today: alive when last played today or yesterday. */
+export function streakNow(today) {
+  const st = data.streak;
+  if (!st.last || !st.cur) return { cur: 0, playedToday: false };
+  const age = Math.round(Date.parse(`${today}T00:00:00Z`) / 86400000) - Math.round(Date.parse(`${st.last}T00:00:00Z`) / 86400000);
+  if (age === 0) return { cur: st.cur, playedToday: true };
+  if (age === 1) return { cur: st.cur, playedToday: false };
+  return { cur: 0, playedToday: false };
+}
+
+/**
+ * One-time upgrade of saves from the 200-level campaign: K solved old ids -> next = min(K, campaign) + 1.
+ * Skins that were unlocked by finishing old chapters (20 levels each) are kept.
+ */
+export function migrate(campaignCount, today) {
+  if (data.progress.migrated) return;
+  const old = data.progress.solved || {};
+  const ids = Object.keys(old).filter((k) => /^c\d{3}$/.test(k));
+  {
+    const K = ids.length;
+    if (K) {
+      data.progress.next = Math.min(K, campaignCount) + 1;
+      for (let k = 1; k <= 9; k++) {
+        let all = true;
+        for (let i = 1; i <= 20 * k && all; i++) all = !!old[`c${String(i).padStart(3, '0')}`];
+        if (all) addUnlockedQuiet(k);
+      }
+    }
+  }
+  if (!data.streak.last) {
+    // seed the day streak from the daily history of the old version
+    const days = Object.keys(data.daily || {}).sort();
+    if (days.length) {
+      const last = days[days.length - 1];
+      const day = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000);
+      let n = 1;
+      for (let i = days.length - 1; i > 0 && day(days[i]) - day(days[i - 1]) === 1; i--) n++;
+      data.streak = { cur: n, best: n, last };
+    }
+  }
+  delete data.progress.solved;
+  data.boards = Object.fromEntries(Object.entries(data.boards).filter(([k]) => !/^c\d{3}$/.test(k)));
+  data.progress.migrated = true;
+  save();
+}
+function addUnlockedQuiet(idx) { if (!data.unlocked.includes(idx)) data.unlocked.push(idx); }
 
 export const getBoard = (id) => data.boards[id] || null;
 export function putBoard(id, b) { data.boards[id] = b; save(); }
@@ -49,21 +123,10 @@ export function dropBoard(id) { delete data.boards[id]; save(); }
 export function setSkin(id) { data.skin = id; save(); }
 export function setPlayer(p) { data.player = p; save(); }
 export function setGroups(g) { data.groups = g; save(); }
+export function setNudge(n) { data.nudge = n; save(); }
 
 export function recordDaily(date, ms, hints) {
   const prev = data.daily[date];
   data.daily[date] = prev && prev.ms <= ms ? prev : { ms, hints };
   save();
-}
-
-/** Consecutive days with a finished daily, ending today (or yesterday if today is pending). */
-export function streak(today) {
-  const dayMs = 86400000;
-  const toMs = (d) => Date.parse(`${d}T00:00:00Z`);
-  const fmt = (t) => new Date(t).toISOString().slice(0, 10);
-  let t = toMs(today);
-  if (!data.daily[fmt(t)]) t -= dayMs;
-  let n = 0;
-  while (data.daily[fmt(t)]) { n++; t -= dayMs; }
-  return n;
 }

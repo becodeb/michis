@@ -1,13 +1,20 @@
-// Level packs, chapters, skins unlock rules and the daily index.
-import * as store from './storage.js';
-import { CHAPTER_NAMES, SKINS } from './art.js';
+// Level packs: the numbered sequence (campaign, then endless laps) and the daily challenge.
+import { locate, lapLevel } from './sequence.js';
 
-export const PER_CHAPTER = 20;
 export const DAILY_EPOCH = '2026-12-01';
 
+const URLS = {
+  index: new URL('../levels/index.json', import.meta.url),
+  campaign: new URL('../levels/campaign.json', import.meta.url),
+  daily: new URL('../levels/daily.json', import.meta.url),
+  chunk: (i) => new URL(`../levels/endless-${i}.json`, import.meta.url),
+};
+
+let counts = { campaign: 0, endless: 0, endlessChunk: 250 };
 let campaign = [];
 let daily = [];
-const byId = new Map();
+const chunks = new Map();
+let fixture = null;
 
 async function loadPack(url) {
   try {
@@ -21,60 +28,49 @@ async function loadPack(url) {
   }
 }
 
+const getFixture = async () => fixture || (fixture = (await import('./dev-fixture.js')).default.levels);
+
 export async function loadLevels() {
-  let fixture = null;
-  const getFixture = async () => fixture || (fixture = (await import('./dev-fixture.js')).default.levels);
-  campaign = (await loadPack(new URL('../levels/campaign.json', import.meta.url))) || (await getFixture());
-  daily = (await loadPack(new URL('../levels/daily.json', import.meta.url))) || (await getFixture());
-  byId.clear();
-  daily.forEach((l) => byId.set(l.id, l));
-  campaign.forEach((l) => byId.set(l.id, l));
+  try {
+    const res = await fetch(URLS.index);
+    if (res.ok) counts = { ...counts, ...(await res.json()) };
+  } catch { /* offline without a cached index: fall back below */ }
+  campaign = (await loadPack(URLS.campaign)) || (await getFixture());
+  daily = (await loadPack(URLS.daily)) || (await getFixture());
+  if (!counts.campaign || counts.campaign > campaign.length) counts = { ...counts, campaign: campaign.length, endless: counts.endless || 0 };
 }
 
-export const campaignLevels = () => campaign;
+export const campaignCount = () => counts.campaign;
 export const dailyLevels = () => daily;
-export const levelById = (id) => byId.get(id) || null;
-export const levelNumber = (id) => campaign.findIndex((l) => l.id === id) + 1;
 
-export function chapters() {
-  const out = [];
-  for (let c = 0; c * PER_CHAPTER < campaign.length; c++) {
-    const levels = campaign.slice(c * PER_CHAPTER, (c + 1) * PER_CHAPTER);
-    out.push({
-      index: c,
-      name: CHAPTER_NAMES[c] || `Capítulo ${c + 1}`,
-      levels,
-      start: c * PER_CHAPTER,
-      n: levels[0].n,
-      skin: SKINS[c + 1] || null,
-    });
+async function chunk(i) {
+  if (!chunks.has(i)) {
+    const pack = await loadPack(URLS.chunk(i));
+    if (!pack) throw new Error('endless pack unavailable');
+    chunks.set(i, pack);
   }
-  return out;
+  return chunks.get(i);
 }
 
-export const chapterOf = (idx) => Math.floor(idx / PER_CHAPTER);
-export const chapterDone = (c) => {
-  const ch = chapters()[c];
-  return !!ch && ch.levels.every((l) => store.isSolved(l.id));
-};
-
-/** Sequential unlock: a level is open when the previous one is solved. */
-export function levelUnlocked(idx) {
-  return idx === 0 || (idx < campaign.length && store.isSolved(campaign[idx - 1].id));
+/** The board for level number `num` (1, 2, 3, ...). Same number, same board for everyone. */
+export async function levelByNumber(num) {
+  if (!counts.endless && num > counts.campaign) {
+    // no endless pack available: wrap around the campaign so the game never runs out
+    const lap = Math.floor((num - 1) / counts.campaign);
+    return { ...lapLevel(campaign[(num - 1) % counts.campaign], lap), num };
+  }
+  const loc = locate(num, counts);
+  if (loc.pack === 'campaign') return { ...campaign[loc.index], num };
+  const pack = await chunk(loc.chunk);
+  return { ...lapLevel(pack[loc.index], loc.lap), num };
 }
 
-export function firstUnsolvedIndex() {
-  const i = campaign.findIndex((l) => !store.isSolved(l.id));
-  return i < 0 ? campaign.length - 1 : i;
+/** Board size of a level number without loading its pack when it is not cached yet (best effort). */
+export function sizeHint(num) {
+  const loc = locate(num, counts);
+  if (loc.pack === 'campaign') return campaign[loc.index]?.n;
+  return chunks.get(loc.chunk)?.[loc.index]?.n;
 }
-
-export const solvedCount = () => campaign.filter((l) => store.isSolved(l.id)).length;
-
-/** Skin k (k >= 1) unlocks with the end of chapter k. */
-export function skinUnlocked(skinIdx) {
-  return skinIdx === 0 || chapterDone(skinIdx - 1);
-}
-export const unlockedSkins = () => SKINS.filter((_, i) => skinUnlocked(i));
 
 // ---- daily ----
 export function todayStr() {

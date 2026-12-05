@@ -2,7 +2,7 @@
 import { h, openSheet, toggleRow, toast } from '../ui.js';
 import * as store from '../storage.js';
 import { SKINS, catEl } from '../art.js';
-import { unlockedSkins } from '../levels.js';
+import { unlockedSkins } from '../progress.js';
 import { setEnabled, sfx } from '../audio.js';
 import * as api from '../api.js';
 import { applyTheme } from '../theme.js';
