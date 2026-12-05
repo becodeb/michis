@@ -1,15 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <radialGradient id="lamp" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#FFC94A" stop-opacity=".22"/><stop offset="1" stop-color="#FFC94A" stop-opacity="0"/></radialGradient>
-    <pattern id="dots" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="18" cy="18" r="4.5" fill="#2B2440" opacity=".12"/></pattern>
-  </defs>
-  <rect width="512" height="512" fill="#27305C"/>
-  <rect width="512" height="512" fill="url(#lamp)"/>
+  <rect width="512" height="512" fill="#F1F4FB"/>
   <g transform="rotate(-4 256 256)">
-    <rect x="90" y="90" width="332" height="332" rx="72" fill="#FFB8A1"/>
-    <rect x="90" y="90" width="332" height="332" rx="72" fill="url(#dots)"/>
-    <rect x="90" y="90" width="332" height="332" rx="72" fill="none" stroke="#2B2440" stroke-opacity=".4" stroke-width="5"/>
-    <rect x="108" y="108" width="296" height="296" rx="58" fill="none" stroke="#FFF4E0" stroke-width="5" stroke-dasharray="16 14" stroke-linecap="round"/>
+    <rect x="90" y="98" width="332" height="332" rx="72" fill="#4A3A5C" opacity=".08"/>
+    <rect x="90" y="90" width="332" height="332" rx="72" fill="#79BCEB"/>
   </g>
   <g transform="translate(0 6)">
     <g fill="#2B2440" stroke="#2B2440" stroke-width="22" stroke-linejoin="round">

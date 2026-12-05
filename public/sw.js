@@ -1,6 +1,6 @@
 // Michis service worker: precache the shell, serve static files from cache first and
 // refresh them in the background; the API is never cached.
-const VERSION = 'michis-v3';
+const VERSION = 'michis-v4';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'fonts/fredoka-latin.woff2',
