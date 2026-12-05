@@ -70,7 +70,8 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T08 Cache-busting: Cloudflare served stale JS to real browsers even after purge-by-URL. Server computes BUILD (hash of public/), serves `/v/<BUILD>/...` immutable, templates index.html and sw.js. 2c22c45.
 - [x] T09 Dark mode (owner request 2026-12-05): system-following theme + Automático/Claro/Oscuro setting.
 - [x] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
-- [ ] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10.
+- [ ] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10. Owner 2026-12-05: campaign and endless are ONE continuous numbered sequence behind a single "Jugar" button (nobody uses a level selector); motivation hooks: big level number, day streak, milestone celebrations, next-skin progress bar, distance to friends.
+- [ ] T12 Cat style options: preview page /gatos.html with 6 original styles (A current, B flat, C soft volume, D colour line, E mochi, F sticker); owner picks one, then port it into art.js.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
