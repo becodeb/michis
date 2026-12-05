@@ -66,6 +66,8 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
 - [x] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
 - [x] T06 Visual redesign after owner feedback (2026-12-05): light theme, flat soft tiles with gaps (replaces the quilt/seam concept), white brush X that draws lifted with a shadow and settles with a wooden tock, face-only cats with idle/pop animations.
+- [x] T07 New controls (owner request 2026-12-05): tap = X / remove X / remove cat, double tap = cat (one undo step), axis-locked drag painting from an empty cell. 338d380.
+- [x] T08 Cache-busting: Cloudflare served stale JS to real browsers even after purge-by-URL. Server computes BUILD (hash of public/), serves `/v/<BUILD>/...` immutable, templates index.html and sw.js. 2c22c45.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
@@ -95,6 +97,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T05 done 2026-12-05: owner chose a public repo. becodeb/michis created and pushed; Coolify app `wb32htcwswsuldb7k4xuxojw` (Becode/production, branch feat/mvp, no auto-deploy: `POST /deploy?uuid=...&force=true`), persistent volume at /data. Production smoke 13/13 green.
 - T06 done: 2416fa3 (writer) + parent fixes: chunkier X, SW precache with `?v=VERSION` because Cloudflare caches js/css for 4 h (sw v3). Deployed; production smoke 13/13.
 - 2026-12-05: kept our own SVG cats after comparing with Fluent Emoji 3D (MIT) — owner delegated the choice. Icon, splash and theme colours moved to the light theme (sw v4); Chrome installability check on production: no errors besides the test's incognito mode. Cloudflare cache purged for icons and assets.
+- T07+T08 deployed: a real browser on production loads the current board.js (md5 match through `/v/<BUILD>/`), double tap places a cat, production smoke all green.
 
 ## Next step
-Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). On deploy, bump `VERSION` in `public/sw.js`.
+Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
