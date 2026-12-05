@@ -64,7 +64,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
       friends screens, challenge links, PWA (manifest, SW, icons).
 - [x] T03 Server API + persistence + Dockerfile + node tests.
 - [x] T04 Integration pass: run locally, headless screenshots at phone size, fix visual/feel issues.
-- [ ] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
+- [x] T05 Deploy: GitHub repo `becodeb/michis`, Coolify app, domain michis.becode.com.ar, volume /data.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
@@ -91,6 +91,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T02 done: 2adecd4..4430e6f; smoke 13/13 + check-features green (parent re-ran smoke).
 - T04 done: 1e35b74 one distinct vivid fabric per region, solid seams, bigger cats. Screenshots reviewed by parent.
 - T05 blocked: creating the public GitHub repo becodeb/michis was denied by the permission classifier; waiting for the owner's decision. Local server on the Pi LAN :3000 meanwhile.
+- T05 done 2026-12-05: owner chose a public repo. becodeb/michis created and pushed; Coolify app `wb32htcwswsuldb7k4xuxojw` (Becode/production, branch feat/mvp, no auto-deploy: `POST /deploy?uuid=...&force=true`), persistent volume at /data. Production smoke 13/13 green.
 
 ## Next step
-Owner decides how to publish (repo creation needs his OK); then Coolify app + volume /data + domain.
+Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). On deploy, bump `VERSION` in `public/sw.js`.
