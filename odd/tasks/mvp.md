@@ -71,7 +71,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T09 Dark mode (owner request 2026-12-05): system-following theme + Automático/Claro/Oscuro setting.
 - [x] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
 - [x] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10. Owner 2026-12-05: campaign and endless are ONE continuous numbered sequence behind a single "Jugar" button (nobody uses a level selector); motivation hooks: big level number, day streak, milestone celebrations, next-skin progress bar, distance to friends.
-- [ ] T12 Cat style options: preview page /gatos.html with 6 original styles (A current, B flat, C soft volume, D colour line, E mochi, F sticker); owner picks one, then port it into art.js.
+- [x] T12 Cat style options: preview page /gatos.html with 6 original styles (A current, B flat, C soft volume, D colour line, E mochi, F sticker); owner picks one, then port it into art.js.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
@@ -107,6 +107,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T11a done: 26472a6, 60 campaign + 1000 endless (PC unreachable, generated on the Pi; `--endless 2000` later). T11b (client) in progress.
 - T12: preview page cacb97d. Published via a temporary branch `preview/gatos` (= deployed feat/mvp + the preview commit) because feat/mvp already holds the new level packs the old client can't use. Coolify switched back to `feat/mvp` on the T11b deploy; preview branch deleted.
 - T11b done: 069d385, 370f5d3, dc43b45 + server streak commit. One endless numbered sequence (60 campaign + 1000 endless, laps apply board symmetries), chapters screen removed, day streak, milestone skins, medals, friends nudge. Deployed; prod smoke green.
+- T12 done: owner picked F (sticker) and asked to remove the generic look; 1374b54 per-skin silhouettes and personalities, irregular markings, no blush/sparkle eyes, tilted die-cut sticker; new icon. Deployed, prod smoke green, gallery at /gatos.html.
 
 ## Next step
-Owner picks a cat style (A–F at /gatos.html), then port it into art.js. Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
+Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
