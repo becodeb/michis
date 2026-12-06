@@ -109,6 +109,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T12: preview page cacb97d. Published via a temporary branch `preview/gatos` (= deployed feat/mvp + the preview commit) because feat/mvp already holds the new level packs the old client can't use. Coolify switched back to `feat/mvp` on the T11b deploy; preview branch deleted.
 - T11b done: 069d385, 370f5d3, dc43b45 + server streak commit. One endless numbered sequence (60 campaign + 1000 endless, laps apply board symmetries), chapters screen removed, day streak, milestone skins, medals, friends nudge. Deployed; prod smoke green.
 - T12 done: owner picked F (sticker) and asked to remove the generic look; 1374b54 per-skin silhouettes and personalities, irregular markings, no blush/sparkle eyes, tilted die-cut sticker; new icon. Deployed, prod smoke green, gallery at /gatos.html.
+- T12c: b7b216f gallery with 3 refined variants (1 Geométrico, 2 Ilustrado, 3 Minimal), deployed at /gatos.html; parent pick: 2. Waiting for the owner's choice before porting to art.js.
 
 ## Next step
 Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
