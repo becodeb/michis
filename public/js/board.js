@@ -319,26 +319,22 @@ export class Board {
 
   /**
    * Single tap: empty -> X, X -> empty, cat -> empty. A second tap on the same cell within 300 ms
-   * turns the result into a cat and merges both taps into one undo step.
+   * turns the result into a cat and merges both taps into one undo step; on a cat it just leaves
+   * the cell empty, so a double tap removes a cat too.
    */
   tap(i) {
     const now = performance.now();
     const lt = this.lastTap;
     if (lt && lt.i === i && now - lt.t < 300 && this.hist[this.hist.length - 1] === lt.step) {
       this.lastTap = null;
+      // the first tap already removed the cat: swallow the second one instead of drawing an X
+      if (lt.orig === CAT) return;
       this.hist.pop();
       // drop whatever the first tap left in the cell (cut its animation short) and restore the original state
       const cell = this.cells[i];
       cell.querySelectorAll('.st, .cat').forEach((el) => el.remove());
       this.catEls.delete(i);
       this.marks[i] = lt.orig;
-      if (lt.orig === CAT) {
-        // a double tap on a cat leaves it as it was
-        this.paint(i, EMPTY, CAT, false);
-        this.refresh(false);
-        this.opts.onChange && this.opts.onChange();
-        return;
-      }
       this.put(i, CAT);
       sfx.cat();
       haptic(12);

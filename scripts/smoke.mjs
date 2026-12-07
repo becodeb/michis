@@ -84,6 +84,11 @@ try {
   await tapCell(page, 0); await wait();
   check('single tap on a cat removes it', (await live('.cat')) === 0 && (await live('.st')) === 0);
 
+  // double tap on a cat removes it too, without leaving an X behind
+  await doubleTap(page, 0); await wait();
+  await doubleTap(page, 0); await wait();
+  check('double tap on a cat removes it (no X)', (await live('.cat')) === 0 && (await live('.st')) === 0);
+
   // two cats in one row show the soft violation (worried face), no penalty
   await doubleTap(page, 0);
   await doubleTap(page, 4);
