@@ -75,6 +75,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T12c Refine sticker cats (owner 2026-12-06: cheek tufts read as a glitch; wants a more stylized, attractive look): 3 variants on /gatos.html (Geométrico, Ilustrado, Minimal) with clean silhouettes; owner picks, then port to art.js.
 - [x] T12d Port the owner's pick (2 · Ilustrado, 2026-12-07) into art.js; gallery shows final art only; new icon; home nap cat fits its tile.
 - [x] T13 More meow variants (owner 2026-12-07): 11 kitten meows (no repeat within last 3), happy win meow over the jingle, soft mrrp on the home cat tap. CC0 source sliced and loudness-matched.
+- [ ] T14 Friends instead of groups (owner 2026-12-07: groups feel clunky). Each player has their own friend list and sees only their friends. Add by invite link (`/?amigo=<invite>`, per-player invite code, mutual and instant on open); remove with a long press. One list sorted by level (me included), with cat, name, level, streak and today's daily time. Home nudge comes from friends ("Te faltan N para pasar a X") and celebrates passing. Existing group co-members become mutual friends; groups leave the UI. Challenge links stay as they are. Route: delegated direct (server + client, 2+ non-trivial files).
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
