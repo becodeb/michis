@@ -13,31 +13,6 @@ const mix = (a, b, t) => { const A = hx(a); const B = hx(b); return toHex(A.map(
 const lighter = (c, t) => mix(c, '#FFFFFF', t);
 const darker = (c, t) => mix(c, '#2A1838', t);
 
-/** Closed polygon with a corner radius per vertex ([x, y, r], clockwise); concave corners get fillets too. */
-function rp(pts) {
-  const n = pts.length;
-  const segs = pts.map((P, i) => {
-    const A = pts[(i - 1 + n) % n]; const B = pts[(i + 1) % n]; const r = P[2] || 0;
-    if (!r) return { a: P, b: P, r: 0 };
-    const v1 = [A[0] - P[0], A[1] - P[1]]; const v2 = [B[0] - P[0], B[1] - P[1]];
-    const l1 = Math.hypot(...v1); const l2 = Math.hypot(...v2);
-    const u1 = [v1[0] / l1, v1[1] / l1]; const u2 = [v2[0] / l2, v2[1] / l2];
-    const ang = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])));
-    let t = r / Math.tan(ang / 2); let rr = r;
-    const tm = Math.min(l1, l2) * 0.5;
-    if (t > tm) { t = tm; rr = t * Math.tan(ang / 2); }
-    const cr = (P[0] - A[0]) * (B[1] - P[1]) - (P[1] - A[1]) * (B[0] - P[0]);
-    return { a: [P[0] + u1[0] * t, P[1] + u1[1] * t], b: [P[0] + u2[0] * t, P[1] + u2[1] * t], r: rr, sw: cr > 0 ? 1 : 0 };
-  });
-  let d = `M${f(segs[0].b[0])} ${f(segs[0].b[1])}`;
-  for (let i = 1; i <= n; i++) {
-    const s = segs[i % n];
-    d += `L${f(s.a[0])} ${f(s.a[1])}`;
-    if (s.r) d += `A${f(s.r)} ${f(s.r)} 0 0 ${s.sw} ${f(s.b[0])} ${f(s.b[1])}`;
-  }
-  return d + 'Z';
-}
-
 /** Smooth closed path through points (a third value of 1 makes a sharp corner). */
 function spline(pts, closed = true) {
   const n = pts.length;
@@ -91,13 +66,13 @@ const EYE = {
 const lens = (x, y, w, h) => `M${f(x - w)} ${f(y)}Q${f(x)} ${f(y - h * 2)} ${f(x + w)} ${f(y)}Q${f(x)} ${f(y + h * 2)} ${f(x - w)} ${f(y)}Z`;
 const dropMarkup = (x, y, s, stroke = '#fff') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 0C1.5 4 5 6.5 5 10A5 5 0 0 1 -5 10C-5 6.5 -1.5 4 0 0Z" fill="#8CCBF0" stroke="${stroke}" stroke-width="${f(1.3 / s)}" stroke-linejoin="round"/>`;
 
-/** One eye. v = variant (1 geometric, 2 illustrated, 3 minimal). side = -1 left, 1 right. */
-function eye(v, id, c, x, y, side, expr, scale = 1) {
+/** One eye. side = -1 left, 1 right. */
+function eye(id, c, x, y, side, expr, scale = 1) {
   const E = EYE[id];
   const w0 = E.w * scale; const h0 = E.h * scale;
   const rot = (E.rot || 0) * -side;
   const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : '';
-  const lw = v === 3 ? 3 : 2.4;
+  const lw = 2.4;
   if (expr === 'blink') return `<path d="M${f(x - w0)} ${f(y - 0.4)}q${f(w0)} ${f(h0 * 0.95)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw}" stroke-linecap="round" fill="none"${tr}/>`;
   if (expr === 'happy') return `<path d="M${f(x - w0)} ${f(y + h0 * 0.35)}q${f(w0)} ${f(-h0 * 1.55)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw + 0.3}" stroke-linecap="round" fill="none"${tr}/>`;
   const k = expr === 'worried' ? 1.1 : 1;
@@ -105,57 +80,48 @@ function eye(v, id, c, x, y, side, expr, scale = 1) {
   const body = E.t === 'almond' ? `<path d="${lens(x, y, w, h)}" fill="${c.iris || DARK}"${tr}/>` : `<ellipse cx="${x}" cy="${y}" rx="${f(w)}" ry="${f(h)}" fill="${c.iris || DARK}"${tr}/>`;
   let s = body;
   if (c.iris) {
-    s += E.pup === 'round' || v === 3 && E.pup !== 'slit'
+    s += E.pup === 'round'
       ? `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.5)}" ry="${f(h * 0.55)}" fill="${DARK}"${tr}/>`
       : `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.24)}" ry="${f(h * 0.88)}" fill="${DARK}"${tr}/>`;
   }
-  if (v === 2) {
     s += `<circle cx="${f(x + w * 0.3)}" cy="${f(y - h * 0.34)}" r="1.15" fill="#fff"${tr}/>`;
     const lid = c.dark ? lighter(c.fur, 0.1) : DARK;
     s += `<path d="M${f(x - w - 0.3)} ${f(y + 0.4)}A${f(w + 0.3)} ${f(h + 0.4)} 0 0 1 ${f(x + w + 0.3)} ${f(y + 0.4)}" stroke="${c.dark ? '#14101A' : lid}" stroke-width="2.1" stroke-linecap="round" fill="none"${tr}/>`;
     s += `<path d="M${f(x - side * (w + 0.3))} ${f(y + 0.4)}l${f(-side * 2.2)} -1.7" stroke="${c.dark ? '#14101A' : lid}" stroke-width="1.8" stroke-linecap="round"${tr}/>`;
-  }
   if (E.lid) {
     const yl = y - h + 2 * h * E.lid;
     s += `<path d="M${f(x - w - 2)} ${f(y - h - 3)}H${f(x + w + 2)}V${f(yl)}H${f(x - w - 2)}Z" fill="${c.fur}"/>`
-      + `<path d="M${f(x - w - 1)} ${f(yl)}H${f(x + w + 1)}" stroke="${DARK}" stroke-width="${v === 3 ? 2.6 : 2}" stroke-linecap="round"/>`;
+      + `<path d="M${f(x - w - 1)} ${f(yl)}H${f(x + w + 1)}" stroke="${DARK}" stroke-width="2" stroke-linecap="round"/>`;
   }
   return s;
 }
 
-function browsMarkup(v, c, lx, rx, y, w) {
+function browsMarkup(c, lx, rx, y, w) {
   const col = c.brow;
-  if (v === 2) {
-    return `<path d="${leaf(lx - w * 1.4, y - 6.5, lx + w * 0.7, y - 10.5, 2.8, 0.4)}${leaf(rx + w * 1.4, y - 6.5, rx - w * 0.7, y - 10.5, 2.8, -0.4)}" fill="${col}"/>`;
-  }
-  return `<path d="M${f(lx - w * 1.4)} ${f(y - 6.5)}L${f(lx + w * 0.7)} ${f(y - 10.5)}M${f(rx + w * 1.4)} ${f(y - 6.5)}L${f(rx - w * 0.7)} ${f(y - 10.5)}" stroke="${col}" stroke-width="${v === 3 ? 3.4 : 2.8}" stroke-linecap="round" fill="none"/>`;
+  return `<path d="${leaf(lx - w * 1.4, y - 6.5, lx + w * 0.7, y - 10.5, 2.8, 0.4)}${leaf(rx + w * 1.4, y - 6.5, rx - w * 0.7, y - 10.5, 2.8, -0.4)}" fill="${col}"/>`;
 }
 
-function mouthMarkup(v, c, expr, x, y) {
-  const st = `stroke="${c.line}" stroke-width="${v === 3 ? 2 : 1.9}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
-  if (v === 3 && expr === 'normal') return '';
+function mouthMarkup(c, expr, x, y) {
+  const st = `stroke="${c.line}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
   if (expr === 'happy') {
     return `<path d="M${x - 4.8} ${y}A4.8 4.8 0 0 0 ${x + 4.8} ${y}Z" fill="${PLUM}" stroke="${PLUM}" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="${x}" cy="${y + 3.4}" rx="2.3" ry="1.3" fill="#F58BA6"/>`;
   }
   if (expr === 'worried') return `<path d="M${x - 3.8} ${y + 2.6}q3.8 -3.4 7.6 0" ${st}/>`;
-  if (v === 2) return `<path d="M${x} ${y - 3}V${y}M${x - 5} ${y - 0.4}q2.5 3.6 5 0.4q2.5 3.2 5 -0.4" ${st}/>`;
-  return `<path d="M${x} ${y - 3}V${y}M${x - 4.4} ${y}q2.2 3 4.4 0q2.2 3 4.4 0" ${st}/>`;
+  return `<path d="M${x} ${y - 3}V${y}M${x - 5} ${y - 0.4}q2.5 3.6 5 0.4q2.5 3.2 5 -0.4" ${st}/>`;
 }
 
-const noseMarkup = (v, c, x, y, s = 1) => (v === 2
-  ? `<path d="M${f(x - 4.6 * s)} ${f(y - 1.8 * s)}Q${x} ${f(y - 4.4 * s)} ${f(x + 4.6 * s)} ${f(y - 1.8 * s)}Q${f(x + 3.6 * s)} ${f(y + 2.6 * s)} ${x} ${f(y + 3.6 * s)}Q${f(x - 3.6 * s)} ${f(y + 2.6 * s)} ${f(x - 4.6 * s)} ${f(y - 1.8 * s)}Z" fill="${c.nose}"/>`
-  : `<path d="${rp([[x - 3.8 * s, y - 2.2 * s, 1.1], [x + 3.8 * s, y - 2.2 * s, 1.1], [x, y + 2.6 * s, 1.3]])}" fill="${c.nose}"/>`);
+const noseMarkup = (c, x, y, s = 1) => `<path d="M${f(x - 4.6 * s)} ${f(y - 1.8 * s)}Q${x} ${f(y - 4.4 * s)} ${f(x + 4.6 * s)} ${f(y - 1.8 * s)}Q${f(x + 3.6 * s)} ${f(y + 2.6 * s)} ${x} ${f(y + 3.6 * s)}Q${f(x - 3.6 * s)} ${f(y + 2.6 * s)} ${f(x - 4.6 * s)} ${f(y - 1.8 * s)}Z" fill="${c.nose}"/>`;
 
-/** Eyes + brows + nose + mouth + sweat drop for a variant. L = layout. */
-function faceMarkup(v, id, c, expr, L) {
+/** Eyes + brows + nose + mouth + sweat drop. L = layout. */
+function faceMarkup(id, c, expr, L) {
   const ex = L.ex + (EYE[id].gap || 0);
   const lx = ex; const rx = 100 - ex; const y = L.ey;
-  let s = eye(v, id, c, lx, y, -1, expr, L.es || 1) + eye(v, id, c, rx, y, 1, expr, L.es || 1);
+  let s = eye(id, c, lx, y, -1, expr, L.es || 1) + eye(id, c, rx, y, 1, expr, L.es || 1);
   if (expr === 'worried') {
-    s += browsMarkup(v, c, lx, rx, y - (EYE[id].h || 6) * 0.2, EYE[id].w * 0.8);
+    s += browsMarkup(c, lx, rx, y - (EYE[id].h || 6) * 0.2, EYE[id].w * 0.8);
   }
-  s += noseMarkup(v, c, 50, L.ny, L.ns || 1) + mouthMarkup(v, c, expr, 50, L.ny + (L.my || 6.2));
-  if (L.whisk && v !== 3) {
+  s += noseMarkup(c, 50, L.ny, L.ns || 1) + mouthMarkup(c, expr, 50, L.ny + (L.my || 6.2));
+  if (L.whisk) {
     s += `<g stroke="${c.dark ? '#B9AEC0' : darker(c.fur, 0.4)}" stroke-width="1" stroke-linecap="round" fill="none" opacity=".55">${L.whisk.map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1}Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 1.4} ${x2} ${y2}"/>`).join('')}</g>`;
   }
   if (expr === 'worried') s += dropMarkup(L.dx, L.dy, L.ds || 0.75);
@@ -245,7 +211,7 @@ function draw2(id, expr, uid) {
   return layers({
     S: g.S, uid, head: g.head, earL: g.earL, earR: g.earR, earFill: ec, fur: c.fur,
     innerL: P(g.innerL, c.ein), innerR: P(g.innerR, c.ein),
-    marks: marks2(id, c, uid) + shade + hi, face: faceMarkup(2, id, c, expr, L),
+    marks: marks2(id, c, uid) + shade + hi, face: faceMarkup(id, c, expr, L),
   });
 }
 

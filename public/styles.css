@@ -112,11 +112,11 @@ input { font: inherit; }
 .wordmark svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .nap { position: relative; width: 190px; height: 168px; margin-top: 18px; cursor: pointer; }
 .nap .patch { position: absolute; left: 20px; right: 20px; bottom: 4px; height: 140px; border-radius: 36px; transform: rotate(-3deg); background: color-mix(in srgb, #79bceb var(--tile-keep), var(--tile-bg)); box-shadow: var(--shadow); }
-.nap .cat { position: absolute; left: 24px; bottom: 4px; width: 142px; height: 142px; }
+.nap .cat { position: absolute; left: 29px; top: 24px; bottom: auto; width: 132px; height: 132px; }
 .nap.awake .cat { animation: wake 0.5s ease-out; }
 @keyframes wake { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-10%) scale(0.96, 1.06); } 60% { transform: translateY(0) scale(1.06, 0.94); } 100% { transform: none; } }
-.zz { position: absolute; right: 22px; top: 8px; font-weight: 700; color: var(--muted); opacity: 0; font-size: 24px; animation: zz 3s ease-in-out infinite; }
-.zz.b { right: 4px; top: 30px; font-size: 17px; animation-delay: 1.4s; }
+.zz { position: absolute; right: -6px; top: -4px; font-weight: 700; color: var(--muted); opacity: 0; font-size: 30px; animation: zz 3s ease-in-out infinite; }
+.zz.b { right: -22px; top: 22px; font-size: 22px; animation-delay: 1.4s; }
 .nap.awake .zz { display: none; }
 @keyframes zz { 0% { transform: translate(0, 10px) scale(0.7); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translate(8px, -16px) scale(1.15); opacity: 0; } }
 .bubble { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); background: var(--tip-bg); color: var(--tip-fg); font-weight: 600; font-size: 16px; padding: 6px 14px; border-radius: 16px; animation: pop 0.25s ease-out; white-space: nowrap; }
