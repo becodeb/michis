@@ -117,6 +117,7 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T13 done: 3e17f05, 13 new takes sliced from freesound 476918 (Luke100000, CC0); picks by measurement only, owner to judge by ear.
 - T12d+T13 deployed 2026-12-07: prod smoke green; real browser loads current art.js/audio.js (md5 match), 18/18 samples decoded. Cloudflare purged for icons, manifest, gatos.html, cat-styles.js. Scratch work now lives in ~/.cache/michis-work (/tmp is a 4 GB RAM tmpfs that filled up).
 - T14 done: 5976b2e (server, 20/20 tests) + 0cdd4c2 (client); parent re-ran server tests and reviewed friends list and home nudge screenshots.
+- 2026-12-07 owner tweaks, ba4850e: board cats inset 10% so the tile colour shows; double tap on a cat removes it (the old code restored it on purpose). New smoke check; deployed, prod smoke green.
 
 ## Next step
 Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
