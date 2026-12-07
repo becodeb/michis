@@ -1,27 +1,58 @@
-// Original SVG art: hand-drawn cat stickers (10 skins x 4 expressions) and UI icons.
-// Every skin has its own silhouette (head, ears, cheek tufts), eyes, nose and fur markings. A cat is
-// four stacked layers so the ears can still twitch on their own: bg (paper shadow + white head cut),
-// ear L, ear R (each with its own white cut) and the head with its face.
-
-const f = (v) => +v.toFixed(1);
+// Cat art: "Ilustrado" sticker cats. Every cat is four stacked SVG layers (viewBox 0 0 100 100):
+//   bgl = paper shadow + white die-cut, el/er = ears (own layers so they can twitch), cb = head + face.
+// The die-cut follows ONE smooth silhouette path (spline through the head/ear points), so the outline has no
+// tufts, nicks or bumps: all the personality (markings, eyes, muzzle) lives inside it.
+const f = (v) => +(+v).toFixed(1);
+const BW = 4.2; // die-cut border width
 const DARK = '#2E2438';
-const BW = 4.2; // sticker border, in viewBox units
+const PLUM = '#5E2E48';
+// ---------------------------------------------------------------- colour + geometry helpers
+const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toHex = (a) => '#' + a.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = hx(a); const B = hx(b); return toHex(A.map((v, i) => v + (B[i] - v) * t)); };
+const lighter = (c, t) => mix(c, '#FFFFFF', t);
+const darker = (c, t) => mix(c, '#2A1838', t);
 
-/** Closed/open smooth path through points; a third value of 1 makes that point a sharp corner. */
-function spline(pts, closed = true, t = 1) {
+/** Closed polygon with a corner radius per vertex ([x, y, r], clockwise); concave corners get fillets too. */
+function rp(pts) {
+  const n = pts.length;
+  const segs = pts.map((P, i) => {
+    const A = pts[(i - 1 + n) % n]; const B = pts[(i + 1) % n]; const r = P[2] || 0;
+    if (!r) return { a: P, b: P, r: 0 };
+    const v1 = [A[0] - P[0], A[1] - P[1]]; const v2 = [B[0] - P[0], B[1] - P[1]];
+    const l1 = Math.hypot(...v1); const l2 = Math.hypot(...v2);
+    const u1 = [v1[0] / l1, v1[1] / l1]; const u2 = [v2[0] / l2, v2[1] / l2];
+    const ang = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])));
+    let t = r / Math.tan(ang / 2); let rr = r;
+    const tm = Math.min(l1, l2) * 0.5;
+    if (t > tm) { t = tm; rr = t * Math.tan(ang / 2); }
+    const cr = (P[0] - A[0]) * (B[1] - P[1]) - (P[1] - A[1]) * (B[0] - P[0]);
+    return { a: [P[0] + u1[0] * t, P[1] + u1[1] * t], b: [P[0] + u2[0] * t, P[1] + u2[1] * t], r: rr, sw: cr > 0 ? 1 : 0 };
+  });
+  let d = `M${f(segs[0].b[0])} ${f(segs[0].b[1])}`;
+  for (let i = 1; i <= n; i++) {
+    const s = segs[i % n];
+    d += `L${f(s.a[0])} ${f(s.a[1])}`;
+    if (s.r) d += `A${f(s.r)} ${f(s.r)} 0 0 ${s.sw} ${f(s.b[0])} ${f(s.b[1])}`;
+  }
+  return d + 'Z';
+}
+
+/** Smooth closed path through points (a third value of 1 makes a sharp corner). */
+function spline(pts, closed = true) {
   const n = pts.length;
   const at = (i) => pts[closed ? (i + n) % n : Math.min(Math.max(i, 0), n - 1)];
   let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const p0 = at(i - 1); const p1 = at(i); const p2 = at(i + 1); const p3 = at(i + 2);
-    const c1 = p1[2] ? p1 : [p1[0] + ((p2[0] - p0[0]) * t) / 6, p1[1] + ((p2[1] - p0[1]) * t) / 6];
-    const c2 = p2[2] ? p2 : [p2[0] - ((p3[0] - p1[0]) * t) / 6, p2[1] - ((p3[1] - p1[1]) * t) / 6];
+    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
     d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
   }
   return d + (closed ? 'Z' : '');
 }
 
-/** A tapered brush stroke (pointed at both ends, widest at `skew`), for stripes and fur ticks. */
+/** Tapered brush stroke, widest at `skew`. */
 function leaf(x1, y1, x2, y2, w, bend = 0, skew = 0.5) {
   const dx = x2 - x1; const dy = y2 - y1; const L = Math.hypot(dx, dy) || 1;
   const nx = -dy / L; const ny = dx / L;
@@ -29,276 +60,204 @@ function leaf(x1, y1, x2, y2, w, bend = 0, skew = 0.5) {
   const a = w / 2 + bend; const b = w / 2 - bend;
   return `M${f(x1)} ${f(y1)}Q${f(mx + nx * a * 2)} ${f(my + ny * a * 2)} ${f(x2)} ${f(y2)}Q${f(mx - nx * b * 2)} ${f(my - ny * b * 2)} ${f(x1)} ${f(y1)}Z`;
 }
-const path = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
-/** Scale a point list about a centre (used for the soft halo around a marking). */
-const grow = (pts, k, cx, cy) => pts.map(([x, y, s]) => [cx + (x - cx) * k, cy + (y - cy) * k, s]);
+const P = (d, fill, x = '') => `<path d="${d}" fill="${fill}" ${x}/>`;
+const shrink = (pts, k, ax, ay) => pts.map(([x, y, r]) => [ax + (x - ax) * k, ay + (y - ay) * k, (r || 0) * k]);
+const mirror = (pts) => pts.map(([x, y, s]) => [100 - x, y, s]);
 
-// Ear polygons run base-inner -> tip -> base-outer; the first and last points are the sharp base corners.
-const earInner = (pts, k = 0.58) => {
-  const bx = (pts[0][0] + pts[pts.length - 1][0]) / 2;
-  const by = (pts[0][1] + pts[pts.length - 1][1]) / 2 + 2;
-  return spline(pts.map(([x, y, s]) => [bx + (x - bx) * k, by + (y - by) * k, s]));
+// ---------------------------------------------------------------- skins (natural fur tones)
+const PAL = {
+  naranja: { fur: '#E8914B', dk: '#B8602C', lt: '#F8E3C0', ein: '#EDA796', iris: '#D9A33A', nose: '#D9737D', line: '#6A3B45', brow: '#7A4020', closed: '#4A2A2A' },
+  carbon: { fur: '#38303A', dk: '#2A242C', lt: '#554A54', ein: '#8E6671', iris: '#E6C23E', nose: '#9A6070', line: '#D9C7C9', brow: '#D6CADC', closed: '#E6C23E', dark: 1 },
+  siames: { fur: '#EFDFC5', dk: '#6B4E43', lt: '#F8EEDC', ein: '#A87A74', iris: '#6DB2E8', nose: '#B07880', line: '#EAD9C6', brow: '#5E3F3A', closed: '#4A3028' },
+  tricolor: { fur: '#FBF3E6', dk: '#3B343E', or: '#E39339', lt: '#FFFFFF', ein: '#F0B3AA', nose: '#E58A98', line: '#6A4A52', brow: '#4A3340', closed: '#4A3340' },
+  nube: { fur: '#A9B2C5', dk: '#8993A9', lt: '#D8DEE9', ein: '#D6A3B3', iris: '#D8B65E', nose: '#C98C9A', line: '#5A4660', brow: '#5B6478', closed: '#4A4862' },
+  copito: { fur: '#F3EEF4', dk: '#D9CFE3', lt: '#FFFFFF', ein: '#F7BCC8', nose: '#F29AAC', line: '#6A4A5A', brow: '#7C6A8A', closed: '#5A4668' },
+  smoking: { fur: '#37313C', dk: '#2A242E', lt: '#FBF8F4', ein: '#E0A0AE', iris: '#8FBF5A', nose: '#E58D9B', line: '#6A4A5A', brow: '#E1D8EA', closed: '#9BCB62', dark: 1 },
+  tigre: { fur: '#A3A8B7', dk: '#4F566A', lt: '#DADDE5', ein: '#D8A2B0', iris: '#BDB04A', nose: '#B87880', line: '#5A4452', brow: '#40465A', closed: '#40465A' },
+  carey: { fur: '#3A2F35', dk: '#2A2125', or: '#D9822F', or2: '#B8561C', lt: '#B88D70', ein: '#C98A8C', iris: '#E3A53A', nose: '#CF8A92', line: '#EBD6C8', brow: '#E8D4C2', closed: '#E3A53A', dark: 1 },
+  miel: { fur: '#E9B96B', dk: '#C8924A', lt: '#FAE8C2', ein: '#F1A58C', nose: '#D68A8A', line: '#6A4048', brow: '#7A4F28', closed: '#4A3028' },
+};
+// ear colours: [left, right]; default is the fur
+const earCols = (id, c) => ({ siames: [c.dk, c.dk], tricolor: [c.or, c.dk], carey: [c.dk, c.or] }[id] || [c.fur, c.fur]);
+const EYE = {
+  naranja: { t: 'almond', w: 7, h: 5.6, pup: 'slit' }, carbon: { t: 'round', w: 6.2, h: 6.6, pup: 'slit' },
+  siames: { t: 'almond', w: 7.8, h: 4.8, rot: 14, pup: 'slit' }, tricolor: { t: 'round', w: 5.6, h: 6 },
+  nube: { t: 'round', w: 6.8, h: 6.2, lid: 0.42, pup: 'round' }, copito: { t: 'round', w: 6.6, h: 7, gap: -2 },
+  smoking: { t: 'round', w: 6.2, h: 6.6, pup: 'round' }, tigre: { t: 'almond', w: 7, h: 5.2, rot: 8, pup: 'slit' },
+  carey: { t: 'round', w: 6.2, h: 6.6, pup: 'slit' }, miel: { t: 'round', w: 5.8, h: 6.2 },
 };
 
-const CATS = {
-  // ---- ginger tabby: classic head, nicked left ear, tilted right ear, one cheek tuft ----
-  naranja: {
-    fur: '#E8914B', edge: '#B8622B', edgeOp: 0.35, earIn: '#EDA796', mouthCol: '#6A3B45', brow: '#7A4020', closed: '#4A2A2A',
-    head: [[49, 29], [64, 29.5], [78, 36], [86, 49], [86, 60], [92, 65.5, 1], [84.5, 70], [78, 80], [64, 87.5], [50, 89], [36, 88], [23, 82], [15, 70], [13, 56], [18, 43], [30, 33]],
-    earL: [[45, 37, 1], [34, 24], [25, 14, 1], [22.5, 19, 1], [18.5, 13.5, 1], [14, 30], [15, 47, 1]],
-    earR: [[56, 36, 1], [67, 24], [79, 12.5, 1], [85, 25], [87, 47, 1]],
-    eyes: { L: [35, 56.5, 6.3, 6.9, 0], R: [65.5, 55.5, 5.9, 6.5, 0], iris: '#D9A33A', pu: [1.9, 5.4], hl: 1 },
-    nose: { x: 50.5, y: 64.3, w: 3.5, t: 'tri', col: '#D9737D' }, mouth: { x: 50.5, y: 67.8, wl: 5, wr: 4.3 },
-    muz: '<ellipse cx="50.5" cy="71.5" rx="13" ry="9" fill="#F8E3C0"/><ellipse cx="46" cy="77" rx="7" ry="4" fill="#F8E3C0" opacity=".7"/>',
-    marks: () => path([leaf(41, 43, 44.5, 31, 3.2, 0.5), leaf(50.5, 45, 50, 30.5, 4.2, -0.3, 0.4), leaf(59, 42, 56.5, 32, 3, 0.6),
-      leaf(14, 51, 27, 54, 3.4, 0.4), leaf(16, 60, 26, 60.5, 2.6), leaf(87, 50, 74, 53.5, 3.8, -0.3, 0.35), leaf(86, 58, 76, 59.5, 2.8),
-      leaf(85, 66, 78, 66.5, 2), leaf(33, 40, 36, 35, 1.8), leaf(66, 38, 64.5, 34, 2)].join(''), '#B05A28', 'opacity=".88"'),
-    whisk: [[37, 70, 22, 67], [37, 73, 23, 76], [64, 70, 80, 66], [63, 73, 78, 77.5]], wh: '#7A4A3A', drop: [77, 39], rot: -2,
-  },
-  // ---- warm black: sleek angular head, tall ears, round yellow eyes ----
-  carbon: {
-    fur: '#38303A', edge: '#7A6C80', edgeOp: 0.5, earIn: '#8E6671', mouthCol: '#D9C7C9', brow: '#D6CADC', closed: '#E6C23E', dark: true,
-    head: [[50, 30], [66, 31], [79, 38], [85, 50], [82, 63], [74, 76], [62, 86], [50, 89.5], [39, 86], [26, 77], [17, 64], [14.5, 50], [21, 38], [34, 31]],
-    earL: [[44, 37, 1], [33, 21], [23.5, 8.5, 1], [18, 22], [14, 45, 1]],
-    earR: [[56, 37, 1], [67, 20], [76, 10.5, 1], [83, 24], [86, 46, 1]],
-    eyes: { L: [35, 56, 6.6, 7.2, 0], R: [65, 56.5, 6.6, 6.9, 0], iris: '#E6C23E', pu: [1.7, 5.6], hl: 1 },
-    nose: { x: 50, y: 65, w: 3, t: 'tri', col: '#9A6070' }, mouth: { x: 50, y: 68.3, wl: 4.6, wr: 4.6 },
-    muz: '<ellipse cx="50" cy="72" rx="11" ry="7.5" fill="#5E525B" opacity=".8"/>',
-    marks: () => path([leaf(40, 38, 36, 47, 2.2), leaf(60, 37, 64, 45, 2), leaf(48, 34, 50, 42, 1.8), leaf(20, 56, 26, 58, 1.8)].join(''), '#51454F', 'opacity=".9"'),
-    whisk: [[36, 70, 24, 66], [36, 73, 25, 76], [64, 70, 76, 66.5], [64, 73, 75, 77]], wh: '#B9AEC0', drop: [76, 40], rot: 1.5,
-  },
-  // ---- seal-point siamese: wedge face, wide ears, almond blue eyes, dark mask ----
-  siames: {
-    fur: '#EFDFC5', edge: '#B89B7E', edgeOp: 0.3, earIn: '#A87A74', earFill: '#6B4E43', mouthCol: '#EAD9C6', brow: '#5E3F3A', closed: '#4A3028',
-    head: [[50, 31], [63, 32], [76, 38], [84, 48], [84, 58], [78, 72], [66, 84], [50, 90], [34, 84], [22, 72], [16, 58], [16, 48], [24, 38], [37, 32]],
-    earL: [[42, 38, 1], [26, 23], [12, 10, 1], [10.5, 27], [16, 48, 1]],
-    earR: [[58, 38, 1], [72, 22], [87.5, 9.5, 1], [89, 27.5], [84, 48, 1]],
-    eyes: { L: [34, 55, 7.4, 4.9, 14], R: [66.5, 54.5, 7.1, 4.7, -12], iris: '#6DB2E8', pu: [1.4, 4.3], hl: 1 },
-    nose: { x: 50, y: 64.5, w: 3.2, t: 'tri', col: '#B07880' }, mouth: { x: 50, y: 68, wl: 5, wr: 4.6 },
-    muz: '',
-    marks: () => {
-      const mask = [[50, 51], [58, 55], [66, 63], [63, 75], [56, 83], [50, 85], [44, 83], [37, 75], [34, 63], [42, 55]];
-      return path(spline(grow(mask, 1.3, 50, 68)), '#8B6A58', 'opacity=".4"')
-        + path(spline(mask), '#684B41', 'opacity=".93"')
-        + path(spline([[50, 31], [57, 36], [53, 46], [50, 50], [46.5, 45], [43, 36]]), '#7B5C4D', 'opacity=".45"');
-    },
-    whisk: [[38, 69, 24, 64], [38, 73, 25, 76], [62, 69, 77, 65], [62, 73, 76, 77.5]], wh: '#9C8672', drop: [74, 41], rot: -2,
-    tint: { col: '#E7A8A0', op: 0.22, L: [27, 68], R: [73, 68], rx: 6, ry: 4 },
-  },
-  // ---- calico: round fluffy head, soft irregular patches, one orange ear, one black ear ----
-  tricolor: {
-    fur: '#FBF3E6', edge: '#D2BFA6', edgeOp: 0.45, earIn: '#F0B3AA', earFill: ['#E39339', '#3B343E'], mouthCol: '#6A4A52', brow: '#4A3340', closed: '#4A3340',
-    head: [[50, 29], [65, 30], [79, 37], [87, 50], [85, 64], [80, 74], [68, 84], [50, 89], [32, 85], [20, 76], [17, 69], [9, 66.5, 1], [14, 59], [13, 50], [20, 38], [34, 31]],
-    earL: [[43, 37, 1], [30, 25], [21, 14, 1], [14, 27], [15, 47, 1]],
-    earR: [[57, 37, 1], [69, 24], [78.5, 13, 1], [87, 25], [86, 47, 1]],
-    eyes: { L: [35.5, 57, 6.6, 7, 0], R: [64.5, 56, 6.2, 6.6, 0], hl: 1 },
-    nose: { x: 50, y: 65, w: 3.4, t: 'tri', col: '#E58A98' }, mouth: { x: 50, y: 68.5, wl: 4.8, wr: 5 },
-    muz: '',
-    marks: () => path(spline([[16, 36], [30, 30], [44, 31], [50, 40], [46, 48], [43, 57], [34, 62], [24, 56], [15, 47]]), '#E39339')
-      + path(spline([[60, 32], [74, 31], [90, 46], [87, 62], [79, 65], [73, 56], [66, 51], [62, 42]]), '#3B343E')
-      + path(spline([[65, 77], [76, 73], [82, 80], [73, 87], [64, 85]]), '#E39339', 'opacity=".95"')
-      + path(spline([[26, 82], [31, 79], [35, 84], [28, 88]]), '#3B343E', 'opacity=".9"'),
-    whisk: [[37, 70, 22, 67.5], [37, 73, 23, 77], [63, 70, 79, 66], [63, 73, 78, 75]], wh: '#9C8A8A', drop: [78, 40], rot: 2,
-  },
-  // ---- blue-grey: broad jowly head, small low ears, sleepy half-lidded eyes ----
-  nube: {
-    fur: '#A9B2C5', edge: '#7F89A0', edgeOp: 0.4, earIn: '#D6A3B3', mouthCol: '#5A4660', brow: '#5B6478', closed: '#4A4862',
-    head: [[50, 31], [66, 31], [80, 37], [88, 48], [89, 60], [94, 67, 1], [85, 75], [74, 85], [58, 89.5], [42, 89.5], [27, 85], [16, 75], [7, 67, 1], [11, 60], [12, 48], [20, 37], [34, 31]],
-    earL: [[40, 37, 1], [30, 26], [23.5, 17, 1], [16.5, 28], [14, 46, 1]],
-    earR: [[60, 37, 1], [70, 26], [77, 16, 1], [84.5, 28], [87, 46, 1]],
-    eyes: { L: [33, 57.5, 7, 6.4, 0], R: [66.5, 58, 7, 6.2, 0], iris: '#D8B65E', pu: [3.2, 3.9], hl: 0, lid: 0.4 },
-    nose: { x: 50, y: 66, w: 3.6, t: 'wide', col: '#C98C9A' }, mouth: { x: 50, y: 69.5, wl: 5.2, wr: 5.6 },
-    muz: '<ellipse cx="50" cy="72.5" rx="14" ry="9.5" fill="#D8DEE9" opacity=".92"/>',
-    marks: () => path([leaf(44, 37, 43, 45, 2.4), leaf(51, 35.5, 51.5, 46, 2.8), leaf(58, 37, 59.5, 44, 2.2), leaf(88, 56, 79, 59, 2), leaf(12, 57, 21, 59.5, 2.2)].join(''), '#8993A9', 'opacity=".6"'),
-    whisk: [[36, 71, 20, 69], [36, 74, 21, 78], [64, 71, 80.5, 68.5], [64, 74, 79, 78.5]], wh: '#6C7690', drop: [78, 41], rot: 0,
-  },
-  // ---- white kitten: small round head, big tipped ears, wide-set eyes, pink nose ----
-  copito: {
-    fur: '#F6F1EA', edge: '#C9BDDA', edgeOp: 0.5, edgeW: 3, earIn: '#F7BCC8', mouthCol: '#6A4A5A', brow: '#7C6A8A', closed: '#5A4668',
-    head: [[50, 31], [64, 31.5], [77, 38], [85, 50], [84, 64], [76, 78], [63, 86], [50, 88], [37, 86], [24, 78], [16, 64], [15, 50], [23, 38], [36, 32]],
-    earL: [[43, 38, 1], [31, 22], [19, 9.5, 1], [13, 24], [16, 47, 1]],
-    earR: [[57, 38, 1], [69, 21], [78.5, 7.5, 1], [86, 22], [85, 47, 1]],
-    eyes: { L: [32.5, 58, 7.3, 7.6, 0], R: [67.5, 57.5, 7, 7.4, 0], hl: 1 },
-    nose: { x: 50, y: 66.5, w: 2.8, t: 'round', col: '#F29AAC' }, mouth: { x: 50, y: 69.5, wl: 4.2, wr: 4.5 },
-    muz: '',
-    marks: () => path(spline([[50, 34], [55, 40], [50, 47], [45, 40]]), '#E9E2F0', 'opacity=".7"'),
-    whisk: [[36, 70, 23, 68], [36, 73, 24, 76], [64, 70, 78, 67], [64, 73, 77, 77]], wh: '#A89BB8', drop: [76, 40], rot: -1.5,
-    tint: { col: '#F3A9AE', op: 0.4, L: [24, 71], R: [76, 70], rx: 7, ry: 4.6 },
-  },
-  // ---- tuxedo: warm black, fluffy cheek tufts both sides, off-centre white blaze, green eyes ----
-  smoking: {
-    fur: '#37313C', edge: '#76688A', edgeOp: 0.5, earIn: '#E0A0AE', mouthCol: '#6A4A5A', brow: '#E1D8EA', closed: '#9BCB62', dark: true,
-    head: [[50, 29], [65, 30], [79, 37], [86, 50], [87, 60], [93.5, 66, 1], [85, 71], [78, 80], [64, 87], [50, 89], [36, 88], [22, 81], [15, 71], [6.5, 65, 1], [14, 60], [14, 50], [20, 39], [33, 32]],
-    earL: [[44, 37, 1], [33, 21], [26, 9, 1], [18.5, 22], [14, 45, 1]],
-    earR: [[56, 37, 1], [67, 20], [75.5, 10.5, 1], [83.5, 23], [87, 46, 1]],
-    eyes: { L: [35, 56, 6.4, 6.8, 0], R: [65, 56, 6.4, 6.8, 0], iris: '#8FBF5A', pu: [3, 3.6], hl: 1 },
-    nose: { x: 51.5, y: 65, w: 3.3, t: 'tri', col: '#E58D9B' }, mouth: { x: 51.5, y: 68.6, wl: 4.8, wr: 4.4 },
-    muz: '',
-    marks: () => path(spline([[47, 29, 1], [52, 30, 1], [53.5, 44], [58, 58], [66, 66], [64, 79], [51, 85], [37, 80], [34, 68], [42, 60], [45, 45]]), '#FBF8F4')
-      + path([leaf(18, 55, 25, 57, 1.8), leaf(82, 54, 76, 57, 2), leaf(26, 75, 31, 72, 1.6)].join(''), '#51485A', 'opacity=".9"'),
-    whisk: [[38, 70, 24, 67], [38, 74, 25, 77], [64, 70, 77, 66], [64, 74, 76, 77]], wh: '#C9BFD4', drop: [77, 39], rot: 2,
-  },
-  // ---- silver tabby: angular head with sharp cheek ruffs, big ears, right ear bent, serious hazel eyes ----
-  tigre: {
-    fur: '#A3A8B7', edge: '#6B7185', edgeOp: 0.4, earIn: '#D8A2B0', mouthCol: '#5A4452', brow: '#40465A', closed: '#40465A',
-    head: [[50, 29], [64, 29], [78, 34], [85, 45], [85, 55], [93, 61, 1], [86, 66], [91, 77, 1], [78, 78], [66, 88], [50, 90], [34, 88], [22, 78], [9, 76, 1], [14, 66], [7, 61, 1], [15, 55], [15, 45], [22, 34], [36, 29]],
-    earL: [[44, 36, 1], [32, 19], [24, 6.5, 1], [16.5, 22], [13, 45, 1]],
-    earR: [[56, 36, 1], [68, 24], [78, 14, 1], [88.5, 19.5, 1], [86, 31], [87, 47, 1]],
-    eyes: { L: [34.5, 56, 6.6, 6.2, 7], R: [65.5, 56, 6.6, 6.2, -7], iris: '#BDB04A', pu: [1.8, 5], hl: 1 },
-    nose: { x: 50, y: 65, w: 3.4, t: 'tri', col: '#B87880' }, mouth: { x: 50, y: 68.4, wl: 5, wr: 5 },
-    muz: '<ellipse cx="50" cy="72" rx="12.5" ry="8.5" fill="#DADDE5"/>',
-    marks: () => path([leaf(38, 43, 43, 30, 3.6, 0.6), leaf(46, 45, 48, 29.5, 3.8, -0.4), leaf(54, 45, 53, 29.5, 3.8, 0.5), leaf(62, 43, 57.5, 31, 3.4, -0.6),
-      leaf(20, 54, 31, 57, 3.6, 1.2), leaf(18, 62, 29, 62.5, 3, -1), leaf(80, 53, 69, 57, 3.6, -1.2), leaf(82, 62, 71, 62.5, 3, 1),
-      leaf(22, 71, 31, 68, 2.6, 0.8), leaf(78, 71, 69, 68, 2.8, -0.8), leaf(26, 40, 30, 35, 2.2), leaf(73, 40, 70, 35, 2.4)].join(''), '#4F566A', 'opacity=".9"'),
-    whisk: [[37, 70, 20, 67], [37, 73, 21, 77], [63, 70, 80, 66], [63, 73, 79, 78]], wh: '#5A6176', drop: [78, 40], rot: -1,
-  },
-  // ---- tortoiseshell: dark base, organic orange patches, split face, one tufted cheek ----
-  carey: {
-    fur: '#3A2F35', edge: '#8A7280', edgeOp: 0.5, earIn: '#C98A8C', earFill: ['#3A2F35', '#D9822F'], mouthCol: '#EBD6C8', brow: '#E8D4C2', closed: '#E3A53A', dark: true,
-    head: [[50, 29], [66, 30], [79, 37], [86, 50], [85, 62], [79, 73], [68, 84], [50, 89], [33, 86], [21, 77], [14, 66], [6.5, 60.5, 1], [15, 54], [14, 45], [21, 36], [34, 30]],
-    earL: [[44, 37, 1], [32, 22], [22, 10, 1], [15, 24], [14, 45, 1]],
-    earR: [[56, 37, 1], [68, 21], [78, 11, 1], [86, 25], [86, 46, 1]],
-    eyes: { L: [35, 57, 6.7, 7.1, 0], R: [65, 56, 6.1, 6.6, 0], iris: '#E3A53A', pu: [2, 5.2], hl: 1 },
-    nose: { x: 49.5, y: 65.5, w: 3.2, t: 'tri', col: '#CF8A92' }, mouth: { x: 49.5, y: 69, wl: 4.7, wr: 4.9 },
-    muz: '<ellipse cx="50" cy="72.5" rx="11.5" ry="8" fill="#B88D70" opacity=".55"/>',
-    marks: () => path(spline([[34, 29], [46, 29], [52, 34], [48, 43], [45, 52], [41, 64], [30, 66], [22, 57], [17, 44], [24, 35]]), '#D9822F')
-      + path(spline([[70, 55], [83, 53], [89, 62], [84, 73], [74, 77], [67, 68]]), '#D9822F', 'opacity=".95"')
-      + path(spline([[27, 71], [36, 68], [39, 77], [31, 82], [23, 78]]), '#B8561C')
-      + path(spline([[60, 33], [68, 32], [66, 40], [60, 38]]), '#B8561C', 'opacity=".85"'),
-    whisk: [[37, 71, 22, 69], [37, 74, 23, 78], [63, 71, 78, 67.5], [63, 74, 77, 77]], wh: '#C7B5B0', drop: [77, 39], rot: -2,
-  },
-  // ---- honey: round chubby face, little folded ears, soft dark eyes ----
-  miel: {
-    fur: '#E9B96B', edge: '#B98A3E', edgeOp: 0.35, earIn: '#F1A58C', mouthCol: '#6A4048', brow: '#7A4F28', closed: '#4A3028',
-    head: [[50, 31], [66, 31.5], [80, 39], [87, 52], [85, 66], [88.5, 71, 1], [80, 76], [71, 84], [58, 88.5], [42, 88.5], [29, 84], [20, 77], [15, 66], [13, 52], [20, 39], [34, 32]],
-    earL: [[40, 37, 1], [30, 29], [21, 24.5, 1], [15.5, 33], [14, 46, 1]],
-    earR: [[60, 37, 1], [71, 28], [82, 22.5, 1], [87, 31.5], [86, 46, 1]],
-    eyes: { L: [35.5, 57.5, 6.9, 7.3, 0], R: [64, 57, 6.6, 7, 0], hl: 1 },
-    nose: { x: 50, y: 65.5, w: 3.4, t: 'round', col: '#D68A8A' }, mouth: { x: 50, y: 69, wl: 5, wr: 4.6 },
-    muz: '<ellipse cx="50" cy="72.5" rx="13" ry="9" fill="#FAE8C2"/>',
-    marks: () => path([leaf(44, 38, 43, 46, 2.6), leaf(51, 36, 51.5, 47, 3), leaf(58, 38, 59, 45, 2.4), leaf(14, 56, 23, 58.5, 2.4), leaf(87, 55, 78, 58, 2.6)].join(''), '#C8924A', 'opacity=".55"')
-      + '<path d="M17 36 Q24 33 30 34" stroke="#C8924A" stroke-width="1.4" fill="none" opacity=".6" stroke-linecap="round"/>',
-    whisk: [[37, 71, 21, 68], [37, 74, 22, 77], [63, 71, 79, 67.5], [63, 74, 78, 77.5]], wh: '#9A6E3A', drop: [77, 40], rot: 1,
-    tint: { col: '#F29A7A', op: 0.24, L: [25, 70], R: [75, 69.5], rx: 6.5, ry: 4.2 },
-  },
-};
+// ---------------------------------------------------------------- shared face pieces
+const lens = (x, y, w, h) => `M${f(x - w)} ${f(y)}Q${f(x)} ${f(y - h * 2)} ${f(x + w)} ${f(y)}Q${f(x)} ${f(y + h * 2)} ${f(x - w)} ${f(y)}Z`;
+const dropMarkup = (x, y, s, stroke = '#fff') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 0C1.5 4 5 6.5 5 10A5 5 0 0 1 -5 10C-5 6.5 -1.5 4 0 0Z" fill="#8CCBF0" stroke="${stroke}" stroke-width="${f(1.3 / s)}" stroke-linejoin="round"/>`;
 
-// ---------------------------------------------------------------- drawing
-
-function noseMarkup(n) {
-  const { x, y, w, t, col } = n;
-  if (t === 'round') return `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.95)}" ry="${f(w * 0.72)}" fill="${col}"/>`;
-  if (t === 'wide') return `<path d="M${f(x - w * 1.25)} ${f(y - w * 0.5)}Q${x} ${f(y - w * 1)} ${f(x + w * 1.25)} ${f(y - w * 0.5)}Q${f(x + w * 0.9)} ${f(y + w * 0.7)} ${x} ${f(y + w * 0.85)}Q${f(x - w * 0.9)} ${f(y + w * 0.7)} ${f(x - w * 1.25)} ${f(y - w * 0.5)}Z" fill="${col}"/>`;
-  return `<path d="M${f(x - w)} ${f(y - w * 0.5)}Q${x} ${f(y - w * 0.9)} ${f(x + w)} ${f(y - w * 0.5)}Q${f(x + w * 0.7)} ${f(y + w * 0.45)} ${x} ${f(y + w * 0.9)}Q${f(x - w * 0.7)} ${f(y + w * 0.45)} ${f(x - w)} ${f(y - w * 0.5)}Z" fill="${col}"/>`;
-}
-
-function eyeMarkup(c, e, expr, i) {
-  const [x, y, rx0, ry0, rot] = e;
-  const E = c.eyes;
+/** One eye. v = variant (1 geometric, 2 illustrated, 3 minimal). side = -1 left, 1 right. */
+function eye(v, id, c, x, y, side, expr, scale = 1) {
+  const E = EYE[id];
+  const w0 = E.w * scale; const h0 = E.h * scale;
+  const rot = (E.rot || 0) * -side;
   const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : '';
-  if (expr === 'blink') {
-    return `<path d="M${f(x - rx0)} ${f(y - ry0 * 0.05)}q${f(rx0)} ${f(ry0 * 0.95)} ${f(rx0 * 2)} 0" stroke="${c.closed}" stroke-width="2.4" stroke-linecap="round" fill="none"${tr}/>`;
-  }
-  if (expr === 'happy') {
-    return `<path d="M${f(x - rx0)} ${f(y + ry0 * 0.35)}q${f(rx0)} ${f(-ry0 * 1.5)} ${f(rx0 * 2)} 0" stroke="${c.closed}" stroke-width="2.6" stroke-linecap="round" fill="none"${tr}/>`;
-  }
+  const lw = v === 3 ? 3 : 2.4;
+  if (expr === 'blink') return `<path d="M${f(x - w0)} ${f(y - 0.4)}q${f(w0)} ${f(h0 * 0.95)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw}" stroke-linecap="round" fill="none"${tr}/>`;
+  if (expr === 'happy') return `<path d="M${f(x - w0)} ${f(y + h0 * 0.35)}q${f(w0)} ${f(-h0 * 1.55)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw + 0.3}" stroke-linecap="round" fill="none"${tr}/>`;
   const k = expr === 'worried' ? 1.1 : 1;
-  const rx = rx0 * k; const ry = ry0 * k;
-  let s = '';
-  if (E.iris) {
-    s += `<ellipse cx="${x}" cy="${y}" rx="${f(rx)}" ry="${f(ry)}" fill="${E.iris}" stroke="${DARK}" stroke-width="1.1"${tr}/>`;
-    s += `<ellipse cx="${x}" cy="${y}" rx="${E.pu[0] * k}" ry="${E.pu[1] * k}" fill="${DARK}"${tr}/>`;
-  } else {
-    s += `<ellipse cx="${x}" cy="${y}" rx="${f(rx)}" ry="${f(ry)}" fill="${DARK}"${tr}/>`;
+  const w = w0 * k; const h = h0 * k;
+  const body = E.t === 'almond' ? `<path d="${lens(x, y, w, h)}" fill="${c.iris || DARK}"${tr}/>` : `<ellipse cx="${x}" cy="${y}" rx="${f(w)}" ry="${f(h)}" fill="${c.iris || DARK}"${tr}/>`;
+  let s = body;
+  if (c.iris) {
+    s += E.pup === 'round' || v === 3 && E.pup !== 'slit'
+      ? `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.5)}" ry="${f(h * 0.55)}" fill="${DARK}"${tr}/>`
+      : `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.24)}" ry="${f(h * 0.88)}" fill="${DARK}"${tr}/>`;
   }
-  if (E.hl !== 0) {
-    const side = i === 0 ? -1 : 1;
-    s += `<circle cx="${f(x + side * rx * 0.2 - rx * 0.16)}" cy="${f(y - ry * 0.4)}" r="${f(Math.max(1.15, rx * 0.19))}" fill="#fff" opacity=".92"/>`;
+  if (v === 2) {
+    s += `<circle cx="${f(x + w * 0.3)}" cy="${f(y - h * 0.34)}" r="1.15" fill="#fff"${tr}/>`;
+    const lid = c.dark ? lighter(c.fur, 0.1) : DARK;
+    s += `<path d="M${f(x - w - 0.3)} ${f(y + 0.4)}A${f(w + 0.3)} ${f(h + 0.4)} 0 0 1 ${f(x + w + 0.3)} ${f(y + 0.4)}" stroke="${c.dark ? '#14101A' : lid}" stroke-width="2.1" stroke-linecap="round" fill="none"${tr}/>`;
+    s += `<path d="M${f(x - side * (w + 0.3))} ${f(y + 0.4)}l${f(-side * 2.2)} -1.7" stroke="${c.dark ? '#14101A' : lid}" stroke-width="1.8" stroke-linecap="round"${tr}/>`;
   }
   if (E.lid) {
-    const yl = y - ry + 2 * ry * E.lid;
-    s += `<path d="M${f(x - rx - 2)} ${f(y - ry - 4)}H${f(x + rx + 2)}V${f(yl)}Q${x} ${f(yl + 1.8)} ${f(x - rx - 2)} ${f(yl)}Z" fill="${c.fur}"${tr}/>`
-      + `<path d="M${f(x - rx - 1)} ${f(yl + 0.2)}Q${x} ${f(yl + 2.4)} ${f(x + rx + 1)} ${f(yl + 0.2)}" stroke="${DARK}" stroke-width="1.5" stroke-linecap="round" fill="none"${tr}/>`;
+    const yl = y - h + 2 * h * E.lid;
+    s += `<path d="M${f(x - w - 2)} ${f(y - h - 3)}H${f(x + w + 2)}V${f(yl)}H${f(x - w - 2)}Z" fill="${c.fur}"/>`
+      + `<path d="M${f(x - w - 1)} ${f(yl)}H${f(x + w + 1)}" stroke="${DARK}" stroke-width="${v === 3 ? 2.6 : 2}" stroke-linecap="round"/>`;
   }
   return s;
 }
 
-function faceMarkup(c, expr) {
-  const { L, R } = c.eyes;
-  let s = '';
-  if (c.tint) s += `<g fill="${c.tint.col}" opacity="${c.tint.op}"><ellipse cx="${c.tint.L[0]}" cy="${c.tint.L[1]}" rx="${c.tint.rx}" ry="${c.tint.ry}"/><ellipse cx="${c.tint.R[0]}" cy="${c.tint.R[1]}" rx="${c.tint.rx}" ry="${c.tint.ry}"/></g>`;
-  s += eyeMarkup(c, L, expr, 0) + eyeMarkup(c, R, expr, 1);
-  if (expr === 'worried') {
-    const [lx, ly, lrx, lry] = L; const [rx, ry, rrx, rry] = R;
-    s += `<path d="M${f(lx - lrx * 1.5)} ${f(ly - lry * 1.9)}L${f(lx + lrx * 0.8)} ${f(ly - lry * 2.8)}M${f(rx + rrx * 1.6)} ${f(ry - rry * 2.1)}L${f(rx - rrx * 0.7)} ${f(ry - rry * 2.9)}" stroke="${c.brow}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+function browsMarkup(v, c, lx, rx, y, w) {
+  const col = c.brow;
+  if (v === 2) {
+    return `<path d="${leaf(lx - w * 1.4, y - 6.5, lx + w * 0.7, y - 10.5, 2.8, 0.4)}${leaf(rx + w * 1.4, y - 6.5, rx - w * 0.7, y - 10.5, 2.8, -0.4)}" fill="${col}"/>`;
   }
-  s += noseMarkup(c.nose);
-  const { x, y, wl, wr } = c.mouth;
-  const ny = c.nose.y + c.nose.w * 0.85;
-  const line = `stroke="${c.mouthCol}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+  return `<path d="M${f(lx - w * 1.4)} ${f(y - 6.5)}L${f(lx + w * 0.7)} ${f(y - 10.5)}M${f(rx + w * 1.4)} ${f(y - 6.5)}L${f(rx - w * 0.7)} ${f(y - 10.5)}" stroke="${col}" stroke-width="${v === 3 ? 3.4 : 2.8}" stroke-linecap="round" fill="none"/>`;
+}
+
+function mouthMarkup(v, c, expr, x, y) {
+  const st = `stroke="${c.line}" stroke-width="${v === 3 ? 2 : 1.9}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+  if (v === 3 && expr === 'normal') return '';
   if (expr === 'happy') {
-    const w = (wl + wr) / 2 * 1.05;
-    s += `<path d="M${x} ${f(ny)}V${f(y)}" ${line}/><path d="M${f(x - w)} ${f(y)}Q${x} ${f(y + w * 2.1)} ${f(x + w)} ${f(y)}Z" fill="#5E2E48" stroke="#5E2E48" stroke-width="1.6" stroke-linejoin="round"/>`
-      + `<ellipse cx="${x}" cy="${f(y + w * 0.85)}" rx="${f(w * 0.42)}" ry="${f(w * 0.28)}" fill="#F58BA6"/>`;
-  } else if (expr === 'worried') {
-    s += `<path d="M${f(x - wl * 0.75)} ${f(y + 3)}q${f(wl * 0.75)} ${f(-wl * 0.9)} ${f((wl + wr) * 0.72)} ${f(wr * 0.1)}" ${line}/>`;
-  } else {
-    s += `<path d="M${x} ${f(ny)}V${f(y)}M${f(x - wl)} ${f(y)}q${f(wl / 2)} ${f(wl * 0.8)} ${f(wl)} 0q${f(wr / 2)} ${f(wr * 0.8)} ${f(wr)} 0" ${line}/>`;
+    return `<path d="M${x - 4.8} ${y}A4.8 4.8 0 0 0 ${x + 4.8} ${y}Z" fill="${PLUM}" stroke="${PLUM}" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="${x}" cy="${y + 3.4}" rx="2.3" ry="1.3" fill="#F58BA6"/>`;
   }
-  // whiskers: a little curved, never mirrored, kept inside the head so the sticker border stays clean
-  s += `<g stroke="${c.wh}" stroke-width="1.1" stroke-linecap="round" fill="none" opacity=".7">${c.whisk.map(([x1, y1, x2, y2]) => {
-    const cx = (x1 + x2) / 2; const cy = (y1 + y2) / 2 - 1.6;
-    return `<path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}"/>`;
-  }).join('')}</g>`;
+  if (expr === 'worried') return `<path d="M${x - 3.8} ${y + 2.6}q3.8 -3.4 7.6 0" ${st}/>`;
+  if (v === 2) return `<path d="M${x} ${y - 3}V${y}M${x - 5} ${y - 0.4}q2.5 3.6 5 0.4q2.5 3.2 5 -0.4" ${st}/>`;
+  return `<path d="M${x} ${y - 3}V${y}M${x - 4.4} ${y}q2.2 3 4.4 0q2.2 3 4.4 0" ${st}/>`;
+}
+
+const noseMarkup = (v, c, x, y, s = 1) => (v === 2
+  ? `<path d="M${f(x - 4.6 * s)} ${f(y - 1.8 * s)}Q${x} ${f(y - 4.4 * s)} ${f(x + 4.6 * s)} ${f(y - 1.8 * s)}Q${f(x + 3.6 * s)} ${f(y + 2.6 * s)} ${x} ${f(y + 3.6 * s)}Q${f(x - 3.6 * s)} ${f(y + 2.6 * s)} ${f(x - 4.6 * s)} ${f(y - 1.8 * s)}Z" fill="${c.nose}"/>`
+  : `<path d="${rp([[x - 3.8 * s, y - 2.2 * s, 1.1], [x + 3.8 * s, y - 2.2 * s, 1.1], [x, y + 2.6 * s, 1.3]])}" fill="${c.nose}"/>`);
+
+/** Eyes + brows + nose + mouth + sweat drop for a variant. L = layout. */
+function faceMarkup(v, id, c, expr, L) {
+  const ex = L.ex + (EYE[id].gap || 0);
+  const lx = ex; const rx = 100 - ex; const y = L.ey;
+  let s = eye(v, id, c, lx, y, -1, expr, L.es || 1) + eye(v, id, c, rx, y, 1, expr, L.es || 1);
   if (expr === 'worried') {
-    const [dx, dy] = c.drop;
-    s += `<path d="M${dx} ${dy}C${dx + 1.5} ${dy + 4} ${dx + 5} ${dy + 6.5} ${dx + 5} ${dy + 10}A5 5 0 0 1 ${dx - 5} ${dy + 10}C${dx - 5} ${dy + 6.5} ${dx - 1.5} ${dy + 4} ${dx} ${dy}Z" fill="#8CCBF0" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>`
-      + `<ellipse cx="${dx - 1.7}" cy="${dy + 9.5}" rx="1.2" ry="1.9" fill="#fff" opacity=".85"/>`;
+    s += browsMarkup(v, c, lx, rx, y - (EYE[id].h || 6) * 0.2, EYE[id].w * 0.8);
   }
-  return `<g transform="rotate(${c.rot} 50 62)">${s}</g>`;
+  s += noseMarkup(v, c, 50, L.ny, L.ns || 1) + mouthMarkup(v, c, expr, 50, L.ny + (L.my || 6.2));
+  if (L.whisk && v !== 3) {
+    s += `<g stroke="${c.dark ? '#B9AEC0' : darker(c.fur, 0.4)}" stroke-width="1" stroke-linecap="round" fill="none" opacity=".55">${L.whisk.map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1}Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 1.4} ${x2} ${y2}"/>`).join('')}</g>`;
+  }
+  if (expr === 'worried') s += dropMarkup(L.dx, L.dy, L.ds || 0.75);
+  return s;
 }
 
-const earFillOf = (c, side) => (Array.isArray(c.earFill) ? c.earFill[side === 'L' ? 0 : 1] : c.earFill || c.fur);
-
-function bgSymbol(s) {
-  const c = CATS[s.id];
-  const hd = c.headD;
-  const sil = (extra) => `<path d="${hd}" ${extra}/><path d="${c.earLD}" ${extra}/><path d="${c.earRD}" ${extra}/>`;
-  const sh = (dx, dy, op, w) => `<g transform="translate(${dx} ${dy})" fill="#2B1A3C" stroke="#2B1A3C" stroke-linejoin="round" stroke-width="${w}" opacity="${op}">${sil('')}</g>`;
-  const cut = (dx, dy) => `<path d="${hd}" transform="translate(${dx} ${dy})" fill="#fff" stroke="#fff" stroke-width="${BW * 2}" stroke-linejoin="round"/>`;
-  return `<symbol id="bg-${s.id}" viewBox="0 0 100 100">${sh(2.4, 3.8, 0.1, BW * 2 + 2.4)}${sh(1.8, 2.8, 0.14, BW * 2 + 1.2)}`
-    + `<path d="${hd}" fill="none" stroke="#2B1A3C" stroke-opacity=".12" stroke-width="${BW * 2 + 1}" stroke-linejoin="round"/>${cut(0, 0)}${cut(0.8, 0.5)}${cut(-0.5, 0.8)}</symbol>`;
+// ---------------------------------------------------------------- layer assembly
+function layers(o) {
+  const { S, uid } = o;
+  const sh = (dx, dy, op, w) => `<path d="${S}" transform="translate(${dx} ${dy})" fill="#2B1A3C" stroke="#2B1A3C" stroke-linejoin="round" stroke-width="${w}" opacity="${op}"/>`;
+  const cut = (dx, dy) => `<path d="${S}" transform="translate(${dx} ${dy})" fill="#fff" stroke="#fff" stroke-width="${BW * 2}" stroke-linejoin="round"/>`;
+  const bg = sh(2.4, 3.8, 0.1, BW * 2 + 2.4) + sh(1.8, 2.8, 0.14, BW * 2 + 1.2)
+    + `<path d="${S}" fill="none" stroke="#2B1A3C" stroke-opacity=".12" stroke-width="${BW * 2 + 1}" stroke-linejoin="round"/>${cut(0, 0)}${cut(0.8, 0.5)}${cut(-0.5, 0.8)}`;
+  const ear = (side) => {
+    const d = side === 'L' ? o.earL : o.earR;
+    const fill = o.earFill[side === 'L' ? 0 : 1];
+    return `<path d="${d}" fill="#fff" stroke="#fff" stroke-width="${BW * 2 + 0.6}" stroke-linejoin="round"/>`
+      + `<path d="${d}" fill="${fill}"/>${side === 'L' ? o.innerL : o.innerR}`;
+  };
+  const head = `<clipPath id="h${uid}"><path d="${o.head}"/></clipPath>`
+    + `<path d="${o.head}" fill="${o.fur}"/><g clip-path="url(#h${uid})">${o.under || ''}${o.marks}</g>`
+    + `<g class="face">${o.face}</g>`;
+  return { bg, el: ear('L'), er: ear('R'), cb: head, face: o.face };
+}
+// ---------------------------------------------------------------- variant 2: Ilustrado
+const G2 = {
+  naranja: {}, carbon: { eh: -3, ex: 1 }, siames: { eh: -3, ex: 3, w: 0.94 }, tricolor: { eh: 2 }, nube: { eh: 3, ex: -3, w: 1.04 },
+  copito: { eh: -3, ex: -1, w: 0.95 }, smoking: { eh: -1 }, tigre: { eh: -2, ex: 3, w: 1.02 }, carey: { eh: 1 }, miel: { eh: 4, ex: -2, w: 1.02 },
+};
+// right half, going up the inner edge, round the tip, and down the outer edge ('e' = ear point), then the cheek
+const ER2 = [[60, 25.5, 'e'], [70, 18, 'e'], [77, 12, 'e'], [81, 9.5, 'e'], [84.5, 13, 'e'], [87.5, 25, 'e'], [89.5, 38, 'e'], [91, 49, 'e']];
+const CR2 = [[92, 60], [88, 73], [77, 84], [63, 89.5]];
+function v2Geo(id) {
+  const p = { eh: 0, ex: 0, w: 1, ...G2[id] };
+  const tf = (q) => {
+    const [x, y, t] = q;
+    if (t === 'e') return [50 + (x - 50) + p.ex, y + (p.eh * (48 - y)) / 38.5 * 1, 'e'];
+    return [50 + (x - 50) * p.w, y];
+  };
+  const er = ER2.map(tf); const cr = CR2.map(tf);
+  const el = er.map(([x, y]) => [100 - x, y]);
+  const S = spline([[50, 29.2], ...er.map(([x, y]) => [x, y]), ...cr, [50, 91], ...mirror(cr).reverse(), ...el.slice().reverse()]);
+  const hd = [[50, 29], [64, 30.5], [78, 35], [88, 46], [92, 60], [88, 73], [77, 84], [63, 89.5], [50, 91], [37, 89.5], [23, 84], [12, 73], [8, 60], [12, 46], [22, 35], [36, 30.5]].map(([x, y]) => [50 + (x - 50) * p.w, y]);
+  const closeR = [[86, 58], [72, 50], [60, 40]];
+  const eRpts = [[50, 29.2, 1], ...er, ...closeR];
+  const eLpts = [[50, 29.2, 1], ...er.map(([x, y]) => [100 - x, y]), ...closeR.map(([x, y]) => [100 - x, y])];
+  const inR = shrink([...er, ...closeR.slice(0, 2)], 0.55, 74, 44);
+  const inL = inR.map(([x, y]) => [100 - x, y]);
+  return { S, head: spline(hd), earL: spline(eLpts), earR: spline(eRpts), innerL: spline(inL), innerR: spline(inR), hd };
 }
 
-function earSymbol(s, side) {
-  const c = CATS[s.id];
-  const d = side === 'L' ? c.earLD : c.earRD;
-  const inner = side === 'L' ? c.earLIn : c.earRIn;
-  const fill = earFillOf(c, side);
-  const cut = (dx, dy) => `<path d="${d}" transform="translate(${dx} ${dy})" fill="#fff" stroke="#fff" stroke-width="${BW * 2 + 3}" stroke-linejoin="round"/>`;
-  return `<symbol id="ear${side}-${s.id}" viewBox="0 0 100 100">${cut(0, 0)}${side === 'L' ? cut(-0.4, 0.7) : cut(0.6, 0.6)}`
-    + `<path d="${d}" fill="${fill}" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>`
-    + `<path d="${inner}" fill="${c.earIn}" stroke="${c.earIn}" stroke-width="1.6" stroke-linejoin="round" opacity="${s.dark && fill === c.fur ? 0.85 : 1}"/></symbol>`;
+function marks2(id, c, uid) {
+  const bean = (x, y, s = 1) => spline([[38, 65], [46, 60.5], [54, 60.5], [62, 65], [63, 73], [56, 79], [50, 80.5], [44, 79], [37, 73]].map(([a, b]) => [50 + (a - 50) * s, y + (b - 70) * s + 0]));
+  const mz = (fill, op = 1) => P(bean(50, 70), fill, `opacity="${op}"`);
+  switch (id) {
+    case 'naranja': return mz(c.lt) + P([leaf(50, 46, 50.5, 30.5, 4.2, -0.3, 0.4), leaf(41, 44, 36, 33.5, 3.2, 0.6), leaf(59, 42, 65, 33, 3, -0.5), leaf(45, 37, 43, 31.5, 2), leaf(56, 37, 59, 31.5, 2.2),
+      leaf(9, 51, 26, 55, 3.6, 0.5), leaf(10, 60, 24, 61, 2.8), leaf(91, 50, 74, 54, 3.8, -0.4), leaf(90, 59, 76, 60.5, 2.8), leaf(88, 68, 79, 67.5, 2)].join(''), c.dk, 'opacity=".9"');
+    case 'carbon': return mz(c.lt, 0.7) + P([leaf(40, 38, 36, 47, 2.2), leaf(60, 37, 64, 45, 2), leaf(48, 33, 50, 42, 1.8)].join(''), '#51454F');
+    case 'siames': return P(spline([[50, 31], [57, 36], [53, 46], [50, 50], [46.5, 45], [43, 36]]), c.dk, 'opacity=".42"')
+      + P(spline([[50, 52], [58, 56], [66, 63], [64, 75], [56, 83], [50, 85], [44, 83], [36, 75], [34, 63], [42, 56]]), '#8B6A58', 'opacity=".45"')
+      + P(spline([[50, 55], [57, 59], [63, 65], [60, 75], [54, 81], [50, 82], [46, 81], [40, 75], [37, 65], [43, 59]]), c.dk);
+    case 'tricolor': return P(spline([[14, 36], [30, 29], [46, 31], [52, 41], [46, 49], [43, 58], [34, 62], [24, 56], [13, 47]]), c.or)
+      + P(spline([[60, 30], [76, 29], [92, 46], [88, 62], [79, 65], [73, 56], [66, 51], [62, 42]]), c.dk)
+      + P(spline([[65, 77], [76, 73], [83, 80], [73, 88], [64, 85]]), c.or) + P(spline([[25, 82], [31, 79], [36, 85], [28, 89]]), c.dk);
+    case 'nube': return mz(c.lt, 0.9) + P([leaf(44, 37, 43, 45, 2.4), leaf(51, 35.5, 51.5, 46, 2.8), leaf(58, 37, 59.5, 44, 2.2), leaf(90, 56, 78, 59, 2.2), leaf(10, 57, 22, 59.5, 2.4)].join(''), c.dk, 'opacity=".6"');
+    case 'copito': return mz('#fff', 0.7) + P(spline([[50, 34], [55, 40], [50, 47], [45, 40]]), c.dk, 'opacity=".5"');
+    case 'smoking': return P(spline([[47, 28, 1], [52, 29, 1], [53.5, 44], [58, 58], [66, 66], [64, 79], [51, 86], [37, 80], [34, 68], [42, 60], [45, 45]]), c.lt);
+    case 'tigre': return mz(c.lt, 0.95) + P([leaf(38, 44, 43, 30, 3.8, 0.6), leaf(46, 46, 48, 29.5, 4, -0.4), leaf(54, 46, 53, 29.5, 4, 0.5), leaf(62, 44, 57.5, 31, 3.6, -0.6),
+      leaf(10, 54, 31, 57, 3.8, 1.2), leaf(9, 63, 29, 63, 3.2, -1), leaf(90, 53, 69, 57, 3.8, -1.2), leaf(91, 62, 71, 63, 3.2, 1), leaf(14, 72, 31, 68, 2.8, 0.8), leaf(86, 72, 69, 68, 2.8, -0.8)].join(''), c.dk, 'opacity=".92"');
+    case 'carey': return P(spline([[32, 28], [48, 28], [53, 35], [48, 43], [45, 53], [41, 65], [30, 67], [21, 57], [15, 44], [22, 34]]), c.or)
+      + P(spline([[70, 55], [84, 53], [91, 62], [86, 73], [75, 77], [67, 68]]), c.or) + P(spline([[27, 72], [36, 69], [39, 78], [31, 83], [23, 79]]), c.or2)
+      + P(spline([[60, 33], [68, 32], [66, 40], [60, 38]]), c.or2, 'opacity=".85"') + mz(c.lt, 0.45);
+    case 'miel': return mz(c.lt) + P([leaf(44, 38, 43, 46, 2.6), leaf(51, 36, 51.5, 47, 3), leaf(58, 38, 59, 45, 2.4), leaf(10, 56, 23, 58.5, 2.4), leaf(90, 55, 77, 58, 2.6)].join(''), c.dk, 'opacity=".55"');
+    default: return '';
+  }
 }
 
-function headSymbol(s, expr) {
-  const c = CATS[s.id];
-  const id = `${s.id}-${expr}`;
-  const edgeW = (c.edgeW || 3.2) * 2;
-  return `<symbol id="cat-${id}" viewBox="0 0 100 100">
-    <path d="${c.headD}" fill="${c.fur}"/>
-    <clipPath id="clip-${id}"><path d="${c.headD}"/></clipPath>
-    <g clip-path="url(#clip-${id})">${c.muz}${c.marks()}<path d="${c.headD}" fill="none" stroke="${c.edge}" stroke-opacity="${f(c.edgeOp * 0.4)}" stroke-width="${edgeW}"/><path d="${c.headD}" fill="none" stroke="${c.edge}" stroke-opacity="${f(c.edgeOp * 0.4)}" stroke-width="${f(edgeW * 0.5)}"/></g>
-    ${faceMarkup(c, expr)}</symbol>`;
+function draw2(id, expr, uid) {
+  const c = PAL[id]; const g = v2Geo(id);
+  const L = { ex: 33, ey: 56, ny: 66, my: 6.4, dx: 78, dy: 38, ds: 0.75, whisk: [[36, 70, 18, 67], [36, 73, 19, 77], [64, 70, 82, 66], [64, 73, 81, 76]], es: 1.1 };
+  const shadeCol = c.dark ? darker(c.fur, 0.45) : mix(c.fur, '#4B2E63', 0.2);
+  const hiCol = c.dark ? lighter(c.fur, 0.22) : '#fff';
+  const under = `<mask id="m${uid}"><path d="${g.head}" fill="#fff"/><path d="${g.head}" transform="translate(-3.4 -3.8)" fill="#000"/></mask>`;
+  const shade = `${under}<rect width="100" height="100" fill="${shadeCol}" opacity="${c.dark ? 0.55 : 0.55}" mask="url(#m${uid})"/>`;
+  const hi = P(leaf(27, 40, 38, 32, 3.6, 0.8), hiCol, `opacity="${c.dark ? 0.35 : 0.3}"`);
+  const ec = earCols(id, c);
+  return layers({
+    S: g.S, uid, head: g.head, earL: g.earL, earR: g.earR, earFill: ec, fur: c.fur,
+    innerL: P(g.innerL, c.ein), innerR: P(g.innerR, c.ein),
+    marks: marks2(id, c, uid) + shade + hi, face: faceMarkup(2, id, c, expr, L),
+  });
 }
 
-for (const k of Object.keys(CATS)) {
-  const c = CATS[k];
-  c.headD = spline(c.head);
-  c.earLD = spline(c.earL);
-  c.earRD = spline(c.earR);
-  c.earLIn = earInner(c.earL);
-  c.earRIn = earInner(c.earR);
+const DRAW = (id, expr) => draw2(id, expr, `${id}-${expr}`);
+function installSymbolsFor(s) {
+  let defs = '';
+  const base = DRAW(s.id, 'normal');
+  defs += `<symbol id="bg-${s.id}" viewBox="0 0 100 100">${base.bg}</symbol>`;
+  defs += `<symbol id="earL-${s.id}" viewBox="0 0 100 100">${base.el}</symbol>`;
+  defs += `<symbol id="earR-${s.id}" viewBox="0 0 100 100">${base.er}</symbol>`;
+  for (const e of EXPRESSIONS) defs += `<symbol id="cat-${s.id}-${e}" viewBox="0 0 100 100">${DRAW(s.id, e).cb}</symbol>`;
+  return defs;
 }
 
 export const SKINS = [
@@ -334,14 +293,11 @@ export const ICONS = {
   plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
 };
 
+
 export function installSprites() {
   if (document.getElementById('sprites')) return;
   let defs = '';
-  for (const s of SKINS) {
-    defs += bgSymbol(s);
-    for (const e of EXPRESSIONS) defs += headSymbol(s, e);
-    defs += earSymbol(s, 'L') + earSymbol(s, 'R');
-  }
+  for (const s of SKINS) defs += installSymbolsFor(s);
   for (const [k, v] of Object.entries(ICONS)) defs += `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`;
   const svg = `<svg id="sprites" xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${defs}</defs></svg>`;
   document.body.insertAdjacentHTML('afterbegin', svg);
