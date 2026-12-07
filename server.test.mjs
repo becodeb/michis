@@ -182,91 +182,137 @@ test('daily: range, validation, best kept', async () => {
   assert.equal((await post({ date: today, ms: 45000, hints: 1 })).json.best, 45000);
 });
 
-let code;
-test('groups: create, join, get, list, limits', async () => {
-  const c = await call('POST', '/api/groups', { token: ana.token, name: 'Familia' });
-  assert.equal(c.status, 200);
-  code = c.json.code;
-  assert.match(code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
-  assert.equal((await call('POST', '/api/groups', { token: ana.token, name: '' })).status, 400);
-
-  const j = await call('POST', `/api/groups/${code.toLowerCase()}/join`, { token: beto.token });
-  assert.equal(j.json.ok, true); assert.equal(j.json.group.code, code);
-  assert.equal((await call('POST', `/api/groups/${code}/join`, { token: beto.token })).json.group.members, 2); // idempotent
-  assert.equal((await call('POST', '/api/groups/ZZZZZZ/join', { token: beto.token })).status, 404);
+const baseFriends = (p, extra = '') => call('GET', `/api/friends?token=${p.token}${extra}`);
+test('friends: invite is private, adding is mutual, instant and idempotent', async () => {
+  assert.match(ana.invite, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);
+  assert.notEqual(ana.invite, beto.invite);
+  const empty = await baseFriends(beto);
+  assert.deepEqual(empty.json.friends, []);
+  assert.equal(empty.json.me.invite, beto.invite);
+  assert.equal(empty.json.me.name, 'Beto');
+  const r = await call('POST', '/api/friends', { token: beto.token, invite: ana.invite.toLowerCase() });
+  assert.equal(r.status, 200); assert.equal(r.json.ok, true);
+  assert.equal(r.json.friend.id, ana.id); assert.equal(r.json.friend.name, 'Anita');
+  assert.ok(!('invite' in r.json.friend));
+  assert.equal((await call('POST', '/api/friends', { token: beto.token, invite: ana.invite })).status, 200); // idempotent
+  assert.equal((await call('POST', '/api/friends', { token: ana.token, invite: beto.invite })).status, 200); // other direction too
   await call('PATCH', '/api/players/me', { token: beto.token, levelsDone: 30 });
-
-  const g = await call('GET', `/api/groups/${code}`);
-  assert.equal(g.json.name, 'Familia');
-  assert.deepEqual(g.json.members.map((m) => m.name), ['Beto', 'Anita']); // levelsDone desc
-  const am = g.json.members[1];
-  assert.deepEqual(am.daily, { ms: 45000, hints: 1 });
-  assert.equal(am.levelsDone, 10); assert.equal(am.catSkin, 'tux');
-  assert.equal(g.json.members[0].daily, null);
-  const old = await call('GET', `/api/groups/${code}?date=${baDate(-1)}`);
-  assert.equal(old.json.members[1].daily, null);
-  assert.equal((await call('GET', `/api/groups/${code}?date=oops`)).status, 400);
-
-  const mine = await call('GET', `/api/players/me/groups?token=${beto.token}`);
-  assert.deepEqual(mine.json.groups, [{ code, name: 'Familia', members: 2 }]);
-  assert.equal((await call('GET', '/api/players/me/groups?token=nope')).status, 401);
+  const fa = await baseFriends(ana);
+  assert.deepEqual(fa.json.friends.map((f) => f.name), ['Beto']);
+  const fb = await baseFriends(beto);
+  assert.deepEqual(fb.json.friends.map((f) => f.name), ['Anita']);
+  assert.deepEqual(fb.json.friends[0].daily, { ms: 45000, hints: 1 });
+  assert.equal(fb.json.friends[0].levelsDone, 10); assert.equal(fb.json.friends[0].catSkin, 'tux');
+  assert.equal(fb.json.me.levelsDone, 30); assert.equal(fb.json.me.daily, null);
+  assert.equal((await baseFriends(beto, `&date=${baDate(-1)}`)).json.friends[0].daily, null);
+  assert.equal((await baseFriends(beto, '&date=oops')).status, 400);
+  assert.equal((await call('GET', '/api/friends?token=nope')).status, 401);
 });
 
-test('tokens and hashes never leak', async () => {
-  const g = await call('GET', `/api/groups/${code}`);
-  const text = JSON.stringify(g.json);
-  assert.ok(!text.includes(ana.token) && !text.includes(beto.token));
-  assert.ok(!/token/i.test(text));
+test('friends: self-invite, unknown invite, bad token', async () => {
+  assert.equal((await call('POST', '/api/friends', { token: ana.token, invite: ana.invite })).status, 400);
+  assert.equal((await call('POST', '/api/friends', { token: ana.token, invite: 'ZZZZZZZZ' })).status, 404);
+  assert.equal((await call('POST', '/api/friends', { token: ana.token })).status, 404);
+  assert.equal((await call('POST', '/api/friends', { token: 'bad', invite: beto.invite })).status, 401);
+});
+
+test('friends: you only see your own friends, and nothing private leaks', async () => {
+  const pedro = (await call('POST', '/api/players', { name: 'Pedro' })).json;
+  await call('POST', '/api/friends', { token: pedro.token, invite: beto.invite }); // Pedro-Beto; Ana does not see Pedro
+  assert.deepEqual((await baseFriends(ana)).json.friends.map((f) => f.name), ['Beto']);
+  assert.deepEqual((await baseFriends(beto)).json.friends.map((f) => f.name).sort(), ['Anita', 'Pedro']);
+  for (const who of [ana, beto, pedro]) {
+    const f = (await baseFriends(who)).json;
+    const text = JSON.stringify(f.friends);
+    assert.ok(!/token|invite/i.test(text));
+    for (const other of [ana, beto, pedro]) {
+      assert.ok(!text.includes(other.token));
+      if (other !== who) assert.ok(!text.includes(other.invite));
+    }
+    assert.ok(!JSON.stringify(f.me).includes('token'));
+  }
   assert.ok(!S.logs().includes(ana.token));
   assert.ok(!S.logs().includes('token='));
+  // removal is mutual and idempotent, and only affects that pair
+  assert.equal((await call('POST', `/api/friends/${pedro.id}/remove`, { token: beto.token })).json.ok, true);
+  assert.equal((await call('POST', `/api/friends/${pedro.id}/remove`, { token: beto.token })).json.ok, true);
+  assert.deepEqual((await baseFriends(pedro)).json.friends, []);
+  assert.deepEqual((await baseFriends(beto)).json.friends.map((f) => f.name), ['Anita']);
+});
+
+test('groups routes are gone', async () => {
+  assert.equal((await call('POST', '/api/groups', { token: ana.token, name: 'x' })).status, 404);
+  assert.equal((await call('GET', '/api/groups/ABCDEF')).status, 404);
 });
 
 test('streak is reported by the client and only counts while fresh', async () => {
+  const mk = async (name, patch) => {
+    const p = (await call('POST', '/api/players', { name })).json;
+    if (patch) await call('PATCH', '/api/players/me', { token: p.token, ...patch });
+    await call('POST', '/api/friends', { token: ana.token, invite: p.invite });
+    return p;
+  };
+  const streakOfFriend = async (id) => (await baseFriends(ana)).json.friends.find((m) => m.id === id).streak;
   const c = (await call('POST', '/api/players', { name: 'Streaky' })).json;
   assert.equal((await call('PATCH', '/api/players/me', { token: c.token, streak: 6, streakDate: baDate(0) })).json.ok, true);
-  await call('POST', `/api/groups/${code}/join`, { token: c.token });
-  const streakOfMember = async (id) => (await call('GET', `/api/groups/${code}`)).json.members.find((m) => m.id === id).streak;
-  assert.equal(await streakOfMember(c.id), 6);
-  const y = (await call('POST', '/api/players', { name: 'Yday' })).json;
-  await call('PATCH', '/api/players/me', { token: y.token, streak: 3, streakDate: baDate(-1) });
-  await call('POST', `/api/groups/${code}/join`, { token: y.token });
-  assert.equal(await streakOfMember(y.id), 3);
-  const old = (await call('POST', '/api/players', { name: 'Old' })).json;
-  await call('PATCH', '/api/players/me', { token: old.token, streak: 9, streakDate: baDate(-2) });
-  await call('POST', `/api/groups/${code}/join`, { token: old.token });
-  assert.equal(await streakOfMember(old.id), 0);
-  const none = (await call('POST', '/api/players', { name: 'None' })).json;
-  await call('POST', `/api/groups/${code}/join`, { token: none.token });
-  assert.equal(await streakOfMember(none.id), 0);
-  // validation
+  await call('POST', '/api/friends', { token: ana.token, invite: c.invite });
+  assert.equal(await streakOfFriend(c.id), 6);
+  const y = await mk('Yday', { streak: 3, streakDate: baDate(-1) });
+  assert.equal(await streakOfFriend(y.id), 3);
+  const old = await mk('Old', { streak: 9, streakDate: baDate(-2) });
+  assert.equal(await streakOfFriend(old.id), 0);
+  const none = await mk('None');
+  assert.equal(await streakOfFriend(none.id), 0);
   for (const bad of [{ streak: -1, streakDate: baDate(0) }, { streak: 1.5, streakDate: baDate(0) }, { streak: 100001, streakDate: baDate(0) },
     { streak: 2 }, { streak: 2, streakDate: 'nope' }, { streak: 2, streakDate: baDate(-5) }, { streak: 2, streakDate: baDate(5) }]) {
     assert.equal((await call('PATCH', '/api/players/me', { token: c.token, ...bad })).status, 400, JSON.stringify(bad));
   }
 });
 
-test('leave removes member; empty group disappears', async () => {
-  const solo = (await call('POST', '/api/players', { name: 'Solo' })).json;
-  const { code: c2 } = (await call('POST', '/api/groups', { token: solo.token, name: 'Solo club' })).json;
-  assert.equal((await call('POST', `/api/groups/${c2}/leave`, { token: solo.token })).json.ok, true);
-  assert.equal((await call('GET', `/api/groups/${c2}`)).status, 404);
-  assert.equal((await call('POST', `/api/groups/${code}/leave`, { token: beto.token })).json.ok, true);
-  const g = await call('GET', `/api/groups/${code}`);
-  assert.ok(!g.json.members.some((m) => m.name === 'Beto'));
-});
-
-test('limits: 30 groups per player, 50 members per group', async () => {
-  const p = (await call('POST', '/api/players', { name: 'Many' })).json;
-  for (let i = 0; i < 30; i++) assert.equal((await call('POST', '/api/groups', { token: p.token, name: `g${i}` })).status, 200);
-  assert.equal((await call('POST', '/api/groups', { token: p.token, name: 'one more' })).status, 400);
-  const owner = (await call('POST', '/api/players', { name: 'Owner' })).json;
-  const { code: full } = (await call('POST', '/api/groups', { token: owner.token, name: 'Full' })).json;
-  for (let i = 0; i < 49; i++) {
+test('limit: 200 friends per player', async () => {
+  const p = (await call('POST', '/api/players', { name: 'Popular' })).json;
+  for (let i = 0; i < 200; i++) {
     const m = (await call('POST', '/api/players', { name: `m${i}` })).json;
-    assert.equal((await call('POST', `/api/groups/${full}/join`, { token: m.token })).status, 200);
+    assert.equal((await call('POST', '/api/friends', { token: p.token, invite: m.invite })).status, 200);
   }
   const extra = (await call('POST', '/api/players', { name: 'late' })).json;
-  assert.equal((await call('POST', `/api/groups/${full}/join`, { token: extra.token })).status, 400);
+  assert.equal((await call('POST', '/api/friends', { token: p.token, invite: extra.invite })).status, 400);
+  assert.equal((await call('POST', '/api/friends', { token: extra.token, invite: p.invite })).status, 400);
+});
+
+test('migration: group co-members become friends once; old data kept; removal sticks', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'mig-'));
+  const mkp = (id, name) => ({ id, tokenHash: id.repeat(64).slice(0, 64), name, catSkin: 'default', levelsDone: 0, daily: {}, created: 1 });
+  const db = {
+    players: { a: mkp('a', 'A'), b: mkp('b', 'B'), c: mkp('c', 'C'), d: mkp('d', 'D') },
+    groups: { GGGGGG: { code: 'GGGGGG', name: 'G', members: ['a', 'b', 'c'], created: 1 } },
+  };
+  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify(db));
+  let M = await start(dir);
+  await stop(M); // flush
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'));
+  assert.deepEqual(saved.players.a.friends.sort(), ['b', 'c']);
+  assert.deepEqual(saved.players.c.friends.sort(), ['a', 'b']);
+  assert.equal(saved.players.d.friends, undefined);
+  assert.ok(saved.groups.GGGGGG); // untouched
+  // remove a-b by hand in the db, restart: must not come back
+  saved.players.a.friends = ['c']; saved.players.b.friends = ['c'];
+  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify(saved));
+  M = await start(dir); await stop(M);
+  const again = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8'));
+  assert.deepEqual(again.players.a.friends, ['c']);
+});
+
+test('lazy invite for players that predate invites', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'lazy-'));
+  const tok = 'x'.repeat(24);
+  const crypto = await import('node:crypto');
+  const hash = crypto.createHash('sha256').update(tok).digest('hex');
+  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({ players: { o: { id: 'o', tokenHash: hash, name: 'Old', catSkin: 'default', levelsDone: 1, daily: {}, created: 1 } }, groups: {} }));
+  const L = await start(dir);
+  const r = await api(L)('GET', `/api/friends?token=${tok}`);
+  await stop(L);
+  assert.match(r.json.me.invite, /^[A-Z2-9]{8}$/);
 });
 
 test('persistence across restart (SIGTERM flushes)', async () => {
@@ -274,9 +320,10 @@ test('persistence across restart (SIGTERM flushes)', async () => {
   const raw = fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8');
   assert.ok(!raw.includes(ana.token)); // only hashes stored
   S = await start(dataDir); call = api(S);
-  const g = await call('GET', `/api/groups/${code}`);
+  const g = await baseFriends(beto);
   assert.equal(g.status, 200);
-  assert.ok(g.json.members.some((m) => m.name === 'Anita' && m.levelsDone === 10));
+  assert.ok(g.json.friends.some((m) => m.name === 'Anita' && m.levelsDone === 10));
+  assert.equal(g.json.me.invite, beto.invite); // invite survives restart
   assert.equal((await call('PATCH', '/api/players/me', { token: ana.token, levelsDone: 11 })).json.ok, true);
 });
 
@@ -285,8 +332,8 @@ test('rate limit returns 429', async () => {
   const R = await start(dir, { RATE_BURST: '5', RATE_PER_MIN: '1' });
   const rc = api(R);
   const statuses = [];
-  for (let i = 0; i < 8; i++) statuses.push((await rc('GET', '/api/groups/AAAAAA')).status);
+  for (let i = 0; i < 8; i++) statuses.push((await rc('GET', '/api/friends?token=nope')).status);
   await stop(R);
   assert.ok(statuses.includes(429), statuses.join());
-  assert.equal(statuses[0], 404);
+  assert.equal(statuses[0], 401);
 });

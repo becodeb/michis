@@ -15,8 +15,7 @@ const RATE_PER_MIN = Number(process.env.RATE_PER_MIN || 60);
 const RATE_BURST = Number(process.env.RATE_BURST || 30);
 
 const MAX_BODY = 4096;
-const MAX_GROUPS_PER_PLAYER = 30;
-const MAX_MEMBERS = 50;
+const MAX_FRIENDS = 200;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // ---------- persistence ----------
@@ -24,11 +23,12 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 let db = { players: {}, groups: {} };
 try {
   const loaded = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  db = { players: loaded.players || {}, groups: loaded.groups || {} };
+  db = { players: loaded.players || {}, groups: loaded.groups || {}, friendsMigrated: !!loaded.friendsMigrated };
 } catch (e) {
   if (e.code !== 'ENOENT') console.error('could not read db, starting empty:', e.message);
 }
 const byHash = new Map();
+const byInvite = new Map();
 for (const p of Object.values(db.players)) byHash.set(p.tokenHash, p.id);
 
 let saveTimer = null;
@@ -83,13 +83,36 @@ function playerFromToken(token) {
   return db.players[id];
 }
 
-function newCode() {
-  for (;;) {
-    let code = '';
-    const bytes = crypto.randomBytes(6);
-    for (const b of bytes) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
-    if (!db.groups[code]) return code;
+// Every player has a private 8-char invite code, created lazily; it is only ever shown to its owner.
+function inviteOf(p) {
+  if (!p.invite) {
+    for (;;) {
+      let code = '';
+      for (const b of crypto.randomBytes(8)) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
+      if (!byInvite.has(code)) { p.invite = code; break; }
+    }
+    byInvite.set(p.invite, p.id);
+    scheduleSave();
   }
+  return p.invite;
+}
+for (const p of Object.values(db.players)) if (p.invite) byInvite.set(p.invite, p.id);
+
+function makeFriends(a, b) {
+  for (const [x, y] of [[a, b], [b, a]]) {
+    x.friends = x.friends || [];
+    if (!x.friends.includes(y.id)) x.friends.push(y.id);
+  }
+}
+// Migration, run once (flagged so removed friends do not come back): everyone who shares a legacy group
+// becomes mutual friends. Groups stay in the db, unused.
+if (!db.friendsMigrated) {
+  for (const g of Object.values(db.groups)) {
+    const ms = (g.members || []).map((id) => db.players[id]).filter(Boolean);
+    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) makeFriends(ms[i], ms[j]);
+  }
+  db.friendsMigrated = true;
+  scheduleSave();
 }
 
 // The streak is reported by the client (days in a row with a solved level or daily); it only
@@ -100,12 +123,9 @@ function streakOf(player, today) {
   return age === 0 || age === 1 ? player.streak : 0;
 }
 
-const groupsOf = (pid) => Object.values(db.groups).filter((g) => g.members.includes(pid));
-const findGroup = (code) => {
-  const g = db.groups[String(code).toUpperCase()];
-  if (!g) throw new HttpError(404, 'group not found');
-  return g;
-};
+const publicPlayer = (p, today) => ({
+  id: p.id, name: p.name, catSkin: p.catSkin, levelsDone: p.levelsDone, streak: streakOf(p, today),
+});
 
 // ---------- API ----------
 function handleApi(method, url, body) {
@@ -121,7 +141,8 @@ function handleApi(method, url, body) {
     db.players[id] = { id, tokenHash, name, catSkin: 'default', levelsDone: 0, daily: {}, created: Date.now() };
     byHash.set(tokenHash, id);
     scheduleSave();
-    return { id, token, name };
+    const p = db.players[id];
+    return { id, token, name, invite: inviteOf(p) };
   }
 
   if (a === 'players' && b === 'me' && parts.length === 2) {
@@ -148,12 +169,6 @@ function handleApi(method, url, body) {
     return { ok: true };
   }
 
-  if (a === 'players' && b === 'me' && c === 'groups' && parts.length === 3) {
-    if (method !== 'GET') throw new HttpError(405, 'method not allowed');
-    const p = playerFromToken(url.searchParams.get('token'));
-    return { groups: groupsOf(p.id).map((g) => ({ code: g.code, name: g.name, members: g.members.length })) };
-  }
-
   if (a === 'daily' && parts.length === 1) {
     if (method !== 'POST') throw new HttpError(405, 'method not allowed');
     const p = playerFromToken(body.token);
@@ -167,51 +182,40 @@ function handleApi(method, url, body) {
     return { ok: true, best: p.daily[body.date].ms };
   }
 
-  if (a === 'groups' && parts.length === 1) {
-    if (method !== 'POST') throw new HttpError(405, 'method not allowed');
-    const p = playerFromToken(body.token);
-    const name = cleanName(body.name);
-    if (groupsOf(p.id).length >= MAX_GROUPS_PER_PLAYER) throw new HttpError(400, 'too many groups');
-    const code = newCode();
-    db.groups[code] = { code, name, members: [p.id], created: Date.now() };
-    scheduleSave();
-    return { code };
-  }
-
-  if (a === 'groups' && b && parts.length === 2) {
-    if (method !== 'GET') throw new HttpError(405, 'method not allowed');
-    const g = findGroup(b);
+  if (a === 'friends' && parts.length === 1 && method === 'GET') {
+    const p = playerFromToken(url.searchParams.get('token'));
     const today = todayBA();
     const qd = url.searchParams.get('date');
     if (qd !== null && !isDate(qd)) throw new HttpError(400, 'date must be YYYY-MM-DD');
     const date = qd || today;
-    const members = g.members.map((id) => db.players[id]).filter(Boolean).map((p) => ({
-      id: p.id, name: p.name, catSkin: p.catSkin, levelsDone: p.levelsDone,
-      streak: streakOf(p, today), daily: p.daily[date] ? { ...p.daily[date] } : null,
-    }));
-    members.sort((x, y) => y.levelsDone - x.levelsDone);
-    return { code: g.code, name: g.name, members };
+    const daily = (q) => (q.daily[date] ? { ...q.daily[date] } : null);
+    const friends = (p.friends || []).map((id) => db.players[id]).filter(Boolean)
+      .map((q) => ({ ...publicPlayer(q, today), daily: daily(q) }));
+    friends.sort((x, y) => y.levelsDone - x.levelsDone);
+    return { me: { ...publicPlayer(p, today), invite: inviteOf(p), daily: daily(p) }, friends };
   }
 
-  if (a === 'groups' && b && (c === 'join' || c === 'leave') && parts.length === 3) {
+  if (a === 'friends' && parts.length === 1) {
     if (method !== 'POST') throw new HttpError(405, 'method not allowed');
     const p = playerFromToken(body.token);
-    const g = findGroup(b);
-    const idx = g.members.indexOf(p.id);
-    if (c === 'join') {
-      if (idx < 0) {
-        if (g.members.length >= MAX_MEMBERS) throw new HttpError(400, 'group is full');
-        if (groupsOf(p.id).length >= MAX_GROUPS_PER_PLAYER) throw new HttpError(400, 'too many groups');
-        g.members.push(p.id);
-        scheduleSave();
-      }
-      return { ok: true, group: { code: g.code, name: g.name, members: g.members.length } };
-    }
-    if (idx >= 0) {
-      g.members.splice(idx, 1);
-      if (g.members.length === 0) delete db.groups[g.code];
+    const other = typeof body.invite === 'string' ? db.players[byInvite.get(body.invite.trim().toUpperCase())] : null;
+    if (!other) throw new HttpError(404, 'invite not found');
+    if (other.id === p.id) throw new HttpError(400, 'cannot add yourself');
+    if (!(p.friends || []).includes(other.id)) {
+      if ((p.friends || []).length >= MAX_FRIENDS || (other.friends || []).length >= MAX_FRIENDS) throw new HttpError(400, 'too many friends');
+      makeFriends(p, other);
       scheduleSave();
     }
+    return { ok: true, friend: publicPlayer(other, todayBA()) };
+  }
+
+  if (a === 'friends' && b && c === 'remove' && parts.length === 3) {
+    if (method !== 'POST') throw new HttpError(405, 'method not allowed');
+    const p = playerFromToken(body.token);
+    const other = db.players[b];
+    p.friends = (p.friends || []).filter((id) => id !== b);
+    if (other) other.friends = (other.friends || []).filter((id) => id !== p.id);
+    scheduleSave();
     return { ok: true };
   }
 
