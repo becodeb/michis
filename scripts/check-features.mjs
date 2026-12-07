@@ -140,14 +140,13 @@ try {
   const post = async (p, b, m = 'POST') => (await fetch(BASE + p, { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json();
   const me = await post('/api/players', { name: 'Yo' });
   const ana = await post('/api/players', { name: 'Ana' });
-  const grp = await post('/api/groups', { token: me.token, name: 'Los michis' });
-  await post(`/api/groups/${grp.code}/join`, { token: ana.token });
+  await post('/api/friends', { token: ana.token, invite: me.invite });
   await post('/api/players/me', { token: ana.token, levelsDone: 140 }, 'PATCH');
   await page.evaluate(async (p) => { const m = await import(V('/js/storage.js')); m.setPlayer(p); }, { id: me.id, token: me.token, name: 'Yo' });
   await page.reload(); await page.waitForSelector('.nudge:not([hidden])', { timeout: 8000 });
   const nudgeText = await page.textContent('.nudge');
-  check('home nudges about the member ahead', /Ana va por el nivel 141, te lleva 130/.test(nudgeText), nudgeText);
-  await page.evaluate(async () => { const m = await import(V('/js/storage.js')); m.setPlayer(null); m.setNudge(null); m.setGroups(null); });
+  check('home nudges about the friend ahead', /Te faltan 131 para pasar a Ana/.test(nudgeText), nudgeText);
+  await page.evaluate(async () => { const m = await import(V('/js/storage.js')); m.setPlayer(null); m.setNudge(null); m.setFriends(null); });
 
   // offline friends: API unreachable shows a clear message
   await page.evaluate(async () => (await import(V('/js/storage.js'))).setPlayer({ id: 'x', token: 'y', name: 'Test' }));

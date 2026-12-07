@@ -10,7 +10,7 @@ import { go, pending } from './nav.js';
 import * as api from './api.js';
 import { homeScreen } from './screens/home.js';
 import { gameScreen } from './screens/game.js';
-import { friendsScreen, groupScreen } from './screens/friends.js';
+import { friendsScreen } from './screens/friends.js';
 import { collectionScreen } from './screens/collection.js';
 
 const app = document.getElementById('app');
@@ -38,7 +38,7 @@ async function route() {
     }
     case 'daily': return gameScreen({ level: dailyLevel(), mode: 'daily', date: todayStr() });
     case 'friends': return friendsScreen();
-    case 'group': return groupScreen(arg);
+    case 'group': return friendsScreen(); // old group links just open the friends list
     case 'collection': return collectionScreen();
     default: return homeScreen();
   }
@@ -73,11 +73,13 @@ function challengeSheet(c) {
 
 function readLaunchLinks() {
   const q = new URLSearchParams(location.search);
+  const amigo = q.get('amigo');
   const grupo = q.get('grupo');
   const reto = q.get('reto');
-  if (!grupo && !reto) return null;
+  if (!amigo && !grupo && !reto) return null;
   history.replaceState(null, '', location.pathname + location.hash);
-  if (grupo) { pending.group = grupo.trim().toUpperCase().slice(0, 8); return () => go('#/friends'); }
+  if (amigo) { pending.invite = amigo.trim().toUpperCase().slice(0, 8); return () => go('#/friends'); }
+  if (grupo) return () => go('#/friends');
   const t = parseInt(q.get('t'), 10);
   const num = parseInt(reto, 10);
   if (num >= 1 && t > 0) return () => challengeSheet({ num, t, de: (q.get('de') || '').slice(0, 16) });

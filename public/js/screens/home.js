@@ -8,6 +8,7 @@ import { todayStr, levelByNumber, sizeHint } from '../levels.js';
 import { nextTarget } from '../progress.js';
 import { sfx } from '../audio.js';
 import { go } from '../nav.js';
+import { burst } from '../fx.js';
 import { openSettings } from './settings.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -76,8 +77,10 @@ export function homeScreen() {
   const showNudge = (n) => {
     if (!n || dead) return;
     nudge.textContent = n.text;
+    nudge.classList.toggle('win', !!n.passed);
     nudge.hidden = false;
-    nudge.onclick = () => { sfx.button(); go(`#/group/${n.code}`); };
+    nudge.onclick = () => { sfx.button(); go('#/friends'); };
+    if (n.passed) burst(nudge.getBoundingClientRect(), 24);
   };
   showNudge(store.get().nudge);
   computeNudge().then(showNudge).catch(() => {});
@@ -104,29 +107,22 @@ export function homeScreen() {
   return { el, destroy() { dead = true; clearTimeout(t); } };
 }
 
-/** The closest member ahead in any of my groups, or "first" when nobody is. Cached for offline. */
+/**
+ * From my friends: "¡Pasaste a X!" once when I overtook a friend since the last check, else how far the
+ * closest friend ahead is. Cached for offline (the "passed" message is never cached, so it shows once).
+ */
 async function computeNudge() {
   const d = store.get();
   if (!d.player) return null;
-  let groups = d.groups;
-  try { groups = (await api.myGroups()).groups; store.setGroups(groups); } catch { return d.nudge; }
-  if (!groups || !groups.length) { store.setNudge(null); return null; }
-  const mine = store.levelsDone();
-  const today = todayStr();
-  let ahead = null;
-  let first = null;
-  for (const g of groups.slice(0, 5)) {
-    let data;
-    try { data = await api.getGroup(g.code, today); } catch { return d.nudge; }
-    const others = data.members.filter((m) => m.id !== d.player.id);
-    if (!others.length) continue;
-    const better = others.filter((m) => m.levelsDone > mine).sort((a, b) => a.levelsDone - b.levelsDone)[0];
-    if (better) {
-      const gap = better.levelsDone - mine;
-      if (!ahead || gap < ahead.gap) ahead = { gap, code: g.code, text: `${better.name} va por el nivel ${better.levelsDone + 1}, te lleva ${gap}` };
-    } else if (!first) first = { code: g.code, text: `Vas primero en ${data.name}` };
-  }
-  const result = ahead || first || null;
-  store.setNudge(result);
-  return result;
+  let data;
+  try { data = await api.getFriends(todayStr()); store.setFriends(data); } catch { return d.nudge; }
+  const mine = Math.max(store.levelsDone(), data.me.levelsDone);
+  const friends = data.friends;
+  const better = friends.filter((f) => f.levelsDone > mine).sort((a, b) => a.levelsDone - b.levelsDone)[0];
+  const passed = friends.filter((f) => f.levelsDone < mine && (d.ahead || []).includes(f.id)).sort((a, b) => b.levelsDone - a.levelsDone)[0];
+  store.setAhead(friends.filter((f) => f.levelsDone > mine).map((f) => f.id));
+  const base = better ? { text: `Te faltan ${better.levelsDone - mine + 1} para pasar a ${better.name}` }
+    : friends.length ? { text: 'Vas primero entre tus amigos' } : null;
+  store.setNudge(base);
+  return passed ? { text: `¡Pasaste a ${passed.name}!`, passed: true } : base;
 }

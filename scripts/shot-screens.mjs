@@ -15,9 +15,6 @@ try {
   await page.evaluate(() => { location.hash = '#/collection'; }); await page.waitForTimeout(500); await shot('s-collection');
   await page.evaluate(() => { location.hash = '#/friends'; }); await page.waitForTimeout(500); await shot('s-friends-name');
   await page.fill('.text-input', 'Ezequiel'); await page.click('text=Seguir'); await page.waitForTimeout(800); await shot('s-friends-empty');
-  await page.click('text=Crear grupo'); await page.waitForTimeout(500);
-  await page.fill('.sheet .text-input', 'Los michis'); await page.click('.sheet .btn.primary'); await page.waitForTimeout(1200); await shot('s-group');
-  await page.click('.tabs button:nth-child(2)'); await page.waitForTimeout(300); await shot('s-group-levels');
   await page.evaluate(() => { location.hash = '#/daily'; }); await page.waitForTimeout(600); await shot('s-daily');
   await page.goto(BASE + '/?reto=5&t=83000&de=Ana'); await page.waitForTimeout(900); await shot('s-challenge');
   console.log('errors', errors);

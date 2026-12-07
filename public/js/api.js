@@ -39,11 +39,9 @@ const token = () => store.get().player && store.get().player.token;
 export const createPlayer = (name) => call('POST', '/api/players', { name });
 export const patchMe = (fields) => call('PATCH', '/api/players/me', { token: token(), ...fields });
 export const postDaily = (date, ms, hints) => call('POST', '/api/daily', { token: token(), date, ms, hints });
-export const createGroup = (name) => call('POST', '/api/groups', { token: token(), name });
-export const joinGroup = (code) => call('POST', `/api/groups/${encodeURIComponent(code)}/join`, { token: token() });
-export const leaveGroup = (code) => call('POST', `/api/groups/${encodeURIComponent(code)}/leave`, { token: token() });
-export const getGroup = (code, date) => call('GET', `/api/groups/${encodeURIComponent(code)}?date=${date}`);
-export const myGroups = () => call('GET', `/api/players/me/groups?token=${encodeURIComponent(token())}`);
+export const getFriends = (date) => call('GET', `/api/friends?token=${encodeURIComponent(token())}&date=${date}`);
+export const addFriend = (invite) => call('POST', '/api/friends', { token: token(), invite });
+export const removeFriend = (id) => call('POST', `/api/friends/${encodeURIComponent(id)}/remove`, { token: token() });
 
 let timer = null;
 /** Debounced push of levelsDone, catSkin and the day streak; failures are ignored. */

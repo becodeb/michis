@@ -13,7 +13,8 @@ const defaults = () => ({
   skin: 'naranja',
   daily: {},
   player: null,
-  groups: null,
+  friends: null, // cached { me, friends } for offline
+  ahead: [], // ids of friends who were ahead of me at the last check (to spot a pass)
 });
 
 let data;
@@ -122,7 +123,8 @@ export function dropBoard(id) { delete data.boards[id]; save(); }
 
 export function setSkin(id) { data.skin = id; save(); }
 export function setPlayer(p) { data.player = p; save(); }
-export function setGroups(g) { data.groups = g; save(); }
+export function setFriends(f) { data.friends = f; save(); }
+export function setAhead(ids) { data.ahead = ids; save(); }
 export function setNudge(n) { data.nudge = n; save(); }
 
 export function recordDaily(date, ms, hints) {
