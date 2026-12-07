@@ -14,6 +14,7 @@ const defaults = () => ({
   daily: {},
   player: null,
   friends: null, // cached { me, friends } for offline
+  install: { last: 0, done: false }, // last time the install sheet opened; done once installed
   ahead: [], // ids of friends who were ahead of me at the last check (to spot a pass)
 });
 
@@ -23,6 +24,7 @@ try {
   data.settings = { ...defaults().settings, ...data.settings };
   data.progress = { ...defaults().progress, ...data.progress };
   data.streak = { ...defaults().streak, ...data.streak };
+  data.install = { ...defaults().install, ...data.install };
 } catch {
   data = defaults();
 }
@@ -125,6 +127,7 @@ export function setSkin(id) { data.skin = id; save(); }
 export function setPlayer(p) { data.player = p; save(); }
 export function setFriends(f) { data.friends = f; save(); }
 export function setAhead(ids) { data.ahead = ids; save(); }
+export function setInstall(p) { data.install = { ...data.install, ...p }; save(); }
 export function setNudge(n) { data.nudge = n; save(); }
 
 export function recordDaily(date, ms, hints) {

@@ -1,5 +1,5 @@
 // Extra feature checks: hint, auto stitches, resume, daily, challenge, offline friends, service worker.
-import { chromium, BASE, cellCenter, tapCell, doubleTap, settled } from './lib.mjs';
+import { chromium, BASE, cellCenter, tapCell, doubleTap, settled, quietInstall } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
@@ -7,6 +7,7 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox', '--disable-gpu'] });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const page = await context.newPage();
+await quietInstall(page); // the install helper stays quiet (standalone) except in its own checks below
 page.addInitScript(() => { window.V = (p) => `/v/${document.querySelector('meta[name="build"]').content}${p}`; });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -173,6 +174,63 @@ try {
   await page.waitForSelector('text=No hay conexión', { timeout: 15000 });
   check('friends shows an offline message with retry', (await page.locator('text=Reintentar').count()) === 1);
   await page.unroute('**/api/**');
+
+  // ---- install helper ----
+  const seed = (state) => page.evaluate((st) => localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: 1, best: {}, migrated: true }, ...st })), state);
+  const installState = () => page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).install || {});
+  const home = async () => { await page.goto(BASE + '/#/home'); await page.reload(); await page.waitForSelector('.home'); };
+  const sheetOpen = () => page.locator('.install-sheet').count();
+  const DAY = 24 * 3600 * 1000;
+  await seed({ progress: { next: 3, best: {}, migrated: true } }); await home(); await page.waitForTimeout(1300);
+  check('installed (standalone): no install pill and no sheet', (await page.locator('.install-pill').count()) === 0 && (await sheetOpen()) === 0);
+  await page.evaluate(() => sessionStorage.setItem('browserMode', '1'));
+  await seed({}); await home(); await page.waitForTimeout(1300);
+  check('browser: home shows the install pill', (await page.locator('.install-pill').count()) === 1);
+  check('browser: no auto sheet before the first solved level', (await sheetOpen()) === 0);
+  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.waitForSelector('.board .cell'); await settled(page);
+  await solve(camp[0]);
+  await page.waitForSelector('.sheet .btn.ghost', { timeout: 10000 }); await page.waitForTimeout(500);
+  check('no install sheet while the win sheet is up', (await sheetOpen()) === 0);
+  await page.click('.sheet >> text=Volver'); await page.waitForSelector('.home');
+  await page.waitForSelector('.install-sheet', { timeout: 4000 }).catch(() => {});
+  check('install sheet auto-opens when back home after the first win', (await sheetOpen()) === 1);
+  await page.click('.install-sheet .actions .btn:last-child'); await page.waitForTimeout(500);
+  check('dismissing closes the sheet and records the time', (await sheetOpen()) === 0 && Date.now() - (await installState()).last < 60000);
+  await home(); await page.waitForTimeout(1300);
+  check('it does not open again on the next home load', (await sheetOpen()) === 0);
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.install.last = Date.now() - 2 * 86400000; localStorage.setItem('michis.v1', JSON.stringify(d)); });
+  await home(); await page.waitForTimeout(1300);
+  check('still quiet 2 days later', (await sheetOpen()) === 0);
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.install.last = Date.now() - 4 * 86400000; localStorage.setItem('michis.v1', JSON.stringify(d)); });
+  await home(); await page.waitForSelector('.install-sheet', { timeout: 4000 }).catch(() => {});
+  check('opens again after 3+ days', (await sheetOpen()) === 1);
+  check('without a prompt event the sheet gives menu instructions', /menú/.test(await page.textContent('.install-sheet')));
+  await page.click('.install-sheet >> text=Entendido'); await page.waitForTimeout(500);
+  // simulated beforeinstallprompt: "Instalar" calls prompt()
+  await seed({ progress: { next: 3, best: {}, migrated: true }, install: { last: Date.now(), done: false } }); await home();
+  await page.evaluate(() => {
+    window.__prompted = 0;
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    e.prompt = async () => { window.__prompted++; };
+    e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(e);
+  });
+  await page.click('.install-pill'); await page.waitForSelector('.install-sheet');
+  check('with a prompt event the sheet also offers "Ahora no"', /Ahora no/.test(await page.textContent('.install-sheet')));
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.install.last = 0; localStorage.setItem('michis.v1', JSON.stringify(d)); });
+  await page.click('.install-sheet >> text=Ahora no'); await page.waitForTimeout(500);
+  check('"Ahora no" closes the sheet and stamps the time', (await sheetOpen()) === 0 && Date.now() - (await installState()).last < 60000);
+  await page.click('.install-pill'); await page.waitForSelector('.install-sheet');
+  check('with a prompt event the sheet offers Instalar', (await page.locator('.install-sheet .btn.primary').textContent()).trim() === 'Instalar');
+  await page.click('.install-sheet .btn.primary'); await page.waitForTimeout(400);
+  check('Instalar calls the native prompt and remembers the install', (await page.evaluate(() => window.__prompted)) === 1 && (await installState()).done === true);
+  await page.waitForTimeout(2200);
+  check('the sheet closes after the celebration', (await sheetOpen()) === 0);
+  await seed({ progress: { next: 3, best: {}, migrated: true } }); await home();
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled'))); await page.waitForTimeout(200);
+  check('appinstalled removes the pill', (await page.locator('.install-pill').count()) === 0);
+  await page.evaluate(() => sessionStorage.removeItem('browserMode'));
 
   // service worker precaches and serves offline
   await page.goto(BASE + '/#/home');

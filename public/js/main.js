@@ -8,11 +8,13 @@ import { setEnabled, unlock } from './audio.js';
 import { h, openSheet, btn } from './ui.js';
 import { go, pending } from './nav.js';
 import * as api from './api.js';
+import { initInstall } from './install.js';
 import { homeScreen } from './screens/home.js';
 import { gameScreen } from './screens/game.js';
 import { friendsScreen } from './screens/friends.js';
 import { collectionScreen } from './screens/collection.js';
 
+initInstall(); // before anything awaits: beforeinstallprompt fires only once
 const app = document.getElementById('app');
 let current = null;
 

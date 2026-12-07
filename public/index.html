@@ -17,6 +17,8 @@
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#1C1A2B' : '#F1F4FB');
 })();
+// keep the install prompt event if it fires before the module script runs (js/install.js adopts it)
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
 </script>
 <meta name="build" content="%BUILD%">
 <link rel="manifest" href="/manifest.webmanifest">

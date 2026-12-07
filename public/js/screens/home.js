@@ -10,6 +10,7 @@ import { sfx } from '../audio.js';
 import { go } from '../nav.js';
 import { burst } from '../fx.js';
 import { openSettings } from './settings.js';
+import { installPill, maybeAutoOpen } from '../install.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -91,6 +92,7 @@ export function homeScreen() {
     h('span', null, 'Amigos'), iconEl('friends'));
 
   const el = h('main', { class: 'screen home' },
+    installPill(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
     h('div', { class: 'home-top' },
       wordmark(),
@@ -104,7 +106,8 @@ export function homeScreen() {
       btn('Jugar', 'primary', () => go(`#/play/${num}`)),
       dailyBtn,
       friendsBtn));
-  return { el, destroy() { dead = true; clearTimeout(t); } };
+  const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
+  return { el, destroy() { dead = true; clearTimeout(t); clearTimeout(autoT); } };
 }
 
 /**
