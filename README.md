@@ -48,4 +48,4 @@ docker run -p 3000:3000 -v michis-data:/data michis
 
 ## Credits
 
-Sound effects are CC0 recordings by Kenney, IgnasD, AntumDeluge and Kerzoven; see `public/sounds/CREDITS.md`.
+Sound effects are CC0 recordings by Kenney and Luke100000; see `public/sounds/CREDITS.md`.

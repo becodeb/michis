@@ -3,7 +3,8 @@
 
 import { settings } from './storage.js';
 
-const FILES = ['x', 'x-off', 'violate', 'button', 'cat1', 'cat2', 'cat3', 'win'];
+const MEOWS = Array.from({ length: 11 }, (_, i) => `meow-${String(i + 1).padStart(2, '0')}`);
+const FILES = ['x', 'x-off', 'violate', 'button', 'win', 'mrrp', 'meow-win', ...MEOWS];
 // Category gain, relative to the master gain. Samples are already loudness-matched.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
 
@@ -53,13 +54,13 @@ export function unlock() {
   if (ctx.state === 'suspended') ctx.resume();
 }
 
-/** Plays one sample: random rate (+/-4%) and gain (+/-10%), a new source per call so plays overlap. */
+/** Plays one sample: random rate (+/-5%) and gain (+/-10%), a new source per call so plays overlap. */
 function play(name, category, { rate = 1, gain = 1 } = {}) {
   const buf = buffers.get(name);
   if (!enabled || !ctx || !buf) return;
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  src.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
+  src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
   const g = ctx.createGain();
   g.gain.value = gain * (0.9 + Math.random() * 0.2);
   src.connect(g);
@@ -71,23 +72,25 @@ function play(name, category, { rate = 1, gain = 1 } = {}) {
 const semitones = (n) => 2 ** (n / 12);
 // Pentatonic ladder for drag-painting: each successive X sits a little higher.
 const LADDER = [0, 2, 4, 7, 9, 12, 14, 16];
-let lastCat = -1;
+const recentMeows = []; // last picks, so a take does not come back within 3 plays
 
 export const sfx = {
   stitch() { play('x', 'x'); },
   tick(step = 0) { play('x', 'x', { rate: semitones(LADDER[Math.min(step, LADDER.length - 1)]) }); },
   cat() {
-    // Never the same take twice in a row.
-    let i;
-    do { i = Math.floor(Math.random() * 3); } while (i === lastCat);
-    lastCat = i;
-    play(`cat${i + 1}`, 'cat');
+    const pool = MEOWS.filter((n) => !recentMeows.includes(n));
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    recentMeows.push(pick);
+    if (recentMeows.length > 3) recentMeows.shift();
+    play(pick, 'cat');
   },
   remove() { play('x-off', 'soft'); },
   boop() { play('violate', 'soft', { rate: 0.85 }); },
   button() { play('button', 'ui'); },
-  win() { play('win', 'win'); },
-  meow() { sfx.cat(); },
+  // Jingle plus a happy meow that comes in just after the first notes.
+  win() { play('win', 'win'); setTimeout(() => play('meow-win', 'cat', { gain: 0.9 }), 280); },
+  // Soft short "mrrp": the sleeping cat on the home screen.
+  meow() { play('mrrp', 'cat'); },
 };
 
 // Debug/test hook: which samples are decoded and how long they are.
