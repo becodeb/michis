@@ -32,7 +32,7 @@ async function route() {
       const num = parseInt(arg, 10);
       const ch = pending.playChallenge && pending.playChallenge.num === num ? pending.playChallenge : null;
       // only the current level (or a friend's challenge) can be played: there is no level selector
-      if (!(num >= 1) || (!ch && num > store.nextLevel())) { history.replaceState(null, '', '#/home'); return homeScreen(); }
+      if (!(num >= 1) || (!ch && num > store.nextLevel())) { history.replaceState(history.state, '', '#/home'); return homeScreen(); }
       const level = await levelByNumber(num);
       return gameScreen({ level, mode: 'campaign', challenge: ch });
     }

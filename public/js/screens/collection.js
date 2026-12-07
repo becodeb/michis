@@ -4,7 +4,7 @@ import { SKINS, catEl, iconEl } from '../art.js';
 import { medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import { skinUnlocked, unlockedSkins, SKIN_AT, nextMedalAfter, solvedCount } from '../progress.js';
-import { go } from '../nav.js';
+import { go, back } from '../nav.js';
 
 export function collectionScreen() {
   const grid = h('div', { class: 'skin-grid' });
@@ -17,7 +17,7 @@ export function collectionScreen() {
   });
   const el = h('main', { class: 'screen' },
     h('header', { class: 'topbar' },
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => go('#/home') }, iconEl('back')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => back('#/home') }, iconEl('back')),
       h('div', { class: 'mid' }, h('h2', null, 'Michis'), h('p', { class: 'sub' }, `${unlockedSkins().length} de ${SKINS.length}`)), h('span')),
     h('div', { class: 'scroll' }, grid, medalsSection()));
   return { el, destroy() {} };

@@ -102,6 +102,24 @@ try {
   check('level 1061 is the same base level, transformed', l1061.id === 'e0001.1' && l1061.regions !== l61.regions && l1061.solution.join() !== l61.solution.join());
   check('same number gives the same board', JSON.stringify(await lv(1061)) === JSON.stringify(l1061));
 
+  // ---- back navigation: next level replaces the entry, so the phone's back goes home ----
+  await page.goto(BASE + '/#/home'); await page.waitForSelector('.btn.primary');
+  await page.click('.btn.primary'); await page.waitForSelector('.board .cell'); await settled(page);
+  const playNum = parseInt(page.url().split('#/play/')[1], 10);
+  if (await page.locator('.cell .cat, .cell .st').count()) { await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(300); }
+  await solve(await lv(playNum));
+  await page.waitForSelector('.sheet .btn.primary', { timeout: 10000 }); await page.waitForTimeout(600);
+  await page.click('.sheet .btn.primary');
+  await page.waitForFunction((n) => location.hash === `#/play/${n}`, playNum + 1);
+  await page.goBack(); await page.waitForTimeout(500);
+  check('phone back after "next level" returns home, not to the previous level', new URL(page.url()).hash === '#/home', page.url());
+  await page.click('.btn.primary'); await page.waitForSelector('.board .cell');
+  await page.click('.topbar button[aria-label="Volver"], header button[aria-label="Volver"]'); await page.waitForTimeout(500);
+  check('in-app back returns home', new URL(page.url()).hash === '#/home', page.url());
+  // home is the root again: nothing of the app is stacked behind it, so the phone's back leaves the app
+  const depth = await page.evaluate(() => (history.state && history.state.d) || 0);
+  check('home sits at the root of the app stack', depth === 0, String(depth));
+
   // ---- streak: once per day, consecutive days, resets after a gap ----
   const streakCall = (day) => page.evaluate(async (d) => { const m = await import(V('/js/storage.js')); return m.touchStreak(d); }, day);
   const a1 = await streakCall('2031-01-01'); const a2 = await streakCall('2031-01-01'); const a3 = await streakCall('2031-01-02'); const a4 = await streakCall('2031-01-05');

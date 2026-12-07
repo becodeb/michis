@@ -6,10 +6,10 @@ import * as store from '../storage.js';
 import * as api from '../api.js';
 import { todayStr, fmtTime } from '../levels.js';
 import { sfx } from '../audio.js';
-import { go, pending } from '../nav.js';
+import { go, back, pending } from '../nav.js';
 
 const topbar = (title, backTo, sub) => h('header', { class: 'topbar' },
-  h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => go(backTo) }, iconEl('back')),
+  h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => back(backTo) }, iconEl('back')),
   h('div', { class: 'mid' }, h('h2', null, title), sub ? h('p', { class: 'sub' }, sub) : null), h('span'));
 
 const offlineBox = (retry) => h('div', { class: 'empty' },

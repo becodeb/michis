@@ -9,7 +9,7 @@ import { fmtTime, longDate, shortDate, todayStr } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
 import { burst } from '../fx.js';
 import { sfx } from '../audio.js';
-import { go } from '../nav.js';
+import { go, back } from '../nav.js';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -39,7 +39,6 @@ export function gameScreen(opts) {
   });
   const toolbar = h('div', { class: 'toolbar' }, undoBtn, hintBtn, clearBtn);
 
-  const back = () => go('#/home');
   const el = h('main', { class: 'screen game' },
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => { sfx.button(); back(); } }, iconEl('back')),
@@ -158,7 +157,7 @@ export function gameScreen(opts) {
       }, 'share'));
     } else {
       const nextNum = advanced ? num + 1 : store.nextLevel();
-      actions.append(btn(advanced ? 'Siguiente nivel' : `Jugar nivel ${nextNum}`, 'primary', () => { sheet.close(); go(`#/play/${nextNum}`); }));
+      actions.append(btn(advanced ? 'Siguiente nivel' : `Jugar nivel ${nextNum}`, 'primary', () => { sheet.close(); go(`#/play/${nextNum}`, { replace: true }); }));
       actions.append(btn('Retar a un amigo', 'rose', () => {
         const de = store.get().player ? store.get().player.name : '';
         const url = `${location.origin}/?reto=${num}&t=${ms}${de ? `&de=${encodeURIComponent(de)}` : ''}`;
