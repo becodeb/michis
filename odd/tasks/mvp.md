@@ -72,7 +72,9 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - [x] T10 Real recorded sounds (owner: synth sounds feel robotic): CC0 samples (Kenney etc.), real cat chirps, credits file.
 - [x] T11 Short campaign (60: 4/6/10/15/25 of 5..9) + 2000-level endless pack (9×9/10×10), skins unlocked at level milestones (4,10,20,35,60,100,150,250,400,600), progress migration, server levelsDone cap raised. T11a packs (generator writer), T11b client after T10. Owner 2026-12-05: campaign and endless are ONE continuous numbered sequence behind a single "Jugar" button (nobody uses a level selector); motivation hooks: big level number, day streak, milestone celebrations, next-skin progress bar, distance to friends.
 - [x] T12 Cat style options: preview page /gatos.html with 6 original styles (A current, B flat, C soft volume, D colour line, E mochi, F sticker); owner picks one, then port it into art.js.
-- [ ] T12c Refine sticker cats (owner 2026-12-06: cheek tufts read as a glitch; wants a more stylized, attractive look): 3 variants on /gatos.html (Geométrico, Ilustrado, Minimal) with clean silhouettes; owner picks, then port to art.js.
+- [x] T12c Refine sticker cats (owner 2026-12-06: cheek tufts read as a glitch; wants a more stylized, attractive look): 3 variants on /gatos.html (Geométrico, Ilustrado, Minimal) with clean silhouettes; owner picks, then port to art.js.
+- [x] T12d Port the owner's pick (2 · Ilustrado, 2026-12-07) into art.js; gallery shows final art only; new icon; home nap cat fits its tile.
+- [x] T13 More meow variants (owner 2026-12-07): 11 kitten meows (no repeat within last 3), happy win meow over the jingle, soft mrrp on the home cat tap. CC0 source sliced and loudness-matched.
 
 ## Routes (delegation evidence)
 - T01, T02, T03: delegated direct (each writes 2+ non-trivial files), run in parallel on disjoint paths.
@@ -110,6 +112,9 @@ All JSON. Auth = `token` (random 24 bytes hex) kept in localStorage; never expos
 - T11b done: 069d385, 370f5d3, dc43b45 + server streak commit. One endless numbered sequence (60 campaign + 1000 endless, laps apply board symmetries), chapters screen removed, day streak, milestone skins, medals, friends nudge. Deployed; prod smoke green.
 - T12 done: owner picked F (sticker) and asked to remove the generic look; 1374b54 per-skin silhouettes and personalities, irregular markings, no blush/sparkle eyes, tilted die-cut sticker; new icon. Deployed, prod smoke green, gallery at /gatos.html.
 - T12c: b7b216f gallery with 3 refined variants (1 Geométrico, 2 Ilustrado, 3 Minimal), deployed at /gatos.html; parent pick: 2. Waiting for the owner's choice before porting to art.js.
+- T12d done: 181856e + 95e32b0 (writer); parent reviewed 10×10 board and home light/dark.
+- T13 done: 3e17f05, 13 new takes sliced from freesound 476918 (Luke100000, CC0); picks by measurement only, owner to judge by ear.
+- T12d+T13 deployed 2026-12-07: prod smoke green; real browser loads current art.js/audio.js (md5 match), 18/18 samples decoded. Cloudflare purged for icons, manifest, gatos.html, cat-styles.js. Scratch work now lives in ~/.cache/michis-work (/tmp is a 4 GB RAM tmpfs that filled up).
 
 ## Next step
 Owner plays on the phone and reports feel issues (animations, sound, haptics untested on a real device). No manual cache bump anymore (BUILD is automatic).
