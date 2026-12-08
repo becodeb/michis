@@ -171,7 +171,7 @@ export class HintView {
     const { hint, stage, board } = this;
     const bubble = h('div', { class: 'hint-bubble', role: 'status' },
       h('p', null, hint.text),
-      h('button', { class: 'go', type: 'button', onclick: () => { sfx.button(); this.apply(); } }, 'Hacerlo'),
+      h('button', { class: 'go', type: 'button', onclick: () => { sfx.button(); this.apply(); } }, hint.kind === 'mistake' ? 'Sacarlo' : 'Hacerlo'),
       h('button', { class: 'x', type: 'button', 'aria-label': 'Cerrar pista', onclick: () => { sfx.button(); this.dismiss(); } }, '✕'));
     stage.append(bubble);
     // above or below the board, whichever is farther from the evidence and has room

@@ -144,12 +144,12 @@ export function nextHint(level, marks) {
     let text;
     if (k === 1) {
       text = d.from === 'reg'
-        ? `Este color solo entra en esta ${lineWord}: el resto de la ${lineWord} se tacha.`
-        : `Esta ${lineWord} solo tiene este color: el resto del color se tacha.`;
+        ? `Este color solo entra en esta ${lineWord}.`
+        : `Esta ${lineWord} solo tiene este color.`;
     } else {
       text = d.from === 'reg'
-        ? `Estos ${k} colores solo entran en estas ${k} ${lineWord === 'fila' ? 'filas' : 'columnas'}: el resto se tacha.`
-        : `Estas ${k} ${lineWord === 'fila' ? 'filas' : 'columnas'} solo tienen estos ${k} colores: el resto se tacha.`;
+        ? `Estos ${k} colores solo entran en estas ${k} ${lineWord === 'fila' ? 'filas' : 'columnas'}.`
+        : `Estas ${k} ${lineWord === 'fila' ? 'filas' : 'columnas'} solo tienen estos ${k} colores.`;
     }
     return { kind: k === 1 ? 'confine' : 'group', text, focus: focusOf({ [lineKey]: lines, regions }), targets: xs(targets) };
   }

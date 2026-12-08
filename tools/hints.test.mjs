@@ -73,23 +73,23 @@ test('T3 reverse: a line holding one colour clears that colour elsewhere', () =>
 test('T3 in a column', () => {
   const h = nextHint(C007, M('001011001011001011111112112111111121'));
   assert.equal(h.kind, 'confine');
-  assert.match(h.text, /^Este color solo entra en esta columna: el resto de la columna se tacha/);
+  assert.match(h.text, /^Este color solo entra en esta columna\.$/);
 });
 
 test('T4: k colours in k lines mention k', () => {
   let h = nextHint(C009, M('000100000100000100000000000000000100'));
   assert.equal(h.kind, 'group');
-  assert.equal(h.text, 'Estos 2 colores solo entran en estas 2 filas: el resto se tacha.');
+  assert.equal(h.text, 'Estos 2 colores solo entran en estas 2 filas.');
   assert.equal(h.focus.rows.length, 2); assert.equal(h.focus.regions.length, 2);
   h = nextHint(C016, M('0001111000001101101111111121000011100000111111112'));
   assert.equal(h.kind, 'group');
-  assert.equal(h.text, 'Estos 2 colores solo entran en estas 2 columnas: el resto se tacha.');
+  assert.equal(h.text, 'Estos 2 colores solo entran en estas 2 columnas.');
 });
 
 test('T4 reverse: k lines holding only k colours', () => {
   const h = nextHint(C025, M('2111111111111010100000001000000011110011100000001000000010000000'));
   assert.equal(h.kind, 'group');
-  assert.equal(h.text, 'Estas 2 columnas solo tienen estos 2 colores: el resto se tacha.');
+  assert.equal(h.text, 'Estas 2 columnas solo tienen estos 2 colores.');
   assert.equal(h.focus.cols.length, 2); assert.equal(h.focus.regions.length, 2);
 });
 
