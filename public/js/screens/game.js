@@ -1,6 +1,7 @@
 // Game screen shared by campaign levels, the daily challenge and friend challenges.
 import { h, openSheet, btn, ask, share } from '../ui.js';
 import { Board } from '../board.js';
+import { HintView } from '../hint-view.js';
 import { catEl, iconEl } from '../art.js';
 import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
@@ -31,11 +32,11 @@ export function gameScreen(opts) {
   if (!store.settings().showTimer) timerEl.style.visibility = 'hidden';
   const stage = h('div', { class: 'stage' });
 
-  const undoBtn = tool('undo', 'Deshacer', () => { if (board.undo()) updateUi(); });
-  const hintBtn = tool('hint', 'Pista', () => { if (board.hint()) { hintBtn.blur(); } });
+  const undoBtn = tool('undo', 'Deshacer', () => { hintView.dismiss(); if (board.undo()) updateUi(); });
+  const hintBtn = tool('hint', 'Pista', () => { if (hintView.press()) hintBtn.blur(); });
   const clearBtn = tool('trash', 'Borrar', () => {
     if (board.isEmpty) return;
-    ask('¿Borrar todo el tablero?', 'Borrar', () => { board.clear(); updateUi(); }, toolbar);
+    ask('¿Borrar todo el tablero?', 'Borrar', () => { hintView.dismiss(); board.clear(); updateUi(); }, toolbar);
   });
   const toolbar = h('div', { class: 'toolbar' }, undoBtn, hintBtn, clearBtn);
 
@@ -54,8 +55,9 @@ export function gameScreen(opts) {
   const board = new Board(stage, level, {
     skin: store.get().skin,
     settings: store.settings,
-    onChange: () => { save(); updateUi(); if (!finished && board.solved()) finish(); },
+    onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
   });
+  const hintView = new HintView(board, stage, { onShown: () => save() });
   const saved = alreadySolved ? null : store.getBoard(key);
   if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0); }
 
@@ -92,6 +94,7 @@ export function gameScreen(opts) {
   // ---- win ----
   async function finish() {
     finished = true;
+    hintView.dismiss();
     const ms = Math.max(1000, Math.round(elapsed));
     const hints = board.hints;
     store.dropBoard(key);

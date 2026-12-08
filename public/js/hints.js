@@ -66,17 +66,10 @@ export function nextHint(level, marks) {
   }
   if (best) {
     const { c, pending } = best;
-    const rows = new Set(); const cols = new Set(); const regions = new Set(); const cells = [c];
-    for (const k of pending) {
-      if (row(k) === row(c)) rows.add(row(k));
-      else if (col(k) === col(c)) cols.add(col(k));
-      else if (reg[k] === reg[c]) regions.add(reg[k]);
-      else cells.push(k); // touching cells
-    }
     return {
       kind: 'pending',
       text: 'Este gato ya tacha estas casillas.',
-      focus: focusOf({ rows: [...rows], cols: [...cols], regions: [...regions], cells }),
+      focus: focusOf({ cells: [c] }),
       targets: pending.map((i) => ({ i, mark: 'x' })),
     };
   }

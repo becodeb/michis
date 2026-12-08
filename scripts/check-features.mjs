@@ -36,19 +36,54 @@ try {
   check('back to Automático returns to light', (await themeOf()) === 'light');
   await page.mouse.click(200, 60); await page.waitForTimeout(400);
 
-  // hint places a correct cat and stitches the rest of its region
+  // teaching hint: overlay + bubble + ghost move; "Hacerlo" is one undo step; doing the move resolves it
   await page.evaluate(() => { location.hash = '#/play/1'; });
   await page.waitForSelector('.board .cell'); await settled(page);
   const n = await nOf();
+  const hintsSaved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('michis.v1')).boards['n:1'] || {}).hints);
+  const overlay = () => page.locator('.hint-layer').count();
+  const marksNow = () => page.evaluate(() => [...document.querySelectorAll('.cell')].map((c) => (c.querySelector('.cat:not(.leaving)') ? 'C' : c.querySelector('.st:not(.leaving)') ? 'x' : '.')).join(''));
+  const solCell = camp[0].solution[1] + n; // level 1: the single-cell colour sits in row 1
   await page.click('button[aria-label="Pista"]');
-  await page.waitForTimeout(900);
-  const cats = await page.locator('.cell .cat:not(.leaving)').count();
-  const stitches = await page.locator('.cell .st:not(.leaving)').count();
-  const hintCell = await page.evaluate(() => [...document.querySelectorAll('.cell')].findIndex((c) => c.querySelector('.cat')));
-  check('hint places one correct cat and stitches its region', cats === 1 && camp[0].solution[Math.floor(hintCell / n)] === hintCell % n, `cats=${cats} stitches=${stitches}`);
+  await page.waitForTimeout(500);
+  check('hint shows overlay, bubble with text and Hacerlo, and a ghost cat', (await overlay()) === 1 && (await page.locator('.hint-bubble p').innerText()).length > 5 && (await page.locator('.hint-bubble .go').count()) === 1 && (await page.locator('.hg.cat').count()) === 1);
+  check('hint dims cells outside the evidence', (await page.locator('.hint-layer .hs').count()) >= n * n - 3);
+  check('hint counter counts the shown hint', (await hintsSaved()) === 1);
+  check('hint changes nothing on the board by itself', (await marksNow()) === '.'.repeat(n * n));
+  await page.click('button[aria-label="Pista"]'); // pressing again = Hacerlo
+  await page.waitForTimeout(500);
+  const afterDo = await marksNow();
+  check('Hacerlo places the hinted cat and clears the overlay', afterDo[solCell] === 'C' && (await overlay()) === 0 && (await page.locator('.hint-bubble').count()) === 0, afterDo);
+  check('Hacerlo does not count as another hint', (await hintsSaved()) === 1);
   await page.click('button[aria-label="Deshacer"]');
   await page.waitForTimeout(300);
-  check('undo reverts a hint as one step', (await page.locator('.cell .cat:not(.leaving), .cell .st:not(.leaving)').count()) === 0);
+  check('undo reverts Hacerlo as one step', (await marksNow()) === '.'.repeat(n * n));
+  await page.click('button[aria-label="Pista"]');
+  await page.waitForTimeout(400);
+  await page.click('.hint-bubble .go'); // the button in the bubble does the same
+  await page.waitForTimeout(400);
+  check('the bubble button also applies it', (await marksNow())[solCell] === 'C');
+  await page.click('button[aria-label="Deshacer"]'); await page.waitForTimeout(300);
+  await page.click('button[aria-label="Pista"]'); await page.waitForTimeout(400);
+  await doubleTap(page, solCell); await page.waitForTimeout(500);
+  check('doing the hinted move yourself resolves the hint', (await overlay()) === 0 && (await marksNow())[solCell] === 'C');
+  check('each shown hint increments the counter once (3 shown so far)', (await hintsSaved()) === 3);
+  await page.click('button[aria-label="Deshacer"]'); await page.waitForTimeout(300);
+  await page.click('button[aria-label="Pista"]'); await page.waitForTimeout(400);
+  await tapCell(page, 0); await page.waitForTimeout(400);
+  check('any other move just dismisses the hint', (await overlay()) === 0 && (await marksNow())[0] === 'x' && (await marksNow())[solCell] === '.');
+  await page.click('button[aria-label="Deshacer"]'); await page.waitForTimeout(300);
+  await page.click('button[aria-label="Pista"]'); await page.waitForTimeout(400);
+  await page.click('.hint-bubble .x'); await page.waitForTimeout(200);
+  check('the close button dismisses the hint', (await overlay()) === 0 && (await marksNow()) === '.'.repeat(n * n));
+  // a wrong cat is flagged first
+  await doubleTap(page, 0); await page.waitForTimeout(300);
+  await page.click('button[aria-label="Pista"]'); await page.waitForTimeout(400);
+  check('a misplaced cat is flagged before anything else', (await page.locator('.hint-bubble p').innerText()).includes('no va'), await page.locator('.hint-bubble p').innerText());
+  await page.click('.hint-bubble .go'); await page.waitForTimeout(400);
+  check('Hacerlo removes the misplaced cat', (await marksNow()) === '.'.repeat(n * n));
+  while (await page.locator('button[aria-label="Deshacer"]:not([disabled])').count()) { await page.click('button[aria-label="Deshacer"]'); await page.waitForTimeout(150); }
+  check('board is empty again after undoing everything', (await marksNow()) === '.'.repeat(n * n));
 
   // resume: partial board survives leaving the level
   await doubleTap(page, 12);

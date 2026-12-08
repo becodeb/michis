@@ -7,7 +7,7 @@ const SHELL = [
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',
   ...[
     'styles.css', 'fonts/fredoka-latin.woff2',
-    'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/fx.js', 'js/levels.js',
+    'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/hints.js', 'js/hint-view.js', 'js/fx.js', 'js/levels.js',
     'js/nav.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',

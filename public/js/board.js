@@ -1,5 +1,5 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
-import { parseLevel, violations, isSolved, relatedCells, missingRegions } from './rules.js';
+import { parseLevel, violations, isSolved, relatedCells } from './rules.js';
 import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced } from './fx.js';
@@ -27,7 +27,7 @@ function strokePath(thick) {
 }
 
 /** Chunky white X: two tapered strokes that draw in, lifted with a shadow, then settle. */
-function stitchSvg(i, auto, still, fast) {
+export function stitchSvg(i, auto, still, fast) {
   const j = (k, m) => (hash(i, k) - 0.5) * 2 * m;
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 40 40');
@@ -197,26 +197,25 @@ export class Board {
   }
 
   // ---- hint ----
-  hint() {
+  /** Applies hint targets ({i, mark: 'x'|'cat'|'remove'}) as ONE undo step, with the usual sounds. */
+  applyMoves(targets) {
     if (this.locked) return false;
-    const miss = missingRegions(this.level, this.marks);
-    if (!miss.length) return false;
-    const pick = miss[(Math.random() * miss.length) | 0];
-    const { reg, n } = this.level;
-    const cells = [];
-    for (let i = 0; i < n * n; i++) if (reg[i] === pick.region) cells.push(i);
-    this.hints++;
-    this.locked = true;
-    cells.forEach((i) => { const c = this.cells[i]; c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); });
-    setTimeout(() => {
-      this.locked = false;
-      this.begin();
-      for (const i of cells) this.put(i, i === pick.idx ? CAT : STITCH);
-      sfx.cat();
-      haptic(12);
-      this.commit();
-      cells.forEach((i) => this.cells[i].classList.remove('pulse'));
-    }, reduced() ? 80 : 520);
+    this.begin();
+    const autoX = this.opts.settings && this.opts.settings().autoX;
+    this.fast = targets.length > 3;
+    let cat = false;
+    for (const { i, mark } of targets) {
+      if (mark === 'cat') {
+        this.put(i, CAT);
+        cat = true;
+        if (autoX) for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
+      } else if (mark === 'x') {
+        if (this.marks[i] === EMPTY) this.put(i, STITCH);
+      } else this.put(i, EMPTY);
+    }
+    this.fast = false;
+    if (cat) { sfx.cat(); haptic(12); } else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); haptic(6); } else sfx.remove();
+    this.commit();
     return true;
   }
 
