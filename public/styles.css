@@ -30,7 +30,7 @@
   --switch-off: #d6dbea;
   --dust: rgba(74, 58, 92, 0.3);
   --hx: rgba(239, 74, 94, 0.55);
-  --hint-dim: rgba(241, 244, 251, 0.64); --hint-ring: #4a3a5c; --hint-under: rgba(255, 255, 255, 0.9);
+  --hint-dim: rgba(70, 56, 100, 0.15); --hint-ring: #4a3a5c; --hint-under: rgba(255, 255, 255, 0.9);
   --tip-bg: #4a3a5c; --tip-fg: #ffffff;
   --silhouette: brightness(0) opacity(0.15);
   --tile-keep: 100%; --tile-bg: #f1f4fb;

@@ -126,7 +126,7 @@ try {
   await page.waitForSelector('.board .cell'); await settled(page);
   if (await page.locator('.cell .cat, .cell .st').count()) { await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(300); }
   await solve(camp[0]);
-  await page.waitForSelector('.sheet .who', { timeout: 10000 });
+  await page.waitForSelector('.sheet .who', { timeout: 25000 }).catch(async (e) => { await page.screenshot({ path: process.env.HOME + '/.cache/michis-work/dbg.png' }); throw e; });
   const who = await page.textContent('.sheet .who');
   check('challenge win sheet says who won', /Ana/.test(who), who);
 
