@@ -69,6 +69,7 @@ export function friendsScreen() {
         toast(`Ahora sos amigo de ${friend.name}`);
       } catch (e) {
         if (e.status === 404) toast('Ese link de amigo no sirve');
+        else if (e.offline) { pending.invite = code; toast(errMsg(e)); } // keep it for the next try
         else if (e.status !== 400) toast(errMsg(e)); // 400 is your own link or a full list: stay quiet
       }
       if (dead) return;

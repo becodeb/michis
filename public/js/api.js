@@ -23,8 +23,9 @@ async function call(method, path, body) {
     });
     let json = null;
     try { json = await res.json(); } catch { /* empty body */ }
-    if (!res.ok) throw new ApiError((json && json.error) || `HTTP ${res.status}`, { status: res.status });
-    if (json === null) throw new ApiError('bad response', { offline: true });
+    // an error page instead of our JSON means a proxy answered for a server that is down
+    if (json === null || res.status >= 500) throw new ApiError('server down', { offline: true, status: res.status });
+    if (!res.ok) throw new ApiError(json.error || `HTTP ${res.status}`, { status: res.status });
     return json;
   } catch (e) {
     if (e instanceof ApiError) throw e;
@@ -43,8 +44,21 @@ export const getFriends = (date) => call('GET', `/api/friends?token=${encodeURIC
 export const addFriend = (invite) => call('POST', '/api/friends', { token: token(), invite });
 export const removeFriend = (id) => call('POST', `/api/friends/${encodeURIComponent(id)}/remove`, { token: token() });
 
+const dayNo = (date) => Date.parse(`${date}T00:00:00Z`) / 86400000;
+const todayBA = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+
+const sent = new Set();
+/** Re-sends recent daily times, in case the server was down when they were set (it keeps the best and takes +-2 days). */
+function syncDailies() {
+  for (const [date, r] of Object.entries(store.get().daily)) {
+    const key = `${date}:${r.ms}`;
+    if (sent.has(key) || Math.abs(dayNo(date) - dayNo(todayBA())) > 2) continue;
+    postDaily(date, r.ms, Math.min(r.hints || 0, 20)).then(() => sent.add(key)).catch(() => {});
+  }
+}
+
 let timer = null;
-/** Debounced push of levelsDone, catSkin and the day streak; failures are ignored. */
+/** Debounced push of levelsDone, catSkin, the day streak and recent daily times; failures wait for the next sync. */
 export function syncProfile() {
   if (!token()) return;
   clearTimeout(timer);
@@ -52,11 +66,12 @@ export function syncProfile() {
     const d = store.get();
     const fields = { levelsDone: Math.max(0, d.progress.next - 1), catSkin: d.skin };
     if (d.streak && d.streak.last) {
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
-      const age = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d.streak.last}T00:00:00Z`)) / 86400000);
+      const today = todayBA();
+      const age = dayNo(today) - dayNo(d.streak.last);
       // a lapsed streak is reported as 0 so the server never sees a date outside its window
       if (age <= 1) { fields.streak = d.streak.cur; fields.streakDate = d.streak.last; } else { fields.streak = 0; fields.streakDate = today; }
     }
     patchMe(fields).catch(() => {});
+    syncDailies();
   }, 1500);
 }
