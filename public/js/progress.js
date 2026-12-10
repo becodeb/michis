@@ -15,6 +15,9 @@ export const solvedCount = () => store.levelsDone();
 export const skinUnlocked = (i) => i === 0 || store.get().unlocked.includes(i) || solvedCount() >= SKIN_AT[i];
 export const unlockedSkins = () => SKINS.filter((_, i) => skinUnlocked(i));
 
+/** Unlocked cats the player has not looked at yet (the "Nuevo" marks). */
+export const unseenSkins = () => unlockedSkins().filter((s) => !store.seenSkins().includes(s.id));
+
 /** What the progress bar on home aims at: the next skin, then (after 400) the next medal. */
 export function nextTarget() {
   const done = solvedCount();

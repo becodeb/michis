@@ -267,6 +267,45 @@ try {
   check('appinstalled removes the pill', (await page.locator('.install-pill').count()) === 0);
   await page.evaluate(() => sessionStorage.removeItem('browserMode'));
 
+  // ---- cat switching: win card, collection picker, home entry, nothing left in Settings ----
+  await seed({ progress: { next: 4, best: {}, migrated: true } }); await home();
+  await page.click('.home-actions >> text=Jugar'); await page.waitForSelector('.board .cell'); await settled(page);
+  await solve(camp[3]); await page.waitForSelector('.unlock .use-btn', { timeout: 25000 }); await page.waitForTimeout(900);
+  const useBtn = page.locator('.unlock .use-btn');
+  check('unlocking a cat shows a card with "Usar este michi"', (await useBtn.textContent()).includes('Usar este michi'));
+  const ub = await useBtn.boundingBox();
+  check('the "Usar este michi" button is at least 44px tall', ub && ub.height >= 44, JSON.stringify(ub));
+  await useBtn.click(); await page.waitForTimeout(300);
+  check('tapping it uses the cat, keeps the sheet open and shows "En uso"', (await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).skin)) === 'carbon' && (await useBtn.textContent()).includes('En uso') && (await page.locator('.sheet').count()) === 1);
+  await page.click('.sheet .btn.primary'); await page.waitForSelector('.board .cell'); await settled(page);
+  await doubleTap(page, 0); await page.waitForTimeout(500);
+  check('the next level already uses the new cat', (await page.evaluate(() => document.querySelector('.cell .cat:not(.leaving)')?.dataset.skin)) === 'carbon');
+
+  // collection: tap to use, survives a reload; locked ones do nothing; "Nuevo" lives until the visit ends
+  await page.goto(BASE + '/#/home'); await page.waitForSelector('.home'); await page.waitForTimeout(600); // leave the board first: its teardown saves state
+  await seed({ progress: { next: 11, best: {}, migrated: true }, skin: 'naranja', seen: ['naranja'] }); await home();
+  check('home shows the "new" mark while there is an unseen cat', (await page.locator('.swap-badge.fresh .dot').count()) === 1);
+  check('the home badge says "Cambiar de michi"', (await page.locator('.swap-badge').getAttribute('aria-label')).startsWith('Cambiar de michi'));
+  await page.click('.nap .patch'); await page.waitForSelector('.skin-grid', { timeout: 4000 });
+  check('tapping the home cat opens the collection', new URL(page.url()).hash === '#/collection');
+  check('collection is titled "Elegí tu michi"', (await page.textContent('.topbar h2')) === 'Elegí tu michi');
+  check('unlocked cats are buttons; unseen ones carry "Nuevo"', (await page.locator('button.skin:not(.locked)').count()) === 3 && (await page.locator('.skin .new-tag').count()) === 2);
+  const names = await page.$$eval('.skin:not(.locked) b', (e) => e.map((x) => x.textContent));
+  await page.locator('button.skin:not(.locked)').nth(1).click(); await page.waitForTimeout(300);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')));
+  check('tapping an unlocked cat uses it, marks "En uso"', stored.skin === 'carbon' && (await page.locator('.skin.on').count()) === 1 && (await page.locator('.skin.on').textContent()).includes('En uso'), `${names} ${stored.skin}`);
+  await page.locator('button.skin.locked').first().click(); await page.waitForTimeout(150);
+  check('tapping a locked cat changes nothing', (await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).skin)) === 'carbon');
+  await page.reload(); await page.waitForSelector('.skin-grid');
+  check('the chosen cat survives a reload', (await page.locator('.skin.on b').textContent()) === names[1]);
+  await page.click('header button[aria-label="Volver"]'); await page.waitForSelector('.home'); await page.waitForTimeout(400);
+  check('after visiting the collection the "new" mark is gone from home', (await page.locator('.swap-badge.fresh').count()) === 0);
+  await page.click('.swap-badge'); await page.waitForSelector('.skin-grid');
+  check('the home badge opens the collection too', new URL(page.url()).hash === '#/collection');
+  await page.goto(BASE + '/#/home'); await page.waitForSelector('.home'); await page.click('.gear'); await page.waitForSelector('.seg');
+  check('Settings no longer has a cat picker', (await page.locator('.skin-pick').count()) === 0 && !(await page.locator('.sheet').textContent()).includes('Tu michi'));
+  await page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
+
   // service worker precaches and serves offline
   await page.goto(BASE + '/#/home');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));

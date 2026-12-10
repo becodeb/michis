@@ -1,8 +1,6 @@
 // Settings bottom sheet.
 import { h, openSheet, toggleRow, toast } from '../ui.js';
 import * as store from '../storage.js';
-import { SKINS, catEl } from '../art.js';
-import { unlockedSkins } from '../progress.js';
 import { setEnabled, sfx } from '../audio.js';
 import * as api from '../api.js';
 import { applyTheme } from '../theme.js';
@@ -42,15 +40,5 @@ export function openSettings() {
     root.append(h('label', { class: 'field' }, 'Tu nombre', input));
   }
 
-  const pick = h('div', { class: 'skin-pick' });
-  const draw = () => {
-    pick.replaceChildren();
-    for (const sk of unlockedSkins()) {
-      const b = h('button', { type: 'button', class: sk.id === store.get().skin ? 'sel' : '', 'aria-label': sk.name, onclick: () => { store.setSkin(sk.id); sfx.cat(); api.syncProfile(); draw(); } }, catEl(sk.id));
-      pick.append(b);
-    }
-  };
-  draw();
-  root.append(h('div', { class: 'field' }, 'Tu michi', pick));
   openSheet(root);
 }

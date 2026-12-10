@@ -142,7 +142,20 @@ export function gameScreen(opts) {
     }
     if (newSkin) {
       const c = catEl(newSkin.id, 'happy');
-      root.append(h('div', { class: 'unlock' }, c, h('div', null, h('b', null, `Nuevo michi: ${newSkin.name}`), h('span', null, 'Lo encontrás en tu colección'))));
+      const use = h('button', { class: 'use-btn', type: 'button' });
+      const paint = (on) => {
+        use.classList.toggle('on', on);
+        use.replaceChildren(...(on ? [iconEl('check'), 'En uso'] : [iconEl('paw'), 'Usar este michi']));
+        use.setAttribute('aria-pressed', String(on));
+      };
+      paint(store.get().skin === newSkin.id);
+      use.addEventListener('click', () => {
+        if (use.classList.contains('on')) return;
+        store.setSkin(newSkin.id); api.syncProfile(); sfx.cat(); paint(true);
+        c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop');
+      });
+      root.append(h('div', { class: 'unlock' }, c,
+        h('div', { class: 'unlock-text' }, h('small', null, '¡Michi nuevo!'), h('b', null, newSkin.name), use)));
     } else if (!daily && advanced) {
       const t = nextTarget();
       root.append(h('div', { class: 'next-bar static' },

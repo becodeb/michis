@@ -5,7 +5,7 @@ import * as api from '../api.js';
 import { catEl, setExpr, iconEl } from '../art.js';
 import { flameEl, medalEl } from '../badges.js';
 import { todayStr, levelByNumber, sizeHint } from '../levels.js';
-import { nextTarget } from '../progress.js';
+import { nextTarget, unseenSkins } from '../progress.js';
 import { sfx } from '../audio.js';
 import { go } from '../nav.js';
 import { burst } from '../fx.js';
@@ -33,12 +33,19 @@ export function homeScreen() {
   const streak = store.streakNow(today);
   let dead = false;
 
-  // sleeping hero; tap to wake it
+  // sleeping hero: a tap wakes it (cute meow) and then opens the collection, where the michi is picked
   const cat = catEl(store.get().skin, 'blink');
-  const nap = h('div', { class: 'nap', role: 'button', 'aria-label': 'Despertar al michi' },
-    h('div', { class: 'patch' }), cat, h('span', { class: 'zz' }, 'z'), h('span', { class: 'zz b' }, 'z'));
+  const fresh = unseenSkins().length > 0;
+  const swap = h('button', {
+    class: `swap-badge${fresh ? ' fresh' : ''}`, type: 'button', 'aria-label': fresh ? 'Cambiar de michi, hay uno nuevo' : 'Cambiar de michi',
+    onclick: () => { sfx.button(); go('#/collection'); },
+  }, h('span', { class: 'disc' }, iconEl('paw')), fresh ? h('i', { class: 'dot' }) : null);
+  const nap = h('div', { class: 'nap' },
+    h('div', { class: 'patch' }), cat, h('span', { class: 'zz' }, 'z'), h('span', { class: 'zz b' }, 'z'), swap);
   let t = null;
-  nap.addEventListener('pointerdown', () => {
+  let opening = null;
+  nap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.swap-badge') || opening) return;
     clearTimeout(t);
     nap.querySelector('.bubble')?.remove();
     nap.classList.remove('awake');
@@ -47,11 +54,7 @@ export function homeScreen() {
     setExpr(cat, 'happy');
     sfx.meow();
     nap.append(h('span', { class: 'bubble' }, '¡Miau!'));
-    t = setTimeout(() => {
-      nap.querySelector('.bubble')?.remove();
-      nap.classList.remove('awake');
-      setExpr(cat, 'blink');
-    }, 2400);
+    opening = setTimeout(() => go('#/collection'), 300);
   });
 
   const size = h('p', { class: 'board-hint' }, ' ');
@@ -107,7 +110,7 @@ export function homeScreen() {
       dailyBtn,
       friendsBtn));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
-  return { el, destroy() { dead = true; clearTimeout(t); clearTimeout(autoT); } };
+  return { el, destroy() { dead = true; clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
 }
 
 /**

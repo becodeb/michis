@@ -11,6 +11,7 @@ const defaults = () => ({
   boards: {},
   settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto' },
   skin: 'naranja',
+  seen: null, // skin ids the player has already looked at (null = old save: start from the free cat + the one in use)
   daily: {},
   player: null,
   friends: null, // cached { me, friends } for offline
@@ -25,8 +26,10 @@ try {
   data.progress = { ...defaults().progress, ...data.progress };
   data.streak = { ...defaults().streak, ...data.streak };
   data.install = { ...defaults().install, ...data.install };
+  if (!Array.isArray(data.seen)) data.seen = [...new Set(['naranja', data.skin])];
 } catch {
   data = defaults();
+  data.seen = ['naranja'];
 }
 
 const listeners = new Set();
@@ -123,7 +126,12 @@ export const getBoard = (id) => data.boards[id] || null;
 export function putBoard(id, b) { data.boards[id] = b; save(); }
 export function dropBoard(id) { delete data.boards[id]; save(); }
 
-export function setSkin(id) { data.skin = id; save(); }
+export function setSkin(id) { data.skin = id; if (!data.seen.includes(id)) data.seen.push(id); save(); }
+export const seenSkins = () => data.seen;
+export function markSeen(ids) {
+  const add = ids.filter((id) => !data.seen.includes(id));
+  if (add.length) { data.seen.push(...add); save(); }
+}
 export function setPlayer(p) { data.player = p; save(); }
 export function setFriends(f) { data.friends = f; save(); }
 export function setAhead(ids) { data.ahead = ids; save(); }
