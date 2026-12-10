@@ -128,7 +128,7 @@ input { font: inherit; }
 .swap-badge .disc { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--yarn); color: var(--ink); box-shadow: 0 3px 0 var(--yarn-deep), 0 6px 14px rgba(74, 58, 92, 0.22), 0 0 0 3px var(--bg); transition: transform 0.1s; }
 .swap-badge:active .disc { transform: scale(0.92); }
 .swap-badge .ic { width: 22px; height: 22px; }
-.swap-badge .dot { position: absolute; right: 3px; top: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 3px var(--bg); }
+.swap-badge .dot { position: absolute; right: 1px; top: 1px; width: 13px; height: 13px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px var(--bg); }
 .swap-badge.fresh .disc { animation: badge-bob 1.8s ease-in-out infinite; }
 .swap-badge.fresh .dot { animation: dot-pulse 1.8s ease-in-out infinite; }
 @keyframes badge-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) rotate(-6deg); } }

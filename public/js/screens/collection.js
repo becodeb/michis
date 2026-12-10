@@ -13,6 +13,7 @@ export function collectionScreen() {
   const fresh = new Set(unlockedSkins().map((s) => s.id).filter((id) => !store.seenSkins().includes(id)));
   const cards = [];
   let calm = null;
+  let happy = null; // the cat smiling after the last tap
   SKINS.forEach((s, i) => {
     const ok = skinUnlocked(i);
     const cat = catEl(s.id, ok ? 'normal' : 'blink', ok ? 'live' : '');
@@ -34,6 +35,8 @@ export function collectionScreen() {
       if (tag) { tag.remove(); tag = null; }
       paint();
       cat.classList.remove('hop'); void cat.offsetWidth; cat.classList.add('hop');
+      if (happy && happy !== cat) setExpr(happy, 'normal');
+      happy = cat;
       setExpr(cat, 'happy');
       clearTimeout(calm);
       calm = setTimeout(() => setExpr(cat, 'normal'), 1300);
