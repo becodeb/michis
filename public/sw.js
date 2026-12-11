@@ -6,7 +6,7 @@ const NAV_TIMEOUT = 3000;
 // Only the default sets are cached up front (keep in step with DEFAULTS in js/sound-sets.js); the others are cached when used.
 const DEFAULT_SOUNDS = [
   'button.mp3', 'violate.mp3',
-  'cat/e-1.mp3', 'cat/e-2.mp3', 'cat/e-3.mp3', 'cat/e-home.mp3',
+  'cat/g-1.mp3', 'cat/g-2.mp3', 'cat/g-3.mp3', 'cat/g-home.mp3',
   'x/a-1.mp3', 'x/a-2.mp3', 'x/a-3.mp3', 'x/a-4.mp3', 'x/a-off.mp3',
   'win/a.mp3',
 ];

@@ -44,7 +44,7 @@ for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets return 200 and decode`);
 assert.equal(await page.locator('.set').count(), 4 + 6 + 5);
 assert.equal(await page.locator('.set.live').count(), 3);
-assert.match(await page.textContent('#summary'), /gatos E, cruces A, ganar A/);
+assert.match(await page.textContent('#summary'), /gatos G, cruces A, ganar A/);
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
 
 // buttons play
@@ -88,7 +88,7 @@ await page.mouse.click(200, 400);
 await page.waitForFunction(() => { const a = window.__michisAudio; return a && Object.keys(a.loaded).length === a.total; }, null, { timeout: 8000 });
 let files = await page.evaluate(() => window.__michisAudio.files);
 assert.ok(files.includes('cat/f-1.mp3') && files.includes('x/f-1.mp3') && files.includes('win/c.mp3'), files.join());
-assert.ok(!files.some((f) => /^cat\/e-|^x\/a-|^win\/a/.test(f)), 'only the chosen sets are fetched');
+assert.ok(!files.some((f) => /^cat\/g-|^x\/a-|^win\/a/.test(f)), 'only the chosen sets are fetched');
 ok('game loads exactly the chosen sets after reload (cat F, x F, win C)');
 
 // unknown ids are ignored, then reset
@@ -97,7 +97,7 @@ await page.reload();
 await page.mouse.click(200, 400);
 await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length === window.__michisAudio.total, null, { timeout: 8000 });
 files = await page.evaluate(() => window.__michisAudio.files);
-assert.ok(files.includes('cat/e-1.mp3') && files.includes('x/f-1.mp3') && files.includes('win/a.mp3'));
+assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/f-1.mp3') && files.includes('win/a.mp3'));
 ok('unknown id ignored (falls back to the default), known one kept');
 await page.goto(BASE + '/sonidos.html');
 await page.waitForSelector('.set');
@@ -108,7 +108,7 @@ await page.goto(BASE + '/');
 await page.mouse.click(200, 400);
 await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length === window.__michisAudio.total, null, { timeout: 8000 });
 files = await page.evaluate(() => window.__michisAudio.files);
-assert.ok(files.includes('cat/e-1.mp3') && files.includes('x/a-1.mp3') && files.includes('win/a.mp3'));
+assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/a-1.mp3') && files.includes('win/a.mp3'));
 ok('"Volver a los de siempre" restores the defaults');
 
 assert.deepEqual(errors, [], 'console errors');
