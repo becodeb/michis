@@ -3,6 +3,7 @@ import { parseLevel, violations, isSolved, relatedCells } from './rules.js';
 import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced, ring, sparkles, punch, glow } from './fx.js';
+import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
 import { progress, sparkleCount, punchScale, hapticFor, ACE_SPARKLES } from './streak.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -61,6 +62,8 @@ export class Board {
     this.cells = [];
     this.catEls = new Map();
     this.prevBad = new Set();
+    this.released = new Set(); // lines that already played their release this level
+    this.lastRelease = null;
     this.cellPx = 40;
     this.build(host, rawLevel);
     this.refresh(false);
@@ -113,6 +116,7 @@ export class Board {
     }
     this.hist = [];
     this.refresh(false);
+    this.released = new Set(allComplete(this.n, this.level.reg, this.marks)); // a saved board does not release again
   }
 
   get catCount() { return this.marks.reduce((a, v) => a + (v === CAT ? 1 : 0), 0); }
@@ -184,6 +188,7 @@ export class Board {
     if (!step) return false;
     for (let k = step.length - 1; k >= 0; k--) this.setRaw(step[k][0], step[k][1]);
     sfx.remove();
+    this.pruneReleased();
     this.refresh(false);
     this.opts.onChange && this.opts.onChange();
     return true;
@@ -194,6 +199,7 @@ export class Board {
     this.begin();
     for (let i = 0; i < this.marks.length; i++) this.put(i, EMPTY);
     sfx.remove();
+    this.pruneReleased();
     this.commit();
   }
 
@@ -263,8 +269,8 @@ export class Board {
         this.fast = true;
         this.put(i, STITCH);
         this.fast = false;
-        sfx.tick(drag.count++);
-        haptic(6);
+        sfx.tick();
+        this.crossed(i, 0);
       } else if (drag.mode === 'erase' && (cur === STITCH || cur === AUTO)) {
         this.put(i, EMPTY);
         sfx.untick(drag.count++);
@@ -346,7 +352,7 @@ export class Board {
     if (orig === EMPTY) {
       this.put(i, STITCH);
       sfx.stitch();
-      haptic(6);
+      this.crossed(i, 320); // a second tap may still turn it into a cat
     } else {
       this.put(i, EMPTY);
       sfx.remove();
@@ -374,6 +380,46 @@ export class Board {
     ring(x, y, r.width, this.regionColor(i), { grow: 2.2 + p * 0.8, dur: 500 + p * 120 });
     sparkles(x, y, sparkleCount(p), 40 + p * 50);
     punch(this.wrap, punchScale(p));
+  }
+
+  // ---- release: a cross that leaves a line with one open cell ----
+  /** A cross was placed by hand at `i`: vibrate, and play the release if it completed a line (after `wait` ms, if it is still a cross). */
+  crossed(i, wait) {
+    if (wait) { haptic(6); setTimeout(() => this.release(i), wait); return; }
+    if (!this.release(i)) haptic(6);
+  }
+
+  release(i) {
+    if (this.marks[i] !== STITCH) return false;
+    const keys = completedBy(this.n, this.level.reg, this.marks, i).filter((k) => !this.released.has(k));
+    if (!keys.length) return false;
+    keys.forEach((k) => this.released.add(k)); // once per level, even if the sound is held back
+    const now = performance.now();
+    if (!releaseAllowed(this.lastRelease, now)) return false;
+    this.lastRelease = now;
+    sfx.release(keys[0]);
+    haptic(RELEASE_HAPTIC);
+    for (const k of keys) this.sheen(k);
+    return true;
+  }
+
+  /** Forget the lines that are no longer complete (after Undo or Borrar), so doing them again releases again. */
+  pruneReleased() {
+    for (const k of [...this.released]) if (!isComplete(this.n, this.level.reg, this.marks, k)) this.released.delete(k);
+  }
+
+  /** A very light sheen sweeping once along a line (opacity only). */
+  sheen(key) {
+    const cells = lineCells(this.n, this.level.reg, key);
+    const calm = reduced();
+    cells.forEach((c, j) => {
+      const el = this.cells[c];
+      el.style.setProperty('--sd', `${calm ? 0 : j * 30}ms`);
+      el.classList.remove('sheen');
+      void el.offsetWidth;
+      el.classList.add('sheen');
+    });
+    setTimeout(() => cells.forEach((c) => { this.cells[c].classList.remove('sheen'); this.cells[c].style.removeProperty('--sd'); }), 420 + cells.length * 30);
   }
 
   regionColor(i) { return this.board.style.getPropertyValue(`--c${this.level.reg[i]}`) || '#ffc94a'; }

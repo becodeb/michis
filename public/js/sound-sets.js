@@ -15,14 +15,14 @@ export const CAT_SETS = [
   { id: 'h', name: 'Mimoso', note: 'Un maullido dulce y más largo.', gain: 1, ...catFiles('h', 3) },
 ];
 
-// An X is placed (dozens per level): `takes` go round robin; `off` is the removal; `ladder` is the semitones a drag climbs per tick (0 = none, capped at +3).
+// An X is placed (dozens per level): `off` is the removal. The game plays the first take along a short phrase (js/crosses.js), the other takes are spare.
 export const X_SETS = [
-  { id: 'a', name: 'Madera', note: 'Un toque grave en madera.', gain: 1, ladder: 0, ...xFiles('a', 4) },
-  { id: 'b', name: 'Lápiz', note: 'Un rasguño suave de lápiz sobre papel.', gain: 1, ladder: 0, ...xFiles('b', 4) },
-  { id: 'c', name: 'Burbuja', note: 'Una burbujita blanda que se apaga.', gain: 1, ladder: 0, ...xFiles('c', 4) },
-  { id: 'd', name: 'Thock', note: 'Una tecla grave y seca.', gain: 1, ladder: 0, ...xFiles('d', 4) },
-  { id: 'e', name: 'Almohadón', note: 'Un golpecito amortiguado de tela.', gain: 1, ladder: 0, ...xFiles('e', 4) },
-  { id: 'f', name: 'Marimba', note: 'Una marimba grave, con notas distintas.', gain: 1, ladder: 0.5, ...xFiles('f', 4) },
+  { id: 'a', name: 'Madera', note: 'Un toque grave en madera.', gain: 1, ...xFiles('a', 4) },
+  { id: 'b', name: 'Lápiz', note: 'Un rasguño suave de lápiz sobre papel.', gain: 1, ...xFiles('b', 4) },
+  { id: 'c', name: 'Burbuja', note: 'Una burbujita blanda que se apaga.', gain: 1, ...xFiles('c', 4) },
+  { id: 'd', name: 'Thock', note: 'Una tecla grave y seca.', gain: 1, ...xFiles('d', 4) },
+  { id: 'e', name: 'Almohadón', note: 'Un golpecito amortiguado de tela.', gain: 1, ...xFiles('e', 4) },
+  { id: 'f', name: 'Marimba', note: 'Una marimba grave y redonda.', gain: 1, ...xFiles('f', 4) },
 ];
 
 // The jingle when a level is won: only the notes, no cat on top (the owner asked for that).

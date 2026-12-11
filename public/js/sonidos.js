@@ -10,7 +10,7 @@ const LEVEL = 6; // cats in the level the audition steps through
 const NS = 'http://www.w3.org/2000/svg';
 const KINDS = [
   { kind: 'cat', title: 'Gatos', sub: 'Cada michi suena más agudo y épico que el anterior; tocá Escuchar seis veces y el último es el que gana el nivel.', sets: CAT_SETS, word: 'gatos' },
-  { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira para oírlo como en el juego.', sets: X_SETS, word: 'cruces' },
+  { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel: cada cruz es la próxima nota de una melodía suave. Deslizá por la tira; la última cruz cierra la línea.', sets: X_SETS, word: 'cruces' },
   { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
 ];
 
@@ -79,13 +79,14 @@ function xStrip(set) {
     if (i < 0 || drag.seen.has(i)) return;
     drag.seen.add(i);
     tiles[i].classList.add('on');
-    audition.x(set, drag.count++);
+    audition.x(set);
+    if (i === 7) audition.release('r0'); // the last tile closes the line: the small resolving sound
   };
   strip.addEventListener('pointerdown', async (e) => {
     e.preventDefault();
     clearTimeout(clearT);
     tiles.forEach((t) => t.classList.remove('on'));
-    await ready(filesOf('x', set));
+    await ready([...filesOf('x', set), ...STREAK_FILES]);
     strip.setPointerCapture(e.pointerId);
     drag = { seen: new Set(), count: 0 };
     paint(idxAt(e));
@@ -115,7 +116,7 @@ function card(kind, set) {
       if (at === LEVEL) audition.ace(setOf('win', chosen().win));
     }));
   } else if (kind === 'x') {
-    root.append(playBtn('Probar una cruz', async () => { await ready(filesOf('x', set)); audition.x(set, 0); }), xStrip(set),
+    root.append(playBtn('Probar una cruz', async () => { await ready([...filesOf('x', set), ...STREAK_FILES]); audition.x(set); }), xStrip(set),
       el('p', { class: 'strip-hint' }, 'Deslizá el dedo por la tira'));
   } else {
     root.append(playBtn('Escuchar', async () => { await ready(filesOf('win', set)); audition.win(set); }),

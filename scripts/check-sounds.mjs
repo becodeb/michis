@@ -104,9 +104,9 @@ await page.waitForTimeout(150);
 for (let step = 0; step <= 40; step++) await page.mouse.move(r.x + 3 + (r.width - 6) * (step / 40), r.y + r.height / 2);
 await page.mouse.up();
 const after = await page.evaluate(() => window.__starts);
-assert.equal(after - before, 8, 'one play per tile');
+assert.equal(after - before, 8 + 2, 'one cross per tile, plus the two notes of the release on the last tile');
 assert.equal(await page.locator('.set[data-kind=x][data-set=f] .t.on').count(), 8);
-ok('dragging the strip plays once per tile (8) and draws 8 X');
+ok('dragging the strip plays once per tile (8), the last one adds the release dyad, and draws 8 X');
 
 // pick sets for this device
 await page.locator('.set[data-kind=cat][data-set=f] .pick').click();
@@ -147,16 +147,16 @@ assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/a-1.mp3') && files.
 ok('"Volver a los de siempre" restores the defaults');
 
 // ---- a real level: the streak ----
-async function openLevel() {
+async function openLevel(num = 1) {
   await page.goto(BASE + '/');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate((num) => { localStorage.clear(); localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: num, best: {} } })); }, num);
   await page.reload();
-  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.evaluate((num) => { location.hash = '#/play/' + num; }, num);
   await page.waitForSelector('.board');
   await page.mouse.click(200, 30);
   await page.waitForFunction(() => { const a = window.__michisAudio; return a && Object.keys(a.loaded).length === a.total; }, null, { timeout: 8000 });
   await page.waitForTimeout(400);
-  return page.evaluate(async () => { const l = await (await import(V('/js/levels.js'))).levelByNumber(1); return { n: l.n, solution: l.solution }; });
+  return page.evaluate(async (num) => { const l = await (await import(V('/js/levels.js'))).levelByNumber(num); return { n: l.n, solution: l.solution }; }, num);
 }
 async function place(i) {
   const c = await page.evaluate((i) => { const r = document.querySelectorAll('.cell')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
@@ -205,6 +205,70 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
   assert.equal(seg.filter((x) => /^cat\//.test(x.file)).length, 1, 'just one plain meow');
   assert.ok(Math.abs(seg.find((x) => /^cat\//.test(x.file)).rate - 2 ** (-6 / 12)) < 0.01, 'a plain low meow (p = 0)');
   ok('full-but-wrong board: plain low meow, no ace, no layers');
+}
+
+// ---- crosses: a phrase that hangs, a release, no fatigue ----
+const cellXY = (i) => page.evaluate((i) => { const r = document.querySelectorAll('.cell')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+const releasesIn = (list) => list.filter((x) => x.file === 'streak/mallet.mp3').length / 2;
+{
+  // a drag of 8 crosses on a 9x9 level
+  const num = await page.evaluate(async () => { const m = await import(V('/js/levels.js')); for (let i = 1; i < 400; i++) if ((await m.levelByNumber(i)).n === 9) return i; });
+  const { n } = await openLevel(num);
+  assert.equal(n, 9);
+  const from = (await plays()).length;
+  const a = await cellXY(0); const b = await cellXY(7);
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  for (let step = 1; step <= 30; step++) await page.mouse.move(a.x + (b.x - a.x) * (step / 30), a.y);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const xs = (await plays()).slice(from).filter((x) => x.file === 'x/a-1.mp3');
+  assert.equal(xs.length, 8, 'eight crosses, eight plays of the first take');
+  const semis = xs.map((x) => 12 * Math.log2(x.rate / xs[0].rate));
+  assert.ok(semis.every((v) => v > -0.3 && v < 6), 'within +6 semitones of the first cross: ' + semis.map((v) => v.toFixed(1)));
+  assert.ok(xs[7].gain < xs[0].gain * 0.55 && xs[7].gain > xs[0].gain * 0.3, `quieter in a fast run: ${xs.map((x) => x.gain.toFixed(2))}`);
+  assert.ok(xs.every((x, i) => i === 0 || x.gain <= xs[i - 1].gain * 1.03), 'never louder than the one before');
+  ok(`drag of 8 crosses: pitch ${semis.map((v) => v.toFixed(1)).join(' ')} semitones, gain ${xs.map((x) => x.gain.toFixed(2)).join(' ')}`);
+}
+{
+  const { n, solution } = await openLevel(1);
+  // pick a row where only its last cross completes any line, so the count is unambiguous
+  const row = await page.evaluate(async ({ n, solution }) => {
+    const c = await import(V('/js/crosses.js')); const m = await import(V('/js/levels.js')); const lv = await m.levelByNumber(1);
+    const reg = Uint8Array.from(lv.regions, (ch) => ch.charCodeAt(0) - 97);
+    for (let r = 0; r < n; r++) {
+      const cells = Array.from({ length: n }, (_, k) => r * n + k).filter((i) => i !== r * n + solution[r]);
+      const marks = new Uint8Array(n * n); const seen = new Set(); let events = 0;
+      for (const i of cells) { marks[i] = 1; const fresh = c.completedBy(n, reg, marks, i).filter((k) => !seen.has(k)); fresh.forEach((k) => seen.add(k)); if (fresh.length) events++; }
+      if (events === 1 && seen.has('r' + r)) return { r, cells };
+    }
+    return null;
+  }, { n, solution });
+  assert.ok(row, 'a row that releases only at its last cross exists in level 1');
+  const from = (await plays()).length;
+  for (const i of row.cells) { const c = await cellXY(i); await page.mouse.click(c.x, c.y); await page.waitForTimeout(480); }
+  await page.waitForTimeout(200);
+  let seg = (await plays()).slice(from);
+  assert.equal(releasesIn(seg), 1, 'completing the row triggers exactly one release');
+  assert.equal(seg.filter((x) => x.file === 'x/a-1.mp3').length, row.cells.length, 'every cross still plays');
+  // toggling the last cross (off, on) must not release again
+  const last = await cellXY(row.cells.at(-1));
+  for (let t = 0; t < 2; t++) { await page.mouse.click(last.x, last.y); await page.waitForTimeout(480); }
+  await page.waitForTimeout(200);
+  seg = (await plays()).slice(from);
+  assert.equal(releasesIn(seg), 1, 'toggling the same cross does not farm the release');
+  // the cat that closes the line has its own show: no release
+  const open = await cellXY(row.r * n + solution[row.r]);
+  await page.mouse.click(open.x, open.y); await page.waitForTimeout(40); await page.mouse.click(open.x, open.y);
+  await page.waitForTimeout(500);
+  assert.equal(releasesIn((await plays()).slice(from)), 1, 'placing the cat triggers no release');
+  ok('a row completed by a cross releases once; toggling the cross and placing the cat do not release again');
+}
+// the sheen is a short opacity-only class that cleans itself up
+{
+  const css = await page.evaluate(() => [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /sheen/.test(r.cssText)).map((r) => r.cssText).join(' '));
+  assert.match(css, /opacity/);
+  assert.ok(!/transform|translate|scale/.test(css), 'the sheen moves nothing');
+  ok('sheen css: opacity only');
 }
 
 assert.deepEqual(errors, [], 'console errors');

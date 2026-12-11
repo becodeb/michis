@@ -212,6 +212,8 @@ input { font: inherit; }
 .cell { position: relative; background: color-mix(in srgb, var(--c) var(--tile-keep), var(--tile-bg)); border-radius: calc(var(--cell) * 0.14); }
 .cell::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; z-index: 3; }
 .cell.glow::before { animation: glow 0.7s ease-out forwards; }
+.cell.sheen::before { animation: sheen 0.35s ease-out var(--sd, 0ms) both; }
+@keyframes sheen { 0% { opacity: 0; } 40% { opacity: 0.38; } 100% { opacity: 0; } }
 .cell.pulse::before { animation: pulse 0.5s ease-in-out 1; }
 @keyframes glow { 0% { opacity: 0; } 30% { opacity: 0.5; } 100% { opacity: 0.14; } }
 @keyframes pulse { 0%, 100% { opacity: 0; } 50% { opacity: 0.6; } }

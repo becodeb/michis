@@ -5,6 +5,7 @@
 import { settings } from './storage.js';
 import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
+import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
 
 // Category gain, relative to the master gain. Samples are already loudness-matched per kind.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
@@ -179,9 +180,16 @@ function catSound(set, k, n, conflict = false) {
   }
   if (L.boom) play('streak/boom.mp3', 'cat', { gain: L.boom, jitter: 0, gainJitter: 0 });
 }
-const xTick = (set, step) => play(pick(`x-${set.id}`, set.takes), 'x', {
-  rate: semitones(Math.min(3, step * set.ladder)), gain: set.gain * Math.max(0.55, 0.94 ** step),
-});
+// A cross plays the next note of a short low phrase on the set's first take (js/crosses.js): it hangs, restarts after a
+// pause and sinks in fast runs, so dozens of crosses never tire. The cat sounds stay louder.
+let crossState = freshState();
+const xTick = (set) => {
+  const a = advance(crossState, performance.now());
+  crossState = a.state;
+  play(set.takes[0], 'x', { rate: semitones(a.semis), gain: set.gain * a.gain, jitter: 0.01, gainJitter: 0.01 });
+};
+/** A line is about to be solved: a soft low mallet dyad (tonic and third or fifth) on top of the cross. */
+const xRelease = (key) => { for (const s of releaseDyad(key)) play('streak/mallet.mp3', 'x', { rate: semitones(s), gain: RELEASE_GAIN, jitter: 0.005, gainJitter: 0.01 }); };
 const xOff = (set, step = 0) => play(set.off, 'soft', { gain: set.gain * Math.max(0.55, 0.94 ** step), jitter: 0.03 });
 /**
  * The win jingle. With `ace` it is the end of a streak: a chord, a full boom and a stack of the last meow come first,
@@ -214,8 +222,9 @@ function aceSound() {
 }
 
 export const sfx = {
-  stitch() { xTick(active.x, 0); },
-  tick(step = 0) { xTick(active.x, step); },
+  stitch() { xTick(active.x); },
+  tick() { xTick(active.x); },
+  release(key = 'r0') { xRelease(key); },
   untick(step = 0) { xOff(active.x, step); },
   // `k` cats are on the board (the ones in conflict not counted), of the `n` it needs; `conflict` for a cat that breaks a rule.
   cat(k, n, conflict = false) { catSound(active.cat, k, n, conflict); },
@@ -232,6 +241,7 @@ export const sfx = {
 export const audition = {
   cat: catSound,
   x: xTick,
+  release: xRelease,
   xOff,
   win: (set) => winSound(set, false),
   ace: (set) => winSound(set, true),
