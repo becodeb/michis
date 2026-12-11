@@ -14,6 +14,9 @@ const AUTO = 3; // stitch placed by the "cruces automáticas" option
 
 const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (x >>> 13)) * 1274126177; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
+/** A cell squeezes in a little when something lands in it (Web Animations: no forced reflow to restart it). */
+const bump = (cell) => { if (!reduced()) cell.animate([{ transform: 'scale(0.93)' }, { transform: 'scale(1)' }], { duration: 140, easing: 'ease-out' }); };
+
 /** One tapered brush stroke, drawn horizontally (length 46, thick in the middle, rounded ends). */
 function strokePath(thick) {
   const L = 54;
@@ -28,24 +31,84 @@ function strokePath(thick) {
   return `M${top.join(' L')} L${bot.join(' L')} Z`;
 }
 
-/** Chunky white X: two tapered strokes that draw in, lifted with a shadow, then settle. */
+// Stroke and shadow pictures, drawn once per thickness and shared by every cross (a thickness is rounded to a quarter unit).
+const pics = new Map();
+const uri = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+function strokePics(thick) {
+  const q = Math.round(thick * 4) / 4;
+  if (!pics.has(q)) {
+    const d = strokePath(q);
+    const white = `<svg xmlns="${NS}" viewBox="0 -8 54 16" preserveAspectRatio="none"><path d="${d}" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>`;
+    const dark = white.replaceAll('#fff', '#3a2a50');
+    // the shadow: the same stroke, blurred, on a canvas with room around it for the blur
+    const soft = `<svg xmlns="${NS}" viewBox="-8 -16 70 32" preserveAspectRatio="none"><filter id="b" filterUnits="userSpaceOnUse" x="-8" y="-16" width="70" height="32"><feGaussianBlur stdDeviation="2.3"/></filter><path d="${d}" fill="#281e3c" stroke="#281e3c" stroke-width="1.2" stroke-linejoin="round" filter="url(#b)"/></svg>`;
+    pics.set(q, { white: uri(white), dark: uri(dark), soft: uri(soft) });
+  }
+  return pics.get(q);
+}
+
+/**
+ * Makes the browser build the stroke and shadow pictures now (while idle), not on the first cross of the first drag: the first
+ * time a picture is used it is parsed and set up, which costs ~150 ms on a phone. Kept offscreen so they stay cached.
+ */
+export function warmCrosses() {
+  if (document.getElementById('x-warm')) return;
+  const host = document.createElement('div');
+  host.id = 'x-warm';
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = 'position:fixed;left:-99px;top:0;width:8px;height:8px;overflow:hidden;pointer-events:none';
+  for (let q = 4; q <= 4.8; q += 0.25) {
+    const pic = strokePics(q);
+    for (const img of [pic.white, pic.soft]) {
+      const el = document.createElement('i');
+      el.style.cssText = `position:absolute;width:8px;height:8px;background:${img} 0 0/100% 100%`;
+      host.appendChild(el);
+    }
+  }
+  document.body.appendChild(host);
+}
+
+/**
+ * Chunky white X: two tapered strokes that draw in, lifted with a shadow, then settle. Plain boxes with a picture each, no
+ * SVG tree: a stroke is a box placed at its left end, turned along its direction (the `rotate` property) and scaled along its
+ * length to draw (`transform`); the shadow is the same two strokes, blurred, in one more box that is lifted and faded; the
+ * whole X settles by scaling. Only transform and opacity animate, so the browser runs it without the main thread.
+ */
 export function stitchSvg(i, auto, still, fast) {
   const j = (k, m) => (hash(i, k) - 0.5) * 2 * m;
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 40 40');
-  svg.setAttribute('class', `st${auto ? ' auto' : ''}${still ? ' still' : ''}${fast ? ' fast' : ''}`);
-  const mk = (cls, angle, dx, dy, thick) => {
-    const g = document.createElementNS(NS, 'g');
-    g.setAttribute('transform', `translate(${20 + dx} ${20 + dy}) rotate(${angle}) translate(-27 0)`);
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('class', cls);
-    p.setAttribute('d', strokePath(thick));
-    g.appendChild(p);
-    svg.appendChild(g);
-  };
-  mk('s1', 45 + j(1, 6), j(2, 0.8), j(3, 0.8), 4.4 + j(4, 0.4));
-  mk('s2', -45 + j(5, 6), j(6, 0.8), j(7, 0.8), 4.4 + j(8, 0.4));
-  return svg;
+  const box = document.createElement('div');
+  box.className = `st${auto ? ' auto' : ''}${still ? ' still' : ''}${fast ? ' fast' : ''}`;
+  const strokes = [
+    { angle: 45 + j(1, 6), dx: j(2, 0.8), dy: j(3, 0.8), thick: 4.4 + j(4, 0.4) },
+    { angle: -45 + j(5, 6), dx: j(6, 0.8), dy: j(7, 0.8), thick: 4.4 + j(8, 0.4) },
+  ];
+  const shd = document.createElement('div');
+  shd.className = 'shd';
+  box.appendChild(shd);
+  strokes.forEach(({ angle, dx, dy, thick }, k) => {
+    const pic = strokePics(thick);
+    // the stroke starts 27 units left of its centre along its direction (viewBox: 40 units = the cross's box)
+    const rad = (angle * Math.PI) / 180;
+    const sx = 20 + dx - 27 * Math.cos(rad);
+    const sy = 20 + dy - 27 * Math.sin(rad);
+    const place = (el, x0, y0) => {
+      el.style.left = `${((sx + x0) / 40) * 100}%`;
+      el.style.top = `${((sy + y0) / 40) * 100}%`;
+      el.style.rotate = `${angle}deg`;
+    };
+    const soft = document.createElement('i');
+    soft.className = 'sk';
+    soft.style.backgroundImage = pic.soft;
+    place(soft, -8, -16);
+    shd.appendChild(soft);
+    const stk = document.createElement('i');
+    stk.className = `stk s${k + 1}`;
+    stk.style.setProperty('--w', pic.white);
+    stk.style.setProperty('--d', pic.dark);
+    place(stk, 0, -8);
+    box.appendChild(stk);
+  });
+  return box;
 }
 
 export class Board {
@@ -138,13 +201,13 @@ export class Board {
     this.catEls.delete(i);
     if (now === STITCH || now === AUTO) {
       cell.appendChild(stitchSvg(i, now === AUTO, !animate, this.fast));
-      if (animate && !reduced()) { cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }
+      if (animate && !this.fast) bump(cell); // a drag paints many cells in a row: each stamps itself, the tiles stay put
     } else if (now === CAT) {
       const cat = catEl(this.skin, 'normal', `live${animate && !reduced() ? ' drop' : ''}`);
       cell.appendChild(cat);
       this.catEls.set(i, cat);
-      if (animate && !reduced()) { cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }
       if (animate) {
+        bump(cell);
         const r = cell.getBoundingClientRect();
         puff(r.left + r.width / 2, r.top + r.height * 0.86);
       }
@@ -410,16 +473,15 @@ export class Board {
 
   /** A very light sheen sweeping once along a line (opacity only). */
   sheen(key) {
-    const cells = lineCells(this.n, this.level.reg, key);
+    const cells = lineCells(this.n, this.level.reg, key).map((c) => this.cells[c]);
     const calm = reduced();
-    cells.forEach((c, j) => {
-      const el = this.cells[c];
+    for (const el of cells) el.classList.remove('sheen');
+    void this.board.offsetWidth; // one reflow for the whole line, so the animation restarts on every cell
+    cells.forEach((el, j) => {
       el.style.setProperty('--sd', `${calm ? 0 : j * 30}ms`);
-      el.classList.remove('sheen');
-      void el.offsetWidth;
       el.classList.add('sheen');
     });
-    setTimeout(() => cells.forEach((c) => { this.cells[c].classList.remove('sheen'); this.cells[c].style.removeProperty('--sd'); }), 420 + cells.length * 30);
+    setTimeout(() => cells.forEach((el) => { el.classList.remove('sheen'); el.style.removeProperty('--sd'); }), 420 + cells.length * 30);
   }
 
   regionColor(i) { return this.board.style.getPropertyValue(`--c${this.level.reg[i]}`) || '#ffc94a'; }

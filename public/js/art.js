@@ -217,13 +217,11 @@ function draw2(id, expr, uid) {
 
 const DRAW = (id, expr) => draw2(id, expr, `${id}-${expr}`);
 function installSymbolsFor(s) {
-  let defs = '';
   const base = DRAW(s.id, 'normal');
-  defs += `<symbol id="bg-${s.id}" viewBox="0 0 100 100">${base.bg}</symbol>`;
-  defs += `<symbol id="earL-${s.id}" viewBox="0 0 100 100">${base.el}</symbol>`;
-  defs += `<symbol id="earR-${s.id}" viewBox="0 0 100 100">${base.er}</symbol>`;
-  for (const e of EXPRESSIONS) defs += `<symbol id="cat-${s.id}-${e}" viewBox="0 0 100 100">${DRAW(s.id, e).cb}</symbol>`;
-  return defs;
+  return `<symbol id="bg-${s.id}" viewBox="0 0 100 100">${base.bg}</symbol>`
+    + `<symbol id="earL-${s.id}" viewBox="0 0 100 100">${base.el}</symbol>`
+    + `<symbol id="earR-${s.id}" viewBox="0 0 100 100">${base.er}</symbol>`
+    + `<symbol id="cat-${s.id}-normal" viewBox="0 0 100 100">${base.cb}</symbol>`;
 }
 
 export const SKINS = [
@@ -260,13 +258,28 @@ export const ICONS = {
 };
 
 
+/** The icon sprites. Cat symbols are drawn when a cat is first made (ensureSkin): drawing all ten up front costs more than the rest of the start. */
 export function installSprites() {
   if (document.getElementById('sprites')) return;
   let defs = '';
-  for (const s of SKINS) defs += installSymbolsFor(s);
   for (const [k, v] of Object.entries(ICONS)) defs += `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`;
   const svg = `<svg id="sprites" xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${defs}</defs></svg>`;
   document.body.insertAdjacentHTML('afterbegin', svg);
+}
+
+const drawn = new Set(); // skins, and "skin-expression" faces, whose symbols are in the sprite sheet
+function addSymbols(key, markup) {
+  const defs = document.querySelector('#sprites defs');
+  if (drawn.has(key) || !defs) return;
+  drawn.add(key);
+  defs.insertAdjacentHTML('beforeend', markup());
+}
+function ensureSkin(id) {
+  const s = SKINS.find((k) => k.id === id);
+  if (s) addSymbols(id, () => installSymbolsFor(s));
+}
+function ensureFace(id, expr) {
+  if (expr !== 'normal' && SKINS.some((k) => k.id === id)) addSymbols(`${id}-${expr}`, () => `<symbol id="cat-${id}-${expr}" viewBox="0 0 100 100">${DRAW(id, expr).cb}</symbol>`);
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -294,6 +307,8 @@ function tilt() {
 export function catEl(skinId, expr = 'normal', extra = '') {
   const el = document.createElement('span');
   el.className = `cat ${extra}`.trim();
+  ensureSkin(skinId);
+  ensureFace(skinId, expr);
   el.dataset.skin = skinId;
   el.dataset.expr = expr;
   el.style.rotate = `${tilt()}deg`;
@@ -303,11 +318,14 @@ export function catEl(skinId, expr = 'normal', extra = '') {
 
 export function setExpr(el, expr) {
   if (el.dataset.expr === expr) return;
+  ensureFace(el.dataset.skin, expr);
   el.dataset.expr = expr;
   el.querySelector('.cb use').setAttribute('href', `#cat-${el.dataset.skin}-${expr}`);
 }
 
 export function setSkin(el, skinId) {
+  ensureSkin(skinId);
+  ensureFace(skinId, el.dataset.expr);
   el.dataset.skin = skinId;
   el.querySelector('.bgl use').setAttribute('href', `#bg-${skinId}`);
   el.querySelector('.el use').setAttribute('href', `#earL-${skinId}`);

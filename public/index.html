@@ -30,6 +30,38 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preload" href="/v/%BUILD%/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/v/%BUILD%/styles.css">
+<!-- every module the game imports at start, so the browser fetches them in parallel instead of one import level at a time (tools/preload.test.mjs keeps this list equal to the import graph of js/main.js) -->
+<link rel="modulepreload" href="/v/%BUILD%/js/main.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/art.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/theme.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/board.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/storage.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/levels.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/audio.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/ui.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/nav.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/api.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/install.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/update.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/screens/home.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/screens/game.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/screens/friends.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/screens/collection.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/rules.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/fx.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/crosses.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/streak.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/sequence.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/sound-sets.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/badges.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/progress.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/screens/settings.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/hint-view.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/hints.js">
+<!-- the level packs start() awaits; fetch() sends them as cors with same-origin credentials, which is what crossorigin means here -->
+<link rel="preload" href="/v/%BUILD%/levels/index.json" as="fetch" crossorigin>
+<link rel="preload" href="/v/%BUILD%/levels/campaign.json" as="fetch" crossorigin>
+<link rel="preload" href="/v/%BUILD%/levels/daily.json" as="fetch" crossorigin>
 </head>
 <body>
 <div id="app"></div>

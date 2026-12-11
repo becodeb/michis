@@ -49,56 +49,86 @@ function decode(f) {
 }
 
 const gameFiles = [...UI_FILES, ...STREAK_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win)];
-fetchFiles(gameFiles);
 
-export function unlock() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = 0.7;
-    // a gentle safety net: the samples are quiet, quick repeats must not pump
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
-    // a fast limiter after the compressor: the streak stacks several voices and must never clip
-    const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
-    master.connect(comp);
-    comp.connect(lim);
-    lim.connect(ctx.destination);
-    // room reverb for the streak: ~1 s of dark decaying noise, sent to from the voices, returned quietly
-    const verb = ctx.createConvolver();
-    verb.buffer = impulse(ctx);
-    reverbIn = ctx.createGain();
-    const back = ctx.createGain();
-    back.gain.value = 0.6;
-    reverbIn.connect(verb);
-    verb.connect(back);
-    back.connect(master);
-    for (const [cat, g] of Object.entries(CATEGORY_GAIN)) {
-      categories[cat] = ctx.createGain();
-      categories[cat].gain.value = g;
-      categories[cat].connect(master);
-    }
-    for (const f of raw.keys()) decode(f);
+/** The AudioContext and its bus, created once. Creating one is slow (~100 ms on a phone), so main.js does it while idle; it
+ *  starts suspended and makes no sound until unlock() resumes it on a touch. */
+function ensureContext() {
+  if (ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  master = ctx.createGain();
+  master.gain.value = 0.7;
+  // a gentle safety net: the samples are quiet, quick repeats must not pump
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
+  // a fast limiter after the compressor: the streak stacks several voices and must never clip
+  const lim = ctx.createDynamicsCompressor();
+  lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+  master.connect(comp);
+  comp.connect(lim);
+  lim.connect(ctx.destination);
+  buildReverb(ctx);
+  for (const [cat, g] of Object.entries(CATEGORY_GAIN)) {
+    categories[cat] = ctx.createGain();
+    categories[cat].gain.value = g;
+    categories[cat].connect(master);
   }
+  return ctx;
+}
+
+/**
+ * Gets the sounds ready: fetches the game's samples, creates the (suspended) context and decodes them. Nothing of this runs
+ * while the first screen loads: main.js calls it when that screen is up and the browser is idle, and unlock() on the first
+ * touch, whichever comes first.
+ */
+export function warmup() {
+  fetchFiles(gameFiles);
+  if (ensureContext()) for (const f of raw.keys()) decode(f);
+}
+/** Resolves when every sample asked for so far has been fetched (or failed). */
+export const soundsSettled = () => Promise.all([...raw.values()]);
+
+let unlocked = false;
+/** A touch or key: sounds may play from now on (browsers only let a context start after one). */
+export function unlock() {
+  if (!ensureContext()) return;
+  unlocked = true;
+  warmup();
   if (ctx.state === 'suspended') ctx.resume();
 }
 
-/** About one second of decaying noise, darker as it fades (a one-pole low-pass that closes), the same on both channels. */
+/**
+ * Room reverb for the streak: ~1 s of dark decaying noise, sent to from the voices, returned quietly. Building the noise is
+ * ~50k steps, so it waits for an idle moment after the first touch; until it is ready the send is simply skipped.
+ */
+function buildReverb(c) {
+  const later = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 250);
+  later(() => {
+    if (c !== ctx) return;
+    const verb = c.createConvolver();
+    verb.buffer = impulse(c);
+    const bus = c.createGain();
+    const back = c.createGain();
+    back.gain.value = 0.6;
+    bus.connect(verb);
+    verb.connect(back);
+    back.connect(master);
+    reverbIn = bus;
+  });
+}
+
+/** About one second of decaying noise, darker as it fades (a one-pole low-pass that closes). Mono: the room does not need two. */
 function impulse(c) {
   const len = Math.floor(c.sampleRate * 1.05);
-  const buf = c.createBuffer(2, len, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let y = 0;
-    for (let i = 0; i < len; i++) {
-      const t = i / len;
-      const a = 0.45 - 0.33 * t; // smoothing: 0.45 at the start, 0.12 at the end
-      y += a * ((Math.random() * 2 - 1) - y);
-      d[i] = y * (1 - t) ** 3 * Math.min(1, i / (0.004 * c.sampleRate));
-    }
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  let y = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const a = 0.45 - 0.33 * t; // smoothing: 0.45 at the start, 0.12 at the end
+    y += a * ((Math.random() * 2 - 1) - y);
+    d[i] = y * (1 - t) ** 3 * Math.min(1, i / (0.004 * c.sampleRate));
   }
   return buf;
 }
@@ -115,7 +145,7 @@ export function preload(files) {
  */
 function play(file, category, { rate = 1, gain = 1, jitter = 0.03, gainJitter = 0.08, when = 0, send = 0 } = {}) {
   const buf = buffers.get(file);
-  if (!enabled || !ctx || !buf) return null;
+  if (!enabled || !ctx || !unlocked || !buf) return null;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate * (1 - jitter + Math.random() * 2 * jitter);

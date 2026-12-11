@@ -1,14 +1,15 @@
-// Entry point: sprites, settings, level packs, hash router, launch links and service worker.
+// Entry point: sprites, settings, level packs, hash router, launch links and, once the first screen is up, sounds and service worker.
 import { installSprites } from './art.js';
 import { initTheme } from './theme.js';
-import { startIdleLife } from './board.js';
+import { startIdleLife, warmCrosses } from './board.js';
 import * as store from './storage.js';
 import { loadLevels, levelByNumber, dailyLevel, todayStr, fmtTime, campaignCount } from './levels.js';
-import { setEnabled, unlock } from './audio.js';
+import { setEnabled, unlock, warmup, soundsSettled } from './audio.js';
 import { h, openSheet, btn } from './ui.js';
 import { go, pending } from './nav.js';
 import * as api from './api.js';
 import { initInstall } from './install.js';
+import { startUpdates } from './update.js';
 import { homeScreen } from './screens/home.js';
 import { gameScreen } from './screens/game.js';
 import { friendsScreen } from './screens/friends.js';
@@ -88,6 +89,22 @@ function readLaunchLinks() {
   return null;
 }
 
+const idle = (fn, timeout) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout }) : setTimeout(fn, 200));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// What the first screen does not need waits until it is up and the browser is idle (or the first touch, whichever comes first):
+// the sounds, then the service worker, whose precache would otherwise compete with both for the network.
+let deferred = false;
+function startDeferred() {
+  if (deferred) return;
+  deferred = true;
+  warmup();
+  warmCrosses();
+  Promise.race([soundsSettled(), sleep(4000)]).then(() => idle(startUpdates, 3000));
+  // installed: ask the system not to clear the stored game when the phone runs low on space
+  if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {});
+}
+
 async function start() {
   installSprites();
   await loadLevels();
@@ -95,17 +112,11 @@ async function start() {
   const launch = readLaunchLinks();
   window.addEventListener('hashchange', render);
   if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/home');
-  render();
+  window.addEventListener('pointerdown', startDeferred, { once: true, passive: true });
+  render().then(() => idle(startDeferred, 1500));
   if (launch) launch();
   startIdleLife();
   api.syncProfile();
-  if ('serviceWorker' in navigator) {
-    // the build id comes from the server-templated <meta name="build">; sw.js is re-fetched per build
-    const build = document.querySelector('meta[name="build"]')?.content || '';
-    navigator.serviceWorker.register(`/sw.js?b=${encodeURIComponent(build)}`).catch(() => {});
-    // installed: ask the system not to clear the stored game when the phone runs low on space
-    if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {});
-  }
 }
 
 start();

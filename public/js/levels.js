@@ -31,12 +31,15 @@ async function loadPack(url) {
 const getFixture = async () => fixture || (fixture = (await import('./dev-fixture.js')).default.levels);
 
 export async function loadLevels() {
-  try {
-    const res = await fetch(URLS.index);
-    if (res.ok) counts = { ...counts, ...(await res.json()) };
-  } catch { /* offline without a cached index: fall back below */ }
-  campaign = (await loadPack(URLS.campaign)) || (await getFixture());
-  daily = (await loadPack(URLS.daily)) || (await getFixture());
+  // the three files are independent: ask for them together (index.html preloads the same URLs)
+  const [index, camp, day] = await Promise.all([
+    fetch(URLS.index).then((res) => (res.ok ? res.json() : null)).catch(() => null), // offline without a cached index: fall back below
+    loadPack(URLS.campaign),
+    loadPack(URLS.daily),
+  ]);
+  if (index) counts = { ...counts, ...index };
+  campaign = camp || (await getFixture());
+  daily = day || (await getFixture());
   if (!counts.campaign || counts.campaign > campaign.length) counts = { ...counts, campaign: campaign.length, endless: counts.endless || 0 };
 }
 
@@ -73,8 +76,10 @@ export function sizeHint(num) {
 }
 
 // ---- daily ----
-export function todayStr() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+/** Today's date (YYYY-MM-DD) in Buenos Aires. Argentina is UTC-3 all year, so no time zone database is needed: building an
+ *  Intl formatter for a named zone cost ~100 ms of the start on a phone. */
+export function todayStr(now = Date.now()) {
+  return new Date(now - 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 export function dailyIndex(date = todayStr()) {
   const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${DAILY_EPOCH}T00:00:00Z`)) / 86400000);

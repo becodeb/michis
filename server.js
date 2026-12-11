@@ -132,6 +132,12 @@ function handleApi(method, url, body) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
   const [a, b, c] = parts;
 
+  // the build the server ships now: the app compares it with its own to learn that an update is waiting
+  if (a === 'build' && parts.length === 1) {
+    if (method !== 'GET') throw new HttpError(405, 'method not allowed');
+    return { build: BUILD };
+  }
+
   if (a === 'players' && parts.length === 1) {
     if (method !== 'POST') throw new HttpError(405, 'method not allowed');
     const name = cleanName(body.name);

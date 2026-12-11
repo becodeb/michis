@@ -17,7 +17,7 @@ const SHELL = [
   ...[
     'styles.css', 'fonts/fredoka-latin.woff2',
     'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/hints.js', 'js/hint-view.js', 'js/fx.js', 'js/levels.js',
-    'js/nav.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
+    'js/nav.js', 'js/update.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
     'js/sound-sets.js', 'js/streak.js', 'js/crosses.js',
@@ -59,11 +59,19 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Navigations: network first so a new deploy shows up, the cached shell when the server cannot
-  // serve it. Being down takes three shapes: no answer at all, a slow one, or an error page sent by
-  // the CDN in its place (502, 522...), so anything but a quick ok counts as down.
+  // Navigations to the app: the cached shell right away when there is one, no network wait. A new deploy is
+  // noticed by the page itself (js/update.js asks /api/build and registers the new sw.js, which swaps the cache and
+  // reloads the page at a safe moment). The very first visit has no shell yet and goes to the network.
   // The shell is only stored at install, next to its own files: caching a newer one here would leave
   // it pointing at files this cache does not have.
+  if (req.mode === 'navigate' && url.pathname === '/') {
+    e.respondWith((async () => (await (await caches.open(VERSION)).match('/')) || fetch(req))());
+    return;
+  }
+
+  // Other pages (sonidos.html, gatos.html): network first, the cached shell when the server cannot serve it.
+  // Being down takes three shapes: no answer at all, a slow one, or an error page sent by the CDN in its
+  // place (502, 522...), so anything but a quick ok counts as down.
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const shell = await (await caches.open(VERSION)).match('/');

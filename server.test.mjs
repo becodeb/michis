@@ -89,6 +89,15 @@ test('index.html and sw.js are templated with BUILD and never cached', async () 
   assert.equal(sw.headers['cache-control'], 'no-cache');
 });
 
+test('/api/build tells the current build, uncached, and only to GET', async () => {
+  const b = buildOf((await rawGet(S.port, '/')).body);
+  const res = await rawGet(S.port, '/api/build');
+  assert.equal(res.status, 200);
+  assert.deepEqual(JSON.parse(res.body), { build: b });
+  assert.equal(res.headers['cache-control'], 'no-store');
+  assert.equal((await api(S)('POST', '/api/build', {})).status, 405);
+});
+
 test('sonidos.html is templated with BUILD and never cached', async () => {
   const r = await rawGet(S.port, '/sonidos.html');
   assert.equal(r.status, 200); assert.ok(!r.body.includes('%BUILD%'));
