@@ -2,14 +2,14 @@
 // and a button per set that saves the choice for this device (read by audio.js on the next load).
 
 import { unlock, preload, audition, setEnabled } from './audio.js';
-import { CAT_SETS, X_SETS, WIN_SETS, DEFAULTS, chosen, saved, choose, clearChoice, setOf, filesOf } from './sound-sets.js';
+import { CAT_SETS, X_SETS, WIN_SETS, MEOW_TONES, DEFAULTS, chosen, saved, choose, clearChoice, filesOf } from './sound-sets.js';
 
 setEnabled(true);
 const NS = 'http://www.w3.org/2000/svg';
 const KINDS = [
-  { kind: 'cat', title: 'Gatos', sub: 'Suena cada vez que ponés un michi.', sets: CAT_SETS, word: 'gatos' },
+  { kind: 'cat', title: 'Gatos', sub: 'Suena cada vez que ponés un michi, cada vez un tono más arriba. Tocá varias veces para oírlo subir.', sets: CAT_SETS, word: 'gatos' },
   { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira para oírlo como en el juego.', sets: X_SETS, word: 'cruces' },
-  { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel, con el michi encima.', sets: WIN_SETS, word: 'ganar' },
+  { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
 ];
 
 function el(tag, attrs = {}, ...kids) {
@@ -105,13 +105,13 @@ function card(kind, set) {
       el('div', { class: 'set-name' }, el('b', {}, set.name), el('span', {}, set.note)),
       chip));
   if (kind === 'cat') {
-    root.append(playBtn('Escuchar', async () => { await ready(filesOf('cat', set)); audition.cat(set); }));
+    let k = 0; // each press is the next cat of a level
+    root.append(playBtn('Escuchar', async () => { await ready(filesOf('cat', set)); audition.cat(set, (k++ % MEOW_TONES.length) + 1, MEOW_TONES.length); }));
   } else if (kind === 'x') {
     root.append(playBtn('Probar una cruz', async () => { await ready(filesOf('x', set)); audition.x(set, 0); }), xStrip(set),
       el('p', { class: 'strip-hint' }, 'Deslizá el dedo por la tira'));
   } else {
-    const cat = () => setOf('cat', chosen().cat);
-    root.append(playBtn('Escuchar', async () => { const c = cat(); await ready([...filesOf('win', set), c.win]); audition.win(set, c); }),
+    root.append(playBtn('Escuchar', async () => { await ready(filesOf('win', set)); audition.win(set); }),
       el('p', { class: 'melody' }, `Notas: ${set.notes.split('-').join(' → ')}`));
   }
   root.append(pick);

@@ -3,14 +3,14 @@
 # Usage: scripts/build-sounds.sh            (uses ~/.cache/michis-sounds: bin/ffmpeg and src/)
 #        SRC=/dir/with/originals FFMPEG=/path/to/ffmpeg scripts/build-sounds.sh
 # SRC layout (see CREDITS.md for where each comes from):
-#   cat/<freesound id>/preview.mp3   public CC0 previews from freesound.org
+#   meow/<freesound id>.mp3          public CC0 previews from freesound.org
 #   kis/x/Audio/*.ogg                Kenney Interface Sounds      jing/x/OGG/jingles_*/*.ogg  Kenney Music Jingles
 #   rpg/x/RPG Sound Pack/...         Kenney RPG Sound Pack        notes/*.mp3                 single notes for jingles (win section)
 set -euo pipefail
 CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
 SRC=${SRC:-$CACHE/src}; FFMPEG=${FFMPEG:-$CACHE/bin/ffmpeg}
 OUT="$(cd "$(dirname "$0")/.." && pwd)/public/sounds"
-KI="$SRC/kis/x/Audio"; RPG="$SRC/rpg/x/RPG Sound Pack/inventory"; JG="$SRC/jing/x/OGG"; CAT="$SRC/cat"
+KI="$SRC/kis/x/Audio"; RPG="$SRC/rpg/x/RPG Sound Pack/inventory"; JG="$SRC/jing/x/OGG"
 mkdir -p "$OUT/cat" "$OUT/x" "$OUT/win"
 
 # level <wav> <target dB>: prints "<gain dB> <phone dB> <full dB>".
@@ -46,45 +46,37 @@ b() {
   echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
 }
 
-# ---------- cats: slices picked by scripts' measurements (see CREDITS.md); highpass 150 Hz, lowpass 5 kHz, 8 ms fade in ----------
-CATF="highpass=f=150,lowpass=f=5000"; CT=-21; CW=-20; CH=-25
-# set a "Prrt": trills (jsbarrett 200336, CatPhony 850104/850103), pitched down ~1 semitone
-J=$CAT/200336/preview.mp3
-b cat/a-1 "$J" 3.75 0.40 0.94 8 70 $CT "$CATF"
-b cat/a-2 "$J" 7.79 0.50 0.94 8 80 $CT "$CATF"
-b cat/a-3 "$J" 9.91 0.33 0.94 8 70 $CT "$CATF"
-b cat/a-4 "$J" 6.31 0.30 0.94 8 70 $CT "$CATF"
-b cat/a-5 "$CAT/850104/preview.mp3" 0.18 0.50 0.94 8 80 $CT "$CATF"
-b cat/a-6 "$CAT/850103/preview.mp3" 0.48 0.32 0.94 8 70 $CT "$CATF"
-b cat/a-win  "$J" 7.79 0.50 1.0 8 90 $CW "$CATF"
-b cat/a-home "$CAT/850104/preview.mp3" 0.18 0.50 0.9 10 90 $CH "$CATF"
-# set b "Gorjeo": contented chirps of a cat on a lap (dreamstobecome 535318, yahsay 842520), pitched down ~3 semitones
-G=$CAT/535318/preview.mp3
-b cat/b-1 "$G" 3.69 0.50 0.85 8 80 $CT "$CATF"
-b cat/b-2 "$G" 12.98 0.43 0.85 8 80 $CT "$CATF"
-b cat/b-3 "$G" 6.55 0.50 0.85 8 80 $CT "$CATF"
-b cat/b-4 "$CAT/842520/preview.mp3" 0.31 0.50 0.94 8 80 $CT "$CATF"
-b cat/b-win  "$G" 3.69 0.50 0.85 8 90 $CW "$CATF"
-b cat/b-home "$CAT/842520/preview.mp3" 0.31 0.50 0.9 10 90 $CH "$CATF"
-# set c "Hola": soft greeting meows of an adult cat (TSP-Talk 808411, Sadiquecat 844502), pitched down ~2 semitones
-H=$CAT/808411/preview.mp3
-b cat/c-1 "$H" 6.67 0.50 0.88 8 90 $CT "$CATF"
-b cat/c-2 "$H" 21.62 0.50 0.88 8 90 $CT "$CATF"
-b cat/c-3 "$H" 2.11 0.25 0.88 8 60 $CT "$CATF"
-b cat/c-4 "$H" 3.58 0.28 0.88 8 60 $CT "$CATF"
-b cat/c-5 "$H" 23.13 0.50 0.88 8 90 $CT "$CATF"
-b cat/c-6 "$CAT/844502/preview.mp3" 0.04 0.50 0.88 8 90 $CT "$CATF"
-b cat/c-win  "$H" 6.67 0.50 0.95 8 100 $CW "$CATF"
-b cat/c-home "$CAT/844502/preview.mp3" 0.04 0.50 0.85 10 100 $CH "$CATF"
-# set d "Ronroneo": purring trills (Valerie-Vivegnis 865419), already low, not shifted
-V=$CAT/865419/preview.mp3; CATD="highpass=f=120,lowpass=f=4500"
-b cat/d-1 "$V" 1.27 0.32 1.0 8 70 $CT "$CATD"
-b cat/d-2 "$V" 2.42 0.50 1.0 8 90 $CT "$CATD"
-b cat/d-3 "$V" 3.95 0.46 1.0 8 90 $CT "$CATD"
-b cat/d-4 "$V" 19.29 0.50 1.0 8 90 $CT "$CATD"
-b cat/d-5 "$V" 20.92 0.42 1.0 8 80 $CT "$CATD"
-b cat/d-win  "$V" 2.42 0.50 1.1 8 90 $CW "$CATD"
-b cat/d-home "$V" 1.27 0.32 0.9 10 90 $CH "$CATD"
+# ---------- cats: ONE clear "miau" per set, its pitch curve exaggerated (scripts/meow.py); the game re-pitches it per cat ----------
+# m <out> <freesound id> <start s> <end s> <semitone curve> <target phone dB>
+m() {
+  local raw shaped; raw=$(mktemp --suffix=.wav); shaped=$(mktemp --suffix=.wav)
+  "$FFMPEG" -v error -y -i "$SRC/meow/$2.mp3" -af "aresample=44100,highpass=f=180,lowpass=f=9000" -ac 1 -ar 44100 -c:a pcm_s16le "$raw"
+  python3 "$(dirname "$0")/meow.py" "$raw" "$shaped" "$3" "$4" "$5"
+  b "$1" "$shaped" 0 "$("$FFMPEG" -v error -i "$shaped" -f s16le - | wc -c | awk '{printf "%.4f", $1/88200}')" 1.0 15 90 "$6" "highpass=f=200,highshelf=f=2800:g=-4,lowpass=f=6000"
+  rm -f "$raw" "$shaped"
+}
+CT=-20; CH=-25
+rm -f "$OUT"/cat/*.mp3
+# set e "Miau": a real cat, the textbook curve (nfrae 100030)
+m cat/e-1 100030 0.01 0.70 "0,4,4,1,-3" $CT
+m cat/e-2 100030 0.01 0.70 "-1,3,5,3,-2" $CT
+m cat/e-3 100030 0.01 0.62 "1,5,3,0,-4" $CT
+m cat/e-home 100030 0.01 0.70 "-2,1,1,-2,-6" $CH
+# set f "Dibujito": a person meowing like a cartoon, sped up (qubodup 871570)
+m cat/f-1 871570 0.03 0.65 "-1,3,3,0,-2" $CT
+m cat/f-2 871570 0.03 0.65 "-2,2,4,3,1" $CT
+m cat/f-3 871570 0.03 0.65 "0,4,2,-1,-3" $CT
+m cat/f-home 871570 0.03 0.65 "-3,0,0,-3,-5" $CH
+# set g "Videojuego": voiced for a game (huw2k8 817886)
+m cat/g-1 817886 0.03 0.51 "0,1,3,2,-1" $CT
+m cat/g-2 817886 0.03 0.51 "0,2,4,4,2" $CT
+m cat/g-3 817886 0.03 0.51 "1,2,2,0,-3" $CT
+m cat/g-home 817886 0.03 0.51 "-2,-1,0,-2,-4" $CH
+# set h "Mimoso": a real cat saying hello, softer (steffcaffrey 262314)
+m cat/h-1 262314 0.03 0.82 "-1,2,3,0,-4" $CT
+m cat/h-2 262314 0.03 0.82 "-2,1,3,3,0" $CT
+m cat/h-3 262314 0.03 0.74 "0,3,1,-1,-4" $CT
+m cat/h-home 262314 0.03 0.82 "-3,-1,-1,-3,-6" $CH
 
 # ---------- crosses: about 6 dB below the cats, 40-110 ms, dry, low; all from recorded CC0 material ----------
 # (source duration = wanted output duration x rate, because a lower rate stretches the sample)

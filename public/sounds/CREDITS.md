@@ -6,20 +6,18 @@ The originals stay in `~/.cache/michis-sounds/src` (not in the repo): Freesound 
 Nothing is synthesised: the win jingles are one recorded note re-pitched to a rising major arpeggio.
 Which slice of which recording was picked, and why, is in the task notes (T19): the human description of the source first, then measured pitch, tremolo rate and brightness.
 
-## Cats (`cat/<set>-<n>.mp3`, `<set>-win`, `<set>-home`)
+## Cats (`cat/<set>-<n>.mp3`, `<set>-home`)
 
-| Set | Source recording (Freesound, CC0) | Author | Words on the source page | Slices (source seconds) |
-| --- | --- | --- | --- | --- |
-| a "Prrt" | [Cat trilling](https://freesound.org/people/jsbarrett/sounds/200336/) | jsbarrett | "cat, kitten, kitty, trill" | 3.75, 7.79, 9.91, 6.31; win = 7.79 |
-| a "Prrt" | [Cat trills shortly (calm/quiet)](https://freesound.org/people/CatPhony/sounds/850104/) | CatPhony | "calm, quiet, trill"; "Cat trills shortly in a quiet or calm voice" | 0.18; home = 0.18 |
-| a "Prrt" | [Chatter and Trill](https://freesound.org/people/CatPhony/sounds/850103/) | CatPhony | "chatter, trill" | 0.48 |
-| b "Gorjeo" | [catpurrchirp.m4a](https://freesound.org/people/dreamstobecome/sounds/535318/) | dreamstobecome | "gentle purring as well as a few happy chirps while sitting on someone's lap" | 3.69, 12.98, 6.55; win = 3.69 |
-| b "Gorjeo" | [Cat Chirping](https://freesound.org/people/yahsay/sounds/842520/) | yahsay | "A quiet chirping noise from a cat" | 0.31; home = 0.31 |
-| c "Hola" | [Cat_Say_Hello_and_Moan...](https://freesound.org/people/TSP-Talk/sounds/808411/) | TSP-Talk | "greeting, hello... a soft meow" | 6.67, 21.62, 2.11, 3.58, 23.13; win = 6.67 |
-| c "Hola" | [Pearl mmrrovvv sound](https://freesound.org/people/Sadiquecat/sounds/844502/) | Sadiquecat | "greeting / acknowledge my existence... 'I'm here' type sound" | 0.04; home = 0.04 |
-| d "Ronroneo" | [Cat Getting Back Scratches - Purring with Vocal Trills and Tremolo](https://freesound.org/people/Valerie-Vivegnis/sounds/865419/) | Valerie-Vivegnis | "purring, trills, cozy, happy, sweet" | 1.27, 2.42, 3.95, 19.29, 20.92; win = 2.42; home = 1.27 |
+One clear "miau" per set, its pitch curve exaggerated by `scripts/meow.py`; the game plays it one pentatonic step higher with each cat on the board.
 
-Rejected on purpose: the kitten recording of the first round (a kitten calling, short and bright), and the MBPL "Cat trill 1-6" files (a 130 Hz rumble under a 1.2 kHz chirp).
+| Set | Source recording (Freesound, CC0) | Author | Words on the source page |
+| --- | --- | --- | --- |
+| e "Miau" | [beef_mow1.wav](https://freesound.org/people/nfrae/sounds/100030/) | nfrae | "cat meow" |
+| f "Dibujito" | [Cartoon Cat Sound (Sped Up Dude Meowing)](https://freesound.org/people/qubodup/sounds/871570/) | qubodup | "Man made cat sound... Sped up 1.8x" |
+| g "Videojuego" | [Cat Meow #3](https://freesound.org/people/huw2k8/sounds/817886/) | huw2k8 | "Cat sound I made for a videogame" |
+| h "Mimoso" | [Cat Meow3.wav](https://freesound.org/people/steffcaffrey/sounds/262314/) | steffcaffrey | "Male cat meow greeting" |
+
+Rejected by the owner: short kitten calls (round 1), trills, chirps and purrs (round 2, letters a-d).
 
 ## Crosses (`x/<set>-<n>.mp3`, `<set>-off`)
 

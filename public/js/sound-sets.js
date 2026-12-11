@@ -3,16 +3,19 @@
 // A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win}.
 
 const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 1}`);
-const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), win: `cat/${set}-win.mp3`, home: `cat/${set}-home.mp3` });
+const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), home: `cat/${set}-home.mp3` });
 const xFiles = (set, count) => ({ takes: n(set, count).map((f) => `x/${f}.mp3`), off: `x/${set}-off.mp3` });
 
-// A cat is placed: one of `takes`, never the same twice in a row. `win` rides on the win jingle, `home` is the sleeping cat on the home screen.
+// A cat is placed: the same meow every time, higher with each cat on the board (`MEOW_TONES`); `takes` are small variations of it.
+// `home` is the sleeping cat on the home screen. (Letters a-d were an earlier round, rejected: not reused, so a saved one falls back to the default.)
 export const CAT_SETS = [
-  { id: 'a', name: 'Prrt', note: 'Trinos cortitos, como un saludo.', gain: 1, ...catFiles('a', 6) },
-  { id: 'b', name: 'Gorjeo', note: 'Piídos contentos de un gato en la falda.', gain: 1, ...catFiles('b', 4) },
-  { id: 'c', name: 'Hola', note: 'Maullidos suaves y graves, de gato grande.', gain: 1, ...catFiles('c', 6) },
-  { id: 'd', name: 'Ronroneo', note: 'Trinos bajitos mezclados con ronroneo.', gain: 1, ...catFiles('d', 5) },
+  { id: 'e', name: 'Miau', note: 'El maullido clásico, bien marcado.', gain: 1, ...catFiles('e', 3) },
+  { id: 'f', name: 'Dibujito', note: 'Un “miau” exagerado, de caricatura.', gain: 1, ...catFiles('f', 3) },
+  { id: 'g', name: 'Videojuego', note: 'Un “mrau” cortito y saltarín.', gain: 1, ...catFiles('g', 3) },
+  { id: 'h', name: 'Mimoso', note: 'Un maullido dulce y más largo.', gain: 1, ...catFiles('h', 3) },
 ];
+// Semitones for the first to the last cat of a level: a major pentatonic, so any two notes sound good together.
+export const MEOW_TONES = [-5, -3, 0, 2, 4];
 
 // An X is placed (dozens per level): `takes` go round robin; `off` is the removal; `ladder` is the semitones a drag climbs per tick (0 = none, capped at +3).
 export const X_SETS = [
@@ -24,17 +27,17 @@ export const X_SETS = [
   { id: 'f', name: 'Marimba', note: 'Una marimba grave, con notas distintas.', gain: 1, ladder: 0.5, ...xFiles('f', 4) },
 ];
 
-// The jingle when a level is won; the cat of the chosen cat set comes in `catAt` seconds later, after the last note starts.
+// The jingle when a level is won: only the notes, no cat on top (the owner asked for that).
 // `notes` is what is played (all rise and end on the tonic of a major chord).
 export const WIN_SETS = [
-  { id: 'a', name: 'Marimba', note: 'Cuatro notas que suben, cálidas.', notes: 'sol-si-re-sol', file: 'win/a.mp3', catAt: 0.52, gain: 1 },
-  { id: 'b', name: 'Kalimba', note: 'Cinco notas rápidas y brillantes.', notes: 're-sol-si-re-sol', file: 'win/b.mp3', catAt: 0.54, gain: 1 },
-  { id: 'c', name: 'Caja de música', note: 'Una escalerita tierna.', notes: 'sol-si-re-sol', file: 'win/c.mp3', catAt: 0.57, gain: 1 },
-  { id: 'd', name: 'Tambor de acero', note: 'Redondo y cálido, resuelve en fa.', notes: 'fa-la-do-fa', file: 'win/d.mp3', catAt: 0.57, gain: 1 },
-  { id: 'e', name: 'Glockenspiel', note: 'Campanitas que suben.', notes: 'sol-si-re-sol', file: 'win/e.mp3', catAt: 0.45, gain: 1 },
+  { id: 'a', name: 'Marimba', note: 'Cuatro notas que suben, cálidas.', notes: 'sol-si-re-sol', file: 'win/a.mp3', gain: 1 },
+  { id: 'b', name: 'Kalimba', note: 'Cinco notas rápidas y brillantes.', notes: 're-sol-si-re-sol', file: 'win/b.mp3', gain: 1 },
+  { id: 'c', name: 'Caja de música', note: 'Una escalerita tierna.', notes: 'sol-si-re-sol', file: 'win/c.mp3', gain: 1 },
+  { id: 'd', name: 'Tambor de acero', note: 'Redondo y cálido, resuelve en fa.', notes: 'fa-la-do-fa', file: 'win/d.mp3', gain: 1 },
+  { id: 'e', name: 'Glockenspiel', note: 'Campanitas que suben.', notes: 'sol-si-re-sol', file: 'win/e.mp3', gain: 1 },
 ];
 
-export const DEFAULTS = { cat: 'a', x: 'a', win: 'a' };
+export const DEFAULTS = { cat: 'e', x: 'a', win: 'a' };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
 const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS };
@@ -69,7 +72,7 @@ export const setOf = (kind, id) => LISTS[kind].find((s) => s.id === id) || LISTS
 
 /** Every file a set needs. */
 export function filesOf(kind, set) {
-  if (kind === 'cat') return [...set.takes, set.win, set.home];
+  if (kind === 'cat') return [...set.takes, set.home];
   if (kind === 'x') return [...set.takes, set.off];
   return [set.file];
 }

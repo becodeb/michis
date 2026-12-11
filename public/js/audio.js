@@ -3,7 +3,7 @@
 // Respects the mute setting. A sample that is not decoded yet is skipped silently.
 
 import { settings } from './storage.js';
-import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
+import { activeSets, filesOf, MEOW_TONES, UI_FILES } from './sound-sets.js';
 
 // Category gain, relative to the master gain. Samples are already loudness-matched per kind.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
@@ -100,37 +100,37 @@ function pick(key, takes) {
 
 let lastCat = null; // the cat sound that is playing, so the win jingle can make room for it
 
-const catSound = (set) => {
-  const p = play(pick(`cat-${set.id}`, set.takes), 'cat', { gain: set.gain, jitter: 0.04 });
+/** The k-th cat (1-based) of n: the first one meows low, the last one high. */
+const meowTone = (k, n) => MEOW_TONES[Math.round(Math.min(1, Math.max(0, n > 1 ? (k - 1) / (n - 1) : 0.5)) * (MEOW_TONES.length - 1))];
+const catSound = (set, k = 1, n = 1) => {
+  const p = play(pick(`cat-${set.id}`, set.takes), 'cat', { rate: semitones(meowTone(k, n)), gain: set.gain, jitter: 0.012 });
   if (p) lastCat = p;
 };
 const xTick = (set, step) => play(pick(`x-${set.id}`, set.takes), 'x', {
   rate: semitones(Math.min(3, step * set.ladder)), gain: set.gain * Math.max(0.55, 0.94 ** step),
 });
 const xOff = (set, step = 0) => play(set.off, 'soft', { gain: set.gain * Math.max(0.55, 0.94 ** step), jitter: 0.03 });
-function winSound(set, catSet) {
+function winSound(set) {
   let start = 0;
-  // the last cat's sound is still ringing: let it fade quickly instead of colliding with the first note
+  // let the last cat's meow be heard, then fade what is left of it under the first note
   if (lastCat && ctx && lastCat.endsAt > ctx.currentTime) {
-    lastCat.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
-    start = 0.1;
+    start = Math.min(0.32, lastCat.endsAt - ctx.currentTime);
+    lastCat.g.gain.setTargetAtTime(0, ctx.currentTime + start, 0.05);
   }
   play(set.file, 'win', { gain: set.gain, jitter: 0, when: start });
-  // the happy cat comes in over the ring of the last note
-  play(catSet.win, 'cat', { gain: 0.9 * catSet.gain, jitter: 0.02, when: start + set.catAt });
 }
 
 export const sfx = {
   stitch() { xTick(active.x, 0); },
   tick(step = 0) { xTick(active.x, step); },
   untick(step = 0) { xOff(active.x, step); },
-  cat() { catSound(active.cat); },
+  // `k` cats are on the board, of the `n` it needs.
+  cat(k, n) { catSound(active.cat, k, n); },
   remove() { xOff(active.x); },
   boop() { play('violate.mp3', 'soft', { rate: 0.9 }); },
   button() { play('button.mp3', 'ui'); },
-  // Jingle with the happy cat over its last note.
-  win() { winSound(active.win, active.cat); },
-  // Soft short "prrt": the sleeping cat on the home screen.
+  win() { winSound(active.win); },
+  // Soft low meow: the sleeping cat on the home screen.
   meow() { play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
 };
 

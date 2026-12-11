@@ -214,7 +214,7 @@ export class Board {
       } else this.put(i, EMPTY);
     }
     this.fast = false;
-    if (cat) { sfx.cat(); haptic(12); } else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); haptic(6); } else sfx.remove();
+    if (cat) { this.meow(); haptic(12); } else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); haptic(6); } else sfx.remove();
     this.commit();
     return true;
   }
@@ -335,7 +335,7 @@ export class Board {
       this.catEls.delete(i);
       this.marks[i] = lt.orig;
       this.put(i, CAT);
-      sfx.cat();
+      this.meow();
       haptic(12);
       if (this.opts.settings && this.opts.settings().autoX) {
         for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
@@ -353,6 +353,9 @@ export class Board {
     }
     this.lastTap = { i, t: now, orig, step: this.step };
   }
+
+  /** The cat sound: one tone higher with every cat on the board. */
+  meow() { sfx.cat(this.marks.filter((m) => m === CAT).length, this.n); }
 
   // ---- win ----
   celebrate() {
