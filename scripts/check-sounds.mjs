@@ -44,7 +44,8 @@ for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets return 200 and decode`);
 assert.equal(await page.locator('.set').count(), 4 + 6 + 5);
 assert.equal(await page.locator('.set.live').count(), 3);
-assert.match(await page.textContent('#summary'), /gatos A, cruces D, ganar A/);
+assert.match(await page.textContent('#summary'), /gatos A, cruces A, ganar A/);
+assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
 
 // buttons play
 let before = await page.evaluate(() => window.__starts);
@@ -106,7 +107,7 @@ await page.goto(BASE + '/');
 await page.mouse.click(200, 400);
 await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length === window.__michisAudio.total, null, { timeout: 8000 });
 files = await page.evaluate(() => window.__michisAudio.files);
-assert.ok(files.includes('cat/a-1.mp3') && files.includes('x/d-1.mp3') && files.includes('win/a.mp3'));
+assert.ok(files.includes('cat/a-1.mp3') && files.includes('x/a-1.mp3') && files.includes('win/a.mp3'));
 ok('"Volver a los de siempre" restores the defaults');
 
 assert.deepEqual(errors, [], 'console errors');

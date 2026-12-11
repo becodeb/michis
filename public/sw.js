@@ -7,7 +7,7 @@ const NAV_TIMEOUT = 3000;
 const DEFAULT_SOUNDS = [
   'button.mp3', 'violate.mp3',
   'cat/a-1.mp3', 'cat/a-2.mp3', 'cat/a-3.mp3', 'cat/a-4.mp3', 'cat/a-5.mp3', 'cat/a-6.mp3', 'cat/a-win.mp3', 'cat/a-home.mp3',
-  'x/d-1.mp3', 'x/d-2.mp3', 'x/d-3.mp3', 'x/d-4.mp3', 'x/d-off.mp3',
+  'x/a-1.mp3', 'x/a-2.mp3', 'x/a-3.mp3', 'x/a-4.mp3', 'x/a-off.mp3',
   'win/a.mp3',
 ];
 const SHELL = [

@@ -48,6 +48,7 @@ function refresh() {
     const picked = own[c.kind] === c.set.id;
     c.root.classList.toggle('live', live);
     c.chip.hidden = !live;
+    c.pick.hidden = live && !picked; // already what the game plays: nothing to try
     c.pick.classList.toggle('on', picked);
     c.pick.setAttribute('aria-pressed', String(picked));
     c.pick.replaceChildren(...(picked ? [tick(), 'Elegido en este celular'] : ['Probar en el juego']));

@@ -52,6 +52,7 @@ body { -webkit-user-select: auto; user-select: auto; min-height: 100%; }
 .strip .t.on svg { opacity: 1; transform: none; }
 .strip-hint { margin-top: 6px; color: var(--muted); font-size: 13.5px; text-align: center; }
 .pick { margin-top: 12px; width: 100%; min-height: 46px; border-radius: 15px; border: 2px solid var(--line); color: var(--plum); font-size: 16.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pick[hidden] { display: none; }
 .pick:active { transform: scale(0.98); }
 .pick.on { background: var(--ok); border-color: var(--ok); color: #fff; }
 html[data-theme='dark'] .pick.on { color: #123; }

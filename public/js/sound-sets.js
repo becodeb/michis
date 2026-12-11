@@ -34,7 +34,7 @@ export const WIN_SETS = [
   { id: 'e', name: 'Glockenspiel', note: 'Campanitas que suben.', notes: 'sol-si-re-sol', file: 'win/e.mp3', catAt: 0.45, gain: 1 },
 ];
 
-export const DEFAULTS = { cat: 'a', x: 'd', win: 'a' };
+export const DEFAULTS = { cat: 'a', x: 'a', win: 'a' };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
 const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS };
