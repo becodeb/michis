@@ -273,8 +273,8 @@ const MIME = {
   '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8',
 };
 const COMPRESSIBLE = /^(text\/|application\/json|application\/manifest|image\/svg)/;
-const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest']);
-const TEMPLATED = new Set(['index.html', 'sw.js']); // %BUILD% is replaced in these
+const NO_CACHE = new Set(['index.html', 'sonidos.html', 'sw.js', 'manifest.webmanifest']);
+const TEMPLATED = new Set(['index.html', 'sonidos.html', 'sw.js']); // %BUILD% is replaced in these
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 // BUILD identifies the shipped files: a hash over every path and content under PUBLIC_DIR.

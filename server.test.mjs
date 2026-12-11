@@ -12,6 +12,7 @@ const pub = path.join(tmp, 'public');
 fs.mkdirSync(path.join(pub, 'levels'), { recursive: true });
 fs.writeFileSync(path.join(pub, 'index.html'), '<!doctype html><title>michis</title><meta name="build" content="%BUILD%"><script src="/v/%BUILD%/app.js"></script>');
 fs.writeFileSync(path.join(pub, 'sw.js'), "const VERSION = 'michis-%BUILD%'; const V = '/v/%BUILD%/';");
+fs.writeFileSync(path.join(pub, 'sonidos.html'), '<!doctype html><title>sonidos</title><meta name="build" content="%BUILD%"><script src="/v/%BUILD%/app.js"></script>');
 fs.writeFileSync(path.join(pub, 'app.js'), 'console.log(1);'.repeat(50));
 fs.writeFileSync(path.join(pub, 'levels', 'x.json'), '{"a":1}');
 fs.writeFileSync(path.join(tmp, 'secret.txt'), 'TOPSECRET');
@@ -86,6 +87,14 @@ test('index.html and sw.js are templated with BUILD and never cached', async () 
   const sw = await rawGet(S.port, '/sw.js?b=' + b);
   assert.ok(!sw.body.includes('%BUILD%')); assert.ok(sw.body.includes(`michis-${b}`));
   assert.equal(sw.headers['cache-control'], 'no-cache');
+});
+
+test('sonidos.html is templated with BUILD and never cached', async () => {
+  const r = await rawGet(S.port, '/sonidos.html');
+  assert.equal(r.status, 200); assert.ok(!r.body.includes('%BUILD%'));
+  const b = buildOf(r.body);
+  assert.ok(r.body.includes(`/v/${b}/app.js`));
+  assert.equal(r.headers['cache-control'], 'no-cache');
 });
 
 test('/v/<key>/ serves current files as immutable, whatever the key', async () => {

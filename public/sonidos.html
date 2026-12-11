@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sonidos de Michis</title>
+<meta name="theme-color" content="#F1F4FB">
+<script>
+// pick the theme before first paint (?theme=dark|light is a preview override that is not saved)
+(function () {
+  var t = 'auto';
+  try { t = (JSON.parse(localStorage.getItem('michis.v1')).settings || {}).theme || 'auto'; } catch (e) {}
+  var q = /[?&]theme=(dark|light)/.exec(location.search);
+  if (q) t = q[1];
+  if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#1C1A2B' : '#F1F4FB');
+})();
+</script>
+<meta name="build" content="%BUILD%">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/v/%BUILD%/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/v/%BUILD%/styles.css">
+<style>
+html, body { height: auto; overflow: auto; overscroll-behavior: auto; }
+body { -webkit-user-select: auto; user-select: auto; min-height: 100%; }
+.sn { max-width: 460px; margin: 0 auto; padding: calc(var(--sat) + 18px) 16px calc(var(--sab) + 120px); }
+.sn h1 { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.sn .lead { margin: 6px 0 0; color: var(--muted); font-size: 17px; line-height: 1.35; }
+.sn section { margin-top: 30px; }
+.sn h2 { font-size: 23px; font-weight: 600; }
+.sn .sub { margin: 2px 0 12px; color: var(--muted); font-size: 15.5px; line-height: 1.35; }
+.set { background: var(--card); border-radius: 24px; padding: 14px; box-shadow: var(--shadow); margin-top: 12px; border: 2px solid transparent; }
+.set.live { border-color: var(--yarn); }
+.set-head { display: flex; align-items: center; gap: 12px; }
+.letter { flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--hl); color: var(--plum); display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+.set.live .letter { background: var(--yarn); color: var(--ink); }
+.set-name { flex: 1; min-width: 0; }
+.set-name b { display: block; font-size: 19px; font-weight: 600; }
+.set-name span { display: block; color: var(--muted); font-size: 14.5px; line-height: 1.25; margin-top: 1px; }
+.chip { flex: none; align-self: flex-start; font-size: 12.5px; font-weight: 600; background: var(--yarn); color: var(--ink); border-radius: 999px; padding: 3px 10px; }
+.play { margin-top: 12px; width: 100%; min-height: 58px; border-radius: 20px; background: var(--soft); color: var(--plum); display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 19px; font-weight: 600; transition: transform 0.1s; }
+.play:active { transform: scale(0.97); }
+.play .tri { width: 34px; height: 34px; border-radius: 50%; background: var(--yarn); color: var(--ink); display: grid; place-items: center; box-shadow: 0 2px 0 var(--yarn-deep); }
+.play .tri svg { width: 16px; height: 16px; margin-left: 2px; }
+.play.busy .tri { background: var(--rose); }
+.melody { margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
+.strip { margin-top: 10px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.strip .t { aspect-ratio: 1; border-radius: 22%; background: var(--soft); display: grid; place-items: center; }
+.strip .t svg { width: 62%; height: 62%; opacity: 0; transform: scale(0.4); transition: transform 0.12s ease-out, opacity 0.12s; }
+.strip .t.on svg { opacity: 1; transform: none; }
+.strip-hint { margin-top: 6px; color: var(--muted); font-size: 13.5px; text-align: center; }
+.pick { margin-top: 12px; width: 100%; min-height: 46px; border-radius: 15px; border: 2px solid var(--line); color: var(--plum); font-size: 16.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pick:active { transform: scale(0.98); }
+.pick.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+html[data-theme='dark'] .pick.on { color: #123; }
+.pick svg { width: 18px; height: 18px; }
+.summary { margin-top: 32px; background: var(--hl); border-radius: 20px; padding: 14px 16px; font-size: 17px; line-height: 1.4; }
+.summary b { font-weight: 700; }
+.reset { margin: 12px auto 0; display: block; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(var(--sab) + 12px); background: linear-gradient(to top, var(--bg) 70%, transparent); display: flex; justify-content: center; pointer-events: none; }
+.bar .btn { pointer-events: auto; width: min(100%, 428px); text-decoration: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<main class="sn" id="sn">
+  <h1>Sonidos</h1>
+  <p class="lead">Tocá para escuchar. Si uno te gusta, probalo en el juego. Es solo en este celular.</p>
+  <div id="sections"></div>
+  <p class="summary" id="summary"></p>
+  <button class="link reset" id="reset" type="button">Volver a los de siempre</button>
+</main>
+<div class="bar"><a class="btn primary" href="/">Ir a jugar</a></div>
+<noscript>Esta página necesita JavaScript.</noscript>
+<script type="module" src="/v/%BUILD%/js/sonidos.js"></script>
+</body>
+</html>

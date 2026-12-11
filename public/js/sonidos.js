@@ -1,0 +1,128 @@
+// Audition page: every cat / cross / win proposal from sound-sets.js, playable as in the game,
+// and a button per set that saves the choice for this device (read by audio.js on the next load).
+
+import { unlock, preload, audition, setEnabled } from './audio.js';
+import { CAT_SETS, X_SETS, WIN_SETS, DEFAULTS, chosen, saved, choose, clearChoice, setOf, filesOf } from './sound-sets.js';
+
+setEnabled(true);
+const NS = 'http://www.w3.org/2000/svg';
+const KINDS = [
+  { kind: 'cat', title: 'Gatos', sub: 'Suena cada vez que ponés un michi.', sets: CAT_SETS, word: 'gatos' },
+  { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira para oírlo como en el juego.', sets: X_SETS, word: 'cruces' },
+  { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel, con el michi encima.', sets: WIN_SETS, word: 'ganar' },
+];
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids) e.append(c);
+  return e;
+}
+const svg = (html, vb = '0 0 24 24') => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.innerHTML = html; return s; };
+const triangle = () => svg('<path d="M6 3.5v17l14-8.5z" fill="currentColor"/>');
+const xmark = () => svg('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/>');
+const tick = () => svg('<path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>');
+
+let gesture = false;
+const everyFile = KINDS.flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)));
+/** First touch anywhere: start audio and fetch every sample in the background. */
+function onGesture() {
+  if (gesture) return;
+  gesture = true;
+  unlock();
+  preload(everyFile);
+}
+addEventListener('pointerdown', onGesture, { passive: true });
+
+async function ready(files) { onGesture(); unlock(); await preload(files); }
+
+const cards = []; // {kind, set, root, chip, pick}
+
+function refresh() {
+  const now = chosen(); const own = saved();
+  for (const c of cards) {
+    const live = now[c.kind] === c.set.id;
+    const picked = own[c.kind] === c.set.id;
+    c.root.classList.toggle('live', live);
+    c.chip.hidden = !live;
+    c.pick.classList.toggle('on', picked);
+    c.pick.setAttribute('aria-pressed', String(picked));
+    c.pick.replaceChildren(...(picked ? [tick(), 'Elegido en este celular'] : ['Probar en el juego']));
+  }
+  const parts = KINDS.map((k) => `${k.word} ${now[k.kind].toUpperCase()}`);
+  const summary = document.getElementById('summary');
+  summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')));
+}
+
+function playBtn(label, onPress) {
+  const b = el('button', { class: 'play', type: 'button' }, el('span', { class: 'tri' }, triangle()), el('span', {}, label));
+  b.addEventListener('click', async () => { b.classList.add('busy'); try { await onPress(); } finally { setTimeout(() => b.classList.remove('busy'), 350); } });
+  return b;
+}
+
+function xStrip(set) {
+  const tiles = Array.from({ length: 8 }, () => el('div', { class: 't' }, xmark()));
+  const strip = el('div', { class: 'strip', role: 'group', 'aria-label': `Tira de prueba, ${set.name}` }, ...tiles);
+  let drag = null; let clearT = 0;
+  const idxAt = (e) => {
+    const r = strip.getBoundingClientRect();
+    const i = Math.floor(((e.clientX - r.left) / r.width) * 8);
+    return e.clientY < r.top - 24 || e.clientY > r.bottom + 24 || i < 0 || i > 7 ? -1 : i;
+  };
+  const paint = (i) => {
+    if (i < 0 || drag.seen.has(i)) return;
+    drag.seen.add(i);
+    tiles[i].classList.add('on');
+    audition.x(set, drag.count++);
+  };
+  strip.addEventListener('pointerdown', async (e) => {
+    e.preventDefault();
+    clearTimeout(clearT);
+    tiles.forEach((t) => t.classList.remove('on'));
+    await ready(filesOf('x', set));
+    strip.setPointerCapture(e.pointerId);
+    drag = { seen: new Set(), count: 0 };
+    paint(idxAt(e));
+  });
+  strip.addEventListener('pointermove', (e) => { if (drag) paint(idxAt(e)); });
+  const end = () => { drag = null; clearT = setTimeout(() => tiles.forEach((t) => t.classList.remove('on')), 900); };
+  strip.addEventListener('pointerup', end);
+  strip.addEventListener('pointercancel', end);
+  return strip;
+}
+
+function card(kind, set) {
+  const chip = el('span', { class: 'chip', hidden: true }, 'En el juego');
+  const pick = el('button', { class: 'pick', type: 'button', 'aria-pressed': 'false' });
+  pick.addEventListener('click', () => { choose(kind, set.id); refresh(); });
+  const root = el('article', { class: 'set', 'data-kind': kind, 'data-set': set.id },
+    el('div', { class: 'set-head' },
+      el('div', { class: 'letter', 'aria-hidden': 'true' }, set.id.toUpperCase()),
+      el('div', { class: 'set-name' }, el('b', {}, set.name), el('span', {}, set.note)),
+      chip));
+  if (kind === 'cat') {
+    root.append(playBtn('Escuchar', async () => { await ready(filesOf('cat', set)); audition.cat(set); }));
+  } else if (kind === 'x') {
+    root.append(playBtn('Probar una cruz', async () => { await ready(filesOf('x', set)); audition.x(set, 0); }), xStrip(set),
+      el('p', { class: 'strip-hint' }, 'Deslizá el dedo por la tira'));
+  } else {
+    const cat = () => setOf('cat', chosen().cat);
+    root.append(playBtn('Escuchar', async () => { const c = cat(); await ready([...filesOf('win', set), c.win]); audition.win(set, c); }),
+      el('p', { class: 'melody' }, `Notas: ${set.notes.split('-').join(' → ')}`));
+  }
+  root.append(pick);
+  cards.push({ kind, set, root, chip, pick });
+  return root;
+}
+
+const host = document.getElementById('sections');
+for (const { kind, title, sub, sets } of KINDS) {
+  host.append(el('section', { 'aria-label': title }, el('h2', {}, title), el('p', { class: 'sub' }, sub), ...sets.map((s) => card(kind, s))));
+}
+document.getElementById('reset').addEventListener('click', () => { clearChoice(); refresh(); });
+refresh();
+// handy for tests: the defaults are known to the page
+window.__sonidos = { DEFAULTS };
