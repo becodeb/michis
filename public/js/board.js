@@ -2,7 +2,7 @@
 import { parseLevel, violations, isSolved, relatedCells, clashCells } from './rules.js';
 import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
-import { puff, burst, reduced, ring, sparkles, punch, glow } from './fx.js';
+import { puff, burst, reduced, ring, sparkles, punch, glow, lightCells, fadeLights } from './fx.js';
 import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
 import { progress, sparkleCount, punchScale, hapticFor, ACE_SPARKLES } from './streak.js';
 
@@ -568,21 +568,29 @@ export class Board {
       setTimeout(() => {
         setExpr(el, 'happy');
         el.classList.remove('bad', 'drop');
-        if (anim) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
+        if (anim) { if (el.classList.contains('hop')) { el.classList.remove('hop'); void el.offsetWidth; } el.classList.add('hop'); }
       }, k * 70);
     });
+    // the regions light up one after the other: one canvas group per region, read from the cells in a single pass
     const order = [...new Set(cats.map(([i]) => reg[i]))];
-    order.forEach((k, j) => {
-      setTimeout(() => {
-        for (let i = 0; i < n * n; i++) if (reg[i] === k) this.cells[i].classList.add('glow');
-      }, 120 + j * 90);
-    });
+    if (anim) {
+      const rects = order.map(() => []);
+      const slot = new Map(order.map((k, j) => [k, j]));
+      const radius = this.cellPx * 0.14;
+      for (let i = 0; i < n * n; i++) {
+        const r = this.cells[i].getBoundingClientRect();
+        rects[slot.get(reg[i])].push({ x: r.left, y: r.top, w: r.width, h: r.height });
+      }
+      order.forEach((k, j) => lightCells(rects[j], radius, 120 + j * 90));
+    }
     setTimeout(() => burst(this.board.getBoundingClientRect()), 150 + n * 70);
+    if (anim) setTimeout(fadeLights, 1450); // gone before the win sheet slides in
     return new Promise((res) => setTimeout(res, anim ? 1800 : 700));
   }
 
   destroy() {
     this.locked = true;
+    fadeLights();
     this.wrap.remove();
   }
 }
