@@ -257,6 +257,9 @@ input { font: inherit; }
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
 .fx-layer span { position: absolute; display: block; }
 .particle.conf { border-radius: 2px; }
+.streak-ring { box-sizing: border-box; border-style: solid; border-color: color-mix(in srgb, var(--ring, #ffc94a) 62%, var(--ring-mix, #7a56b0)); border-radius: 50%; box-shadow: 0 0 10px color-mix(in srgb, var(--ring, #ffc94a) 60%, transparent); }
+html[data-theme='dark'] .streak-ring { --ring-mix: #ffffff; }
+.streak-glow { background: radial-gradient(closest-side, rgba(255, 207, 92, 0.6), rgba(255, 207, 92, 0.28) 65%, rgba(255, 207, 92, 0)); }
 .particle svg { width: 100%; height: 100%; display: block; fill: currentColor; }
 
 /* ---------- sheets ---------- */

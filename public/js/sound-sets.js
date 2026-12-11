@@ -6,7 +6,7 @@ const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 
 const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), home: `cat/${set}-home.mp3` });
 const xFiles = (set, count) => ({ takes: n(set, count).map((f) => `x/${f}.mp3`), off: `x/${set}-off.mp3` });
 
-// A cat is placed: the same meow every time, higher with each cat on the board (`MEOW_TONES`); `takes` are small variations of it.
+// A cat is placed: the same meow every time, higher with each cat on the board (kill-streak maths in js/streak.js); `takes` are small variations of it.
 // `home` is the sleeping cat on the home screen. (Letters a-d were an earlier round, rejected: not reused, so a saved one falls back to the default.)
 export const CAT_SETS = [
   { id: 'e', name: 'Miau', note: 'El maullido clásico, bien marcado.', gain: 1, ...catFiles('e', 3) },
@@ -14,8 +14,6 @@ export const CAT_SETS = [
   { id: 'g', name: 'Videojuego', note: 'Un “mrau” cortito y saltarín.', gain: 1, ...catFiles('g', 3) },
   { id: 'h', name: 'Mimoso', note: 'Un maullido dulce y más largo.', gain: 1, ...catFiles('h', 3) },
 ];
-// Semitones for the first to the last cat of a level: a major pentatonic, so any two notes sound good together.
-export const MEOW_TONES = [-5, -3, 0, 2, 4];
 
 // An X is placed (dozens per level): `takes` go round robin; `off` is the removal; `ladder` is the semitones a drag climbs per tick (0 = none, capped at +3).
 export const X_SETS = [

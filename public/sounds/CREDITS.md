@@ -44,3 +44,12 @@ Kenney packs: licence page of each OpenGameArt entry says CC0; the zips carry `L
 | e "Glockenspiel" | [Glock-G4.wav](https://freesound.org/people/hollandm/sounds/693357/) | hollandm | Freesound | G5 B5 D6 G6 |
 
 The Kenney Music Jingles pack (https://opengameart.org/content/85-short-music-jingles, CC0) was measured and not used: take 07 of every family (and NES00, HIT15) is the same F-E-Eb-D descending cue, the old win sound.
+
+## Kill-streak layers (`streak/*.mp3`)
+
+Every cat of a level adds layers to its meow (js/streak.js); the game re-pitches them with `playbackRate`.
+
+| File | Material | Author | Source | Processing |
+| --- | --- | --- | --- | --- |
+| mallet | [Marimba - F#5 (VSCO 2 one-shot)](https://freesound.org/people/sgossner/sounds/373586/) | sgossner (Versilian Studios) | Freesound (CC0) | the same recorded note the win jingle "a" uses, one soft strike (0.75 s), low-pass 6 kHz |
+| boom | `drop_001.ogg` | Kenney | Interface Sounds, https://opengameart.org/content/interface-sounds | slowed to rate 0.55 (a soft thud), low-pass 1.8 kHz |

@@ -9,6 +9,7 @@ const DEFAULT_SOUNDS = [
   'cat/g-1.mp3', 'cat/g-2.mp3', 'cat/g-3.mp3', 'cat/g-home.mp3',
   'x/a-1.mp3', 'x/a-2.mp3', 'x/a-3.mp3', 'x/a-4.mp3', 'x/a-off.mp3',
   'win/a.mp3',
+  'streak/mallet.mp3', 'streak/boom.mp3',
 ];
 const SHELL = [
   '/', '/manifest.webmanifest',
@@ -19,7 +20,7 @@ const SHELL = [
     'js/nav.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
-    'js/sound-sets.js',
+    'js/sound-sets.js', 'js/streak.js',
     ...DEFAULT_SOUNDS.map((f) => 'sounds/' + f),
     'levels/index.json', 'levels/campaign.json', 'levels/daily.json',
     'levels/endless-0.json', 'levels/endless-1.json', 'levels/endless-2.json', 'levels/endless-3.json',

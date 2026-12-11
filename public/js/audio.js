@@ -3,7 +3,8 @@
 // Respects the mute setting. A sample that is not decoded yet is skipped silently.
 
 import { settings } from './storage.js';
-import { activeSets, filesOf, MEOW_TONES, UI_FILES } from './sound-sets.js';
+import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
+import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 
 // Category gain, relative to the master gain. Samples are already loudness-matched per kind.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
@@ -11,11 +12,20 @@ const active = activeSets();
 
 let ctx = null;
 let master = null;
+let reverbIn = null; // the send bus of the room reverb
 let enabled = true;
 const categories = {};
 const raw = new Map(); // file -> Promise<ArrayBuffer | null>
 const buffers = new Map(); // file -> AudioBuffer
+const peaks = new Map(); // file -> loudness (RMS over the sound)
 const decoding = new Map(); // file -> Promise<AudioBuffer | null>
+
+function peakOf(buf) {
+  const d = buf.getChannelData(0);
+  let m = 0;
+  for (let i = 0; i < d.length; i++) m += d[i] * d[i];
+  return Math.sqrt(m / d.length);
+}
 
 export function setEnabled(v) { enabled = !!v; }
 
@@ -32,12 +42,12 @@ function decode(f) {
   if (buffers.has(f)) return Promise.resolve(buffers.get(f));
   if (!decoding.has(f)) {
     decoding.set(f, raw.get(f).then((ab) => (ab ? ctx.decodeAudioData(ab.slice(0)) : null))
-      .then((buf) => { if (buf) buffers.set(f, buf); return buf; }).catch(() => null));
+      .then((buf) => { if (buf) { buffers.set(f, buf); peaks.set(f, peakOf(buf)); } return buf; }).catch(() => null));
   }
   return decoding.get(f);
 }
 
-const gameFiles = [...UI_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win)];
+const gameFiles = [...UI_FILES, ...STREAK_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win)];
 fetchFiles(gameFiles);
 
 export function unlock() {
@@ -50,8 +60,21 @@ export function unlock() {
     // a gentle safety net: the samples are quiet, quick repeats must not pump
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
+    // a fast limiter after the compressor: the streak stacks several voices and must never clip
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
     master.connect(comp);
-    comp.connect(ctx.destination);
+    comp.connect(lim);
+    lim.connect(ctx.destination);
+    // room reverb for the streak: ~1 s of dark decaying noise, sent to from the voices, returned quietly
+    const verb = ctx.createConvolver();
+    verb.buffer = impulse(ctx);
+    reverbIn = ctx.createGain();
+    const back = ctx.createGain();
+    back.gain.value = 0.6;
+    reverbIn.connect(verb);
+    verb.connect(back);
+    back.connect(master);
     for (const [cat, g] of Object.entries(CATEGORY_GAIN)) {
       categories[cat] = ctx.createGain();
       categories[cat].gain.value = g;
@@ -62,26 +85,50 @@ export function unlock() {
   if (ctx.state === 'suspended') ctx.resume();
 }
 
+/** About one second of decaying noise, darker as it fades (a one-pole low-pass that closes), the same on both channels. */
+function impulse(c) {
+  const len = Math.floor(c.sampleRate * 1.05);
+  const buf = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let y = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const a = 0.45 - 0.33 * t; // smoothing: 0.45 at the start, 0.12 at the end
+      y += a * ((Math.random() * 2 - 1) - y);
+      d[i] = y * (1 - t) ** 3 * Math.min(1, i / (0.004 * c.sampleRate));
+    }
+  }
+  return buf;
+}
+
 /** Makes sure these files are fetched and decoded (needs unlock() to have run). Resolves when done. */
 export function preload(files) {
   fetchFiles(files);
   return Promise.all(files.map(decode)).then((all) => all.every(Boolean));
 }
 
-/** Plays one sample on a new source so plays overlap. `jitter` is the random rate spread (+/-), `when` a delay in seconds. */
-function play(file, category, { rate = 1, gain = 1, jitter = 0.03, when = 0 } = {}) {
+/**
+ * Plays one sample on a new source so plays overlap. `jitter` is the random rate spread (+/-), `gainJitter` the gain spread,
+ * `when` a delay in seconds, `send` how much goes to the reverb.
+ */
+function play(file, category, { rate = 1, gain = 1, jitter = 0.03, gainJitter = 0.08, when = 0, send = 0 } = {}) {
   const buf = buffers.get(file);
   if (!enabled || !ctx || !buf) return null;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate * (1 - jitter + Math.random() * 2 * jitter);
   const g = ctx.createGain();
-  g.gain.value = gain * (0.92 + Math.random() * 0.16);
+  g.gain.value = gain * (1 - gainJitter + Math.random() * 2 * gainJitter);
   src.connect(g);
   g.connect(categories[category]);
-  src.onended = () => { src.disconnect(); g.disconnect(); };
+  let s = null;
+  if (send > 0 && reverbIn) { s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(reverbIn); }
+  src.onended = () => { src.disconnect(); g.disconnect(); if (s) s.disconnect(); };
   const at = ctx.currentTime + when;
   src.start(at);
+  const log = window.__michisAudio && window.__michisAudio.plays;
+  if (log) { log.push({ file, rate: src.playbackRate.value, gain: g.gain.value, at }); if (log.length > 300) log.shift(); }
   return { g, endsAt: at + buf.duration / src.playbackRate.value };
 }
 
@@ -98,38 +145,85 @@ function pick(key, takes) {
   return choice;
 }
 
-let lastCat = null; // the cat sound that is playing, so the win jingle can make room for it
+/** Gain that makes this take as loud (RMS) as the average take of its set, so a streak never gets quieter just because a take is softer. */
+function takeNorm(set, file) {
+  const all = set.takes.map((t) => peaks.get(t));
+  if (!peaks.get(file) || all.some((v) => !v)) return 1;
+  const mean = all.reduce((a, v) => a + v, 0) / all.length;
+  return Math.min(1.3, Math.max(0.77, mean / peaks.get(file)));
+}
 
-/** The k-th cat (1-based) of n: the first one meows low, the last one high. */
-const meowTone = (k, n) => MEOW_TONES[Math.round(Math.min(1, Math.max(0, n > 1 ? (k - 1) / (n - 1) : 0.5)) * (MEOW_TONES.length - 1))];
-const catSound = (set, k = 1, n = 1) => {
-  const p = play(pick(`cat-${set.id}`, set.takes), 'cat', { rate: semitones(meowTone(k, n)), gain: set.gain, jitter: 0.012 });
-  if (p) lastCat = p;
-};
+let meows = []; // the voices of the last cat (meow + stack) and its meow, so the ace can build on it and make room for the jingle
+let lastMeow = null; // {file, semis, gain, set}
+
+/**
+ * The k-th cat of n, kill-streak style (see js/streak.js): the meow climbs with every cat and layers join in.
+ * Without k/n, or for a cat in conflict, it is a plain meow.
+ */
+function catSound(set, k, n, conflict = false) {
+  const st = plan(k, n, conflict);
+  const file = pick(`cat-${set.id}`, set.takes);
+  const verb = st.layers ? st.layers.reverb : 0;
+  const rate = semitones(st.semis);
+  const meow = play(file, 'cat', { rate, gain: set.gain * st.gain * takeNorm(set, file), jitter: MEOW_JITTER, gainJitter: 0, send: verb });
+  meows = meow ? [meow] : [];
+  lastMeow = meow ? { file, semis: st.semis, gain: set.gain * st.gain * takeNorm(set, file), set } : null;
+  const L = st.layers;
+  if (!L) return;
+  if (st.note !== null) {
+    // low notes ring longer and add up louder with the meow: tilt them down a little
+    const note = (extra, g) => play('streak/mallet.mp3', 'cat', { rate: semitones(st.note + extra), gain: g * 2 ** (st.note / 24), jitter: 0, gainJitter: 0, send: verb });
+    note(0, L.note);
+    if (L.octave) note(12, L.octave);
+    if (L.fifth) note(7, L.fifth);
+  }
+  if (L.boom) play('streak/boom.mp3', 'cat', { gain: L.boom, jitter: 0, gainJitter: 0 });
+}
 const xTick = (set, step) => play(pick(`x-${set.id}`, set.takes), 'x', {
   rate: semitones(Math.min(3, step * set.ladder)), gain: set.gain * Math.max(0.55, 0.94 ** step),
 });
 const xOff = (set, step = 0) => play(set.off, 'soft', { gain: set.gain * Math.max(0.55, 0.94 ** step), jitter: 0.03 });
-function winSound(set) {
+/**
+ * The win jingle. With `ace` it is the end of a streak: a chord, a full boom and a stack of the last meow come first,
+ * then the jingle ~0.3 s later, with the meows fading under its first note (no meow ever starts or sounds at the end of it).
+ */
+function winSound(set, ace = false) {
   let start = 0;
-  // let the last cat's meow be heard, then fade what is left of it under the first note
-  if (lastCat && ctx && lastCat.endsAt > ctx.currentTime) {
-    start = Math.min(0.32, lastCat.endsAt - ctx.currentTime);
-    lastCat.g.gain.setTargetAtTime(0, ctx.currentTime + start, 0.05);
+  if (ace) {
+    start = ACE.jingleDelay;
+    aceSound();
   }
-  play(set.file, 'win', { gain: set.gain, jitter: 0, when: start });
+  const now = ctx ? ctx.currentTime : 0;
+  for (const m of meows) if (m.endsAt > now + start) m.g.gain.setTargetAtTime(0, now + start, 0.05);
+  meows = [];
+  play(set.file, 'win', { gain: set.gain, jitter: 0, gainJitter: 0.08, when: start });
+}
+
+function aceSound() {
+  // the chord is built on the tonic mallet note (the recorded G, which the last cat of a streak plays)
+  for (const [i, s] of ACE.chord.entries()) {
+    play('streak/mallet.mp3', 'cat', { rate: semitones(s), gain: ACE.chordGain, jitter: 0, gainJitter: 0, when: i * 0.006, send: ACE.reverb });
+  }
+  play('streak/boom.mp3', 'cat', { gain: ACE.boom, jitter: 0, gainJitter: 0 });
+  if (lastMeow) {
+    for (const c of ACE.stack) {
+      const v = play(lastMeow.file, 'cat', { rate: semitones(lastMeow.semis + c.semis), gain: lastMeow.gain * c.gain, jitter: MEOW_JITTER, gainJitter: 0, when: c.delay, send: ACE.reverb });
+      if (v) meows.push(v);
+    }
+  }
 }
 
 export const sfx = {
   stitch() { xTick(active.x, 0); },
   tick(step = 0) { xTick(active.x, step); },
   untick(step = 0) { xOff(active.x, step); },
-  // `k` cats are on the board, of the `n` it needs.
-  cat(k, n) { catSound(active.cat, k, n); },
+  // `k` cats are on the board (the ones in conflict not counted), of the `n` it needs; `conflict` for a cat that breaks a rule.
+  cat(k, n, conflict = false) { catSound(active.cat, k, n, conflict); },
   remove() { xOff(active.x); },
   boop() { play('violate.mp3', 'soft', { rate: 0.9 }); },
   button() { play('button.mp3', 'ui'); },
-  win() { winSound(active.win); },
+  // The ace: the board is solved.
+  win() { winSound(active.win, true); },
   // Soft low meow: the sleeping cat on the home screen.
   meow() { play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
 };
@@ -139,11 +233,13 @@ export const audition = {
   cat: catSound,
   x: xTick,
   xOff,
-  win: winSound,
+  win: (set) => winSound(set, false),
+  ace: (set) => winSound(set, true),
 };
 
 // Debug/test hook: which samples are decoded (name -> ms) and how many the game asked for.
 window.__michisAudio = {
+  plays: [], // what was played, newest last: {file, rate, gain, at}
   get loaded() { return Object.fromEntries([...buffers].map(([k, b]) => [k, Math.round(b.duration * 1000)])); },
   get total() { return gameFiles.length; },
   get files() { return [...gameFiles]; },

@@ -11,7 +11,7 @@ CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
 SRC=${SRC:-$CACHE/src}; FFMPEG=${FFMPEG:-$CACHE/bin/ffmpeg}
 OUT="$(cd "$(dirname "$0")/.." && pwd)/public/sounds"
 KI="$SRC/kis/x/Audio"; RPG="$SRC/rpg/x/RPG Sound Pack/inventory"; JG="$SRC/jing/x/OGG"
-mkdir -p "$OUT/cat" "$OUT/x" "$OUT/win"
+mkdir -p "$OUT/cat" "$OUT/x" "$OUT/win" "$OUT/streak"
 
 # level <wav> <target dB>: prints "<gain dB> <phone dB> <full dB>".
 # Loudness is judged as a phone speaker plays it: small speakers lose almost everything below ~500 Hz, so two files with
@@ -155,3 +155,9 @@ j win/c "$SRC/win/732943/preview.mp3" $WT 250 -12:0:1:300 -8:150:1:300 -5:300:1:
 j win/d "$SRC/win/692829/preview.mp3" $WT 300 0:0:1:300 4:150:1:300 7:300:1:300 12:450:1:800 -12:450:0.6:800
 # e "Glockenspiel" G5 B5 D6 G6 / sample toy glockenspiel (G7 as recorded) two octaves down
 LP=3500 j win/e "$SRC/win/693357/preview.mp3" $WT 250 -24:0:1:260 -20:110:1:260 -17:220:1:260 -12:330:1:650
+
+# ---------- kill-streak layers (js/streak.js): the game re-pitches these per cat with playbackRate ----------
+# mallet: the same recorded marimba note the win jingle is built from, as recorded (G5), one soft strike.
+b streak/mallet "$SRC/win/373586/preview.mp3" 0 0.75 1.0 2 350 -24 "lowpass=f=6000"
+# boom: a soft low thud (Kenney drop_001 slowed down); the mid band keeps it audible on a phone speaker.
+b streak/boom "$KI/drop_001.ogg" 0 0.2 0.55 2 140 -24 "lowpass=f=1800"

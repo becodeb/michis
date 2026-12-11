@@ -2,12 +2,14 @@
 // and a button per set that saves the choice for this device (read by audio.js on the next load).
 
 import { unlock, preload, audition, setEnabled } from './audio.js';
-import { CAT_SETS, X_SETS, WIN_SETS, MEOW_TONES, DEFAULTS, chosen, saved, choose, clearChoice, filesOf } from './sound-sets.js';
+import { STREAK_FILES } from './streak.js';
+import { CAT_SETS, X_SETS, WIN_SETS, DEFAULTS, chosen, saved, choose, clearChoice, filesOf, setOf } from './sound-sets.js';
 
 setEnabled(true);
+const LEVEL = 6; // cats in the level the audition steps through
 const NS = 'http://www.w3.org/2000/svg';
 const KINDS = [
-  { kind: 'cat', title: 'Gatos', sub: 'Suena cada vez que ponés un michi, cada vez un tono más arriba. Tocá varias veces para oírlo subir.', sets: CAT_SETS, word: 'gatos' },
+  { kind: 'cat', title: 'Gatos', sub: 'Cada michi suena más agudo y épico que el anterior; tocá Escuchar seis veces y el último es el que gana el nivel.', sets: CAT_SETS, word: 'gatos' },
   { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira para oírlo como en el juego.', sets: X_SETS, word: 'cruces' },
   { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
 ];
@@ -27,7 +29,7 @@ const xmark = () => svg('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" st
 const tick = () => svg('<path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>');
 
 let gesture = false;
-const everyFile = KINDS.flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)));
+const everyFile = [...STREAK_FILES, ...KINDS.flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)))];
 /** First touch anywhere: start audio and fetch every sample in the background. */
 function onGesture() {
   if (gesture) return;
@@ -105,8 +107,13 @@ function card(kind, set) {
       el('div', { class: 'set-name' }, el('b', {}, set.name), el('span', {}, set.note)),
       chip));
   if (kind === 'cat') {
-    let k = 0; // each press is the next cat of a level
-    root.append(playBtn('Escuchar', async () => { await ready(filesOf('cat', set)); audition.cat(set, (k++ % MEOW_TONES.length) + 1, MEOW_TONES.length); }));
+    let k = 0; // each press is the next cat of a level of LEVEL cats; the last one is the ace, with the win jingle
+    root.append(playBtn('Escuchar', async () => {
+      await ready([...filesOf('cat', set), ...STREAK_FILES, ...filesOf('win', setOf('win', chosen().win))]);
+      const at = (k++ % LEVEL) + 1;
+      audition.cat(set, at, LEVEL);
+      if (at === LEVEL) audition.ace(setOf('win', chosen().win));
+    }));
   } else if (kind === 'x') {
     root.append(playBtn('Probar una cruz', async () => { await ready(filesOf('x', set)); audition.x(set, 0); }), xStrip(set),
       el('p', { class: 'strip-hint' }, 'Deslizá el dedo por la tira'));

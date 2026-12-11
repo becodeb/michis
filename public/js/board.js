@@ -2,7 +2,8 @@
 import { parseLevel, violations, isSolved, relatedCells } from './rules.js';
 import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
-import { puff, burst, reduced } from './fx.js';
+import { puff, burst, reduced, ring, sparkles, punch, glow } from './fx.js';
+import { progress, sparkleCount, punchScale, hapticFor, ACE_SPARKLES } from './streak.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const EMPTY = 0;
@@ -203,18 +204,18 @@ export class Board {
     this.begin();
     const autoX = this.opts.settings && this.opts.settings().autoX;
     this.fast = targets.length > 3;
-    let cat = false;
+    let cat = -1;
     for (const { i, mark } of targets) {
       if (mark === 'cat') {
         this.put(i, CAT);
-        cat = true;
+        cat = i;
         if (autoX) for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
       } else if (mark === 'x') {
         if (this.marks[i] === EMPTY) this.put(i, STITCH);
       } else this.put(i, EMPTY);
     }
     this.fast = false;
-    if (cat) { this.meow(); haptic(12); } else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); haptic(6); } else sfx.remove();
+    if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); haptic(6); } else sfx.remove();
     this.commit();
     return true;
   }
@@ -335,8 +336,7 @@ export class Board {
       this.catEls.delete(i);
       this.marks[i] = lt.orig;
       this.put(i, CAT);
-      this.meow();
-      haptic(12);
+      this.meow(i);
       if (this.opts.settings && this.opts.settings().autoX) {
         for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
       }
@@ -354,8 +354,45 @@ export class Board {
     this.lastTap = { i, t: now, orig, step: this.step };
   }
 
-  /** The cat sound: one tone higher with every cat on the board. */
-  meow() { sfx.cat(this.marks.filter((m) => m === CAT).length, this.n); }
+  /**
+   * The kill-streak for the cat just placed in cell `i`: the meow, its layers, a ring and sparkles, a punch of the board and the
+   * vibration all grow with the cats on the board (the ones in conflict not counted). A cat in conflict gets none of it.
+   */
+  meow(i) {
+    const { n, reg } = this.level;
+    const v = violations(n, reg, this.marks);
+    if (v.bad.has(i)) { sfx.cat(1, n, true); haptic(12); return; }
+    const k = v.cats.filter((c) => !v.bad.has(c)).length;
+    const p = progress(k, n);
+    this.aceCell = i;
+    sfx.cat(k, n);
+    haptic(hapticFor(p));
+    if (reduced()) return;
+    const r = this.cells[i].getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    ring(x, y, r.width, this.regionColor(i), { grow: 2.2 + p * 0.8, dur: 500 + p * 120 });
+    sparkles(x, y, sparkleCount(p), 40 + p * 50);
+    punch(this.wrap, punchScale(p));
+  }
+
+  regionColor(i) { return this.board.style.getPropertyValue(`--c${this.level.reg[i]}`) || '#ffc94a'; }
+
+  /** The ace: the cat that solves the board gets a bigger ring, a crowd of sparkles and a soft glow over the board. */
+  aceFx() {
+    if (reduced()) return;
+    const i = this.aceCell;
+    if (i == null) return;
+    const r = this.cells[i].getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const color = this.regionColor(i);
+    ring(x, y, r.width, color, { grow: 4.2, dur: 760, width: 5 });
+    ring(x, y, r.width, '#ffc94a', { grow: 5.6, dur: 900, delay: 110, width: 3 });
+    sparkles(x, y, ACE_SPARKLES, 130);
+    glow(this.wrap.getBoundingClientRect());
+    punch(this.wrap, 1.026, 240);
+  }
 
   // ---- win ----
   celebrate() {
@@ -364,7 +401,8 @@ export class Board {
     const cats = [...this.catEls.entries()].sort((a, b) => a[0] - b[0]);
     const anim = !reduced();
     sfx.win();
-    haptic([20, 40, 20, 40, 60]);
+    this.aceFx();
+    haptic([25, 40, 25, 40, 90]);
     cats.forEach(([i, el], k) => {
       setTimeout(() => {
         setExpr(el, 'happy');

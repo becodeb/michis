@@ -23,7 +23,7 @@ await page.waitForSelector('button');
 await page.mouse.click(200, 400);
 await page.waitForFunction(() => { const a = window.__michisAudio; return a && Object.keys(a.loaded).length === a.total; }, null, { timeout: 8000 });
 const game = await page.evaluate(() => ({ files: window.__michisAudio.files, loaded: window.__michisAudio.loaded }));
-assert.equal(game.files.length, 12, 'defaults: 2 ui + 4 cat + 5 x + 1 win');
+assert.equal(game.files.length, 14, 'defaults: 2 ui + 2 streak + 4 cat + 5 x + 1 win');
 for (const f of game.files) assert.equal(sounds.get('sounds/' + f), 200, f);
 ok(`game: ${game.files.length} default samples fetched (200) and decoded`);
 assert.deepEqual(bad, []);
@@ -34,7 +34,8 @@ await page.goto(BASE + '/sonidos.html');
 await page.waitForSelector('.set');
 const expected = await page.evaluate(async () => {
   const m = await import(V('/js/sound-sets.js'));
-  return [...new Set([m.CAT_SETS.flatMap((s) => m.filesOf('cat', s)), m.X_SETS.flatMap((s) => m.filesOf('x', s)), m.WIN_SETS.flatMap((s) => m.filesOf('win', s))].flat())];
+  const st = await import(V('/js/streak.js'));
+  return [...new Set([st.STREAK_FILES, m.CAT_SETS.flatMap((s) => m.filesOf('cat', s)), m.X_SETS.flatMap((s) => m.filesOf('x', s)), m.WIN_SETS.flatMap((s) => m.filesOf('win', s))].flat())];
 });
 await page.mouse.click(200, 30);
 await page.waitForFunction((n) => Object.keys(window.__michisAudio.loaded).length >= n, expected.length, { timeout: 10000 });
@@ -52,6 +53,40 @@ let before = await page.evaluate(() => window.__starts);
 await page.locator('.set[data-kind=cat][data-set=f] .play').click();
 await page.waitForFunction((b) => window.__starts > b, before);
 ok('cat play button plays');
+// the cat card steps through a level of 6 cats; the 6th press is the ace (chord, boom, meow stack) plus exactly one jingle
+{
+  await page.reload();
+  await page.waitForSelector('.set');
+  await page.mouse.click(200, 30);
+  const catBtn = page.locator('.set[data-kind=cat][data-set=g] .play');
+  await catBtn.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length >= 20, null, { timeout: 10000 });
+  const rates = [];
+  for (let press = 1; press <= 6; press++) {
+    const from = await page.evaluate(() => window.__michisAudio.plays.length);
+    await catBtn.click();
+    await page.waitForTimeout(700);
+    const got = await page.evaluate((f) => window.__michisAudio.plays.slice(f), from);
+    const meows = got.filter((x) => /^cat\//.test(x.file));
+    rates.push(meows[0].rate);
+    const mallets = got.filter((x) => x.file === 'streak/mallet.mp3').length;
+    const wins = got.filter((x) => /^win\//.test(x.file));
+    if (press === 1) assert.equal(mallets, 0, 'the first cat has no mallet note');
+    if (press >= 2 && press < 6) assert.ok(mallets >= 1, `cat ${press} has a mallet note`);
+    if (press < 6) { assert.equal(wins.length, 0, 'no jingle before the ace'); assert.equal(meows.length, 1); }
+    else {
+      assert.equal(wins.length, 1, 'the ace plays exactly one jingle');
+      assert.equal(meows.length, 3, 'last meow plus a stack of two');
+      assert.ok(mallets >= 5, 'chord + note layers');
+      const jingleAt = wins[0].at;
+      assert.ok(meows.every((m) => m.at < jingleAt), 'no meow starts after the jingle does');
+    }
+  }
+  for (let i = 1; i < rates.length; i++) assert.ok(rates[i] > rates[i - 1], 'meow rate rises: ' + rates.join());
+  await page.reload();
+  await page.waitForSelector('.set');
+  ok(`audition: 6 presses climb (${rates.map((r) => r.toFixed(2)).join(' ')}), the 6th is the ace with one jingle`);
+}
 before = await page.evaluate(() => window.__starts);
 await page.locator('.set[data-kind=win][data-set=c] .play').click();
 await page.waitForTimeout(900);
@@ -110,6 +145,67 @@ await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length
 files = await page.evaluate(() => window.__michisAudio.files);
 assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/a-1.mp3') && files.includes('win/a.mp3'));
 ok('"Volver a los de siempre" restores the defaults');
+
+// ---- a real level: the streak ----
+async function openLevel() {
+  await page.goto(BASE + '/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.waitForSelector('.board');
+  await page.mouse.click(200, 30);
+  await page.waitForFunction(() => { const a = window.__michisAudio; return a && Object.keys(a.loaded).length === a.total; }, null, { timeout: 8000 });
+  await page.waitForTimeout(400);
+  return page.evaluate(async () => { const l = await (await import(V('/js/levels.js'))).levelByNumber(1); return { n: l.n, solution: l.solution }; });
+}
+async function place(i) {
+  const c = await page.evaluate((i) => { const r = document.querySelectorAll('.cell')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+  await page.mouse.click(c.x, c.y);
+  await page.waitForTimeout(40);
+  await page.mouse.click(c.x, c.y);
+  await page.waitForTimeout(350);
+}
+const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
+{
+  const { n, solution } = await openLevel();
+  const marks = [];
+  for (let r = 0; r < n; r++) { marks.push((await plays()).length); await place(r * n + solution[r]); }
+  await page.waitForTimeout(500);
+  const all = await plays();
+  const meows = [];
+  for (let r = 0; r < n; r++) {
+    const seg = all.slice(marks[r], r + 1 < n ? marks[r + 1] : undefined);
+    const m = seg.find((x) => /^cat\//.test(x.file));
+    assert.ok(m, `cat ${r + 1} meowed`);
+    meows.push(m.rate);
+    const mallets = seg.filter((x) => x.file === 'streak/mallet.mp3').length;
+    assert.equal(mallets > 0, r > 0, `cat ${r + 1} mallet layer`);
+    assert.ok(r === n - 1 || !seg.some((x) => /^win\//.test(x.file)), 'no jingle before the board is solved');
+  }
+  for (let i = 1; i < n; i++) assert.ok(meows[i] > meows[i - 1], 'real level: meow rate strictly rises ' + meows.join());
+  const tail = all.slice(marks[n - 1]);
+  const wins = tail.filter((x) => /^win\//.test(x.file));
+  assert.equal(wins.length, 1, 'solving plays exactly one jingle');
+  assert.ok(tail.filter((x) => /^cat\//.test(x.file)).every((x) => x.at < wins[0].at), 'no meow starts after the jingle');
+  assert.ok(tail.filter((x) => x.file === 'streak/boom.mp3').length >= 2, 'the ace adds a full boom');
+  ok(`real level (n=${n}): meow rates ${meows.map((r) => r.toFixed(2)).join(' ')}, then the ace with one jingle`);
+}
+{
+  const { n, solution } = await openLevel();
+  // a full board with the last cat breaking a rule: same column as the first one
+  for (let r = 0; r < n - 1; r++) await place(r * n + solution[r]);
+  const lastRow = n - 1;
+  const bad = lastRow * n + solution[0];
+  const before = (await plays()).length;
+  await place(bad);
+  await page.waitForTimeout(900);
+  const seg = (await plays()).slice(before);
+  assert.ok(!seg.some((x) => /^win\//.test(x.file)), 'a full-but-wrong board has no jingle');
+  assert.ok(!seg.some((x) => /^streak\//.test(x.file)), 'and no streak layers (no mallet, no boom)');
+  assert.equal(seg.filter((x) => /^cat\//.test(x.file)).length, 1, 'just one plain meow');
+  assert.ok(Math.abs(seg.find((x) => /^cat\//.test(x.file)).rate - 2 ** (-6 / 12)) < 0.01, 'a plain low meow (p = 0)');
+  ok('full-but-wrong board: plain low meow, no ace, no layers');
+}
 
 assert.deepEqual(errors, [], 'console errors');
 assert.deepEqual(bad, [], 'failed requests');
