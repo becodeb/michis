@@ -184,6 +184,10 @@ function takeNorm(set, file) {
   return Math.min(1.3, Math.max(0.77, mean / peaks.get(file)));
 }
 
+const OOPS = [-5, -9];
+const OOPS_GAIN = 1;
+const OOPS_OCTAVE = 0.5;
+
 let meows = []; // the voices of the last cat (meow + stack) and its meow, so the ace can build on it and make room for the jingle
 let lastMeow = null; // {file, semis, gain, set}
 
@@ -260,6 +264,9 @@ export const sfx = {
   cat(k, n, conflict = false) { catSound(active.cat, k, n, conflict); },
   remove() { xOff(active.x); },
   boop() { play('violate.mp3', 'soft', { rate: 0.9 }); },
+  // A cat in the wrong place: a comic "oh-oh", two low mallet notes going down.
+  // Each note carries a softer octave above it: the low one alone has almost nothing over 500 Hz, which a phone speaker drops.
+  oops() { OOPS.forEach((s, k) => [[s, 1], [s + 12, OOPS_OCTAVE]].forEach(([st, g]) => play('streak/mallet.mp3', 'cat', { rate: semitones(st), gain: OOPS_GAIN * g, jitter: 0, gainJitter: 0, when: k * 0.11 }))); },
   button() { play('button.mp3', 'ui'); },
   // The ace: the board is solved.
   win() { winSound(active.win, true); },

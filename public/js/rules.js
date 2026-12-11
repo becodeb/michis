@@ -53,6 +53,34 @@ export function relatedCells(n, reg, i) {
   return out;
 }
 
+/**
+ * Why the cat in cell `i` is in conflict: the cats it clashes with, and the cells that explain it (the stretch of row or column
+ * between the two cats, the region they share, or just the two cells when they touch). Only rule conflicts, never the solution.
+ */
+export function clashCells(n, reg, marks, i) {
+  const partners = [];
+  const cells = new Set();
+  const ri = (i / n) | 0;
+  const ci = i % n;
+  for (let j = 0; j < marks.length; j++) {
+    if (j === i || marks[j] !== 2) continue;
+    const rj = (j / n) | 0;
+    const cj = j % n;
+    const touch = Math.abs(ri - rj) <= 1 && Math.abs(ci - cj) <= 1;
+    const sameRow = ri === rj;
+    const sameCol = ci === cj;
+    const sameReg = reg[i] === reg[j];
+    if (!touch && !sameRow && !sameCol && !sameReg) continue;
+    partners.push(j);
+    cells.add(i);
+    cells.add(j);
+    if (sameRow) for (let c = Math.min(ci, cj); c <= Math.max(ci, cj); c++) cells.add(ri * n + c);
+    if (sameCol) for (let r = Math.min(ri, rj); r <= Math.max(ri, rj); r++) cells.add(r * n + ci);
+    if (sameReg) for (let k = 0; k < n * n; k++) if (reg[k] === reg[i]) cells.add(k);
+  }
+  return { partners, cells: [...cells] };
+}
+
 /** Region adjacency as an array of Sets. */
 export function adjacency(n, reg) {
   const adj = Array.from({ length: n }, () => new Set());

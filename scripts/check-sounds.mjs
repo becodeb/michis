@@ -193,17 +193,37 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
 {
   const { n, solution } = await openLevel();
   // a full board with the last cat breaking a rule: same column as the first one
+  await page.evaluate(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
   for (let r = 0; r < n - 1; r++) await place(r * n + solution[r]);
   const lastRow = n - 1;
   const bad = lastRow * n + solution[0];
   const before = (await plays()).length;
+  const vibBefore = await page.evaluate(() => window.__vib.length);
   await place(bad);
-  await page.waitForTimeout(900);
   const seg = (await plays()).slice(before);
   assert.ok(!seg.some((x) => /^win\//.test(x.file)), 'a full-but-wrong board has no jingle');
-  assert.ok(!seg.some((x) => /^streak\//.test(x.file)), 'and no streak layers (no mallet, no boom)');
+  assert.ok(!seg.some((x) => x.file === 'streak/boom.mp3'), 'and no boom');
   assert.equal(seg.filter((x) => /^cat\//.test(x.file)).length, 1, 'just one plain meow');
   assert.ok(Math.abs(seg.find((x) => /^cat\//.test(x.file)).rate - 2 ** (-6 / 12)) < 0.01, 'a plain low meow (p = 0)');
+  const oh = seg.filter((x) => x.file === 'streak/mallet.mp3');
+  assert.equal(oh.length, 4, 'the two-note oh-oh, once (each note with its soft octave)');
+  const low = oh.filter((x) => x.rate < 1);
+  assert.ok(low.length === 2 && Math.abs(low[0].rate - 2 ** (-5 / 12)) < 0.01 && Math.abs(low[1].rate - 2 ** (-9 / 12)) < 0.01, 'two mallet notes going down');
+  assert.ok(low[1].at - low[0].at > 0.09 && low[1].at - low[0].at < 0.13, 'about 110 ms apart');
+  assert.ok(oh.filter((x) => x.rate > 1).every((x) => x.gain < Math.max(...low.map((l) => l.gain))), 'the octave is softer');
+  assert.ok(!seg.some((x) => x.file === 'violate.mp3'), 'it replaces the boop');
+  const vibs = await page.evaluate(() => window.__vib.slice());
+  assert.deepEqual(vibs.slice(vibBefore).filter((p) => Array.isArray(p)), [[25, 50, 25]], 'vibrates [25, 50, 25]');
+  const marked = await page.evaluate(() => [...document.querySelectorAll('.cell')].map((c, i) => c.querySelector('.clash') ? i : -1).filter((i) => i >= 0));
+  const expected = [];
+  for (let r = 0; r < n; r++) expected.push(r * n + solution[0]);
+  assert.ok(expected.every((i) => marked.includes(i)), 'the cells of the shared column flash');
+  assert.ok(await page.evaluate((bad) => document.querySelectorAll('.cell')[bad].classList.contains('hx'), bad), 'the persistent outline stays');
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.clash').length), 0, 'the flash is gone after ~600 ms');
+  // removing the wrong cat clears everything at once
+  await place(bad);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.hx, .cat.bad, .clash').length), 0, 'removing it clears every mark');
   ok('full-but-wrong board: plain low meow, no ace, no layers');
 }
 

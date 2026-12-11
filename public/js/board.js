@@ -1,5 +1,5 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
-import { parseLevel, violations, isSolved, relatedCells } from './rules.js';
+import { parseLevel, violations, isSolved, relatedCells, clashCells } from './rules.js';
 import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced, ring, sparkles, punch, glow } from './fx.js';
@@ -15,6 +15,8 @@ const AUTO = 3; // stitch placed by the "cruces automáticas" option
 const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (x >>> 13)) * 1274126177; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
 /** A cell squeezes in a little when something lands in it (Web Animations: no forced reflow to restart it). */
+const SHAKE = [{ rotate: '0deg' }, { rotate: '-9deg' }, { rotate: '8deg' }, { rotate: '-6deg' }, { rotate: '4deg' }, { rotate: '0deg' }];
+const SHIVER = [{ translate: '0' }, { translate: '-2px 0' }, { translate: '2px 0' }, { translate: '-1.5px 0' }, { translate: '0' }];
 const bump = (cell) => { if (!reduced()) cell.animate([{ transform: 'scale(0.93)' }, { transform: 'scale(1)' }], { duration: 140, easing: 'ease-out' }); };
 
 /** One tapered brush stroke, drawn horizontally (length 46, thick in the middle, rounded ends). */
@@ -125,6 +127,9 @@ export class Board {
     this.cells = [];
     this.catEls = new Map();
     this.prevBad = new Set();
+    this.mover = -1;
+    this.clashAnims = new Set();
+    this.clashCats = new Set();
     this.released = new Set(); // lines that already played their release this level
     this.lastRelease = null;
     this.cellPx = 40;
@@ -302,10 +307,57 @@ export class Board {
         if (cat.dataset.expr !== 'happy') setExpr(cat, isBad ? 'worried' : 'normal');
       }
     }
-    let fresh = false;
-    v.bad.forEach((i) => { if (!this.prevBad.has(i)) fresh = true; });
+    const mover = this.mover;
+    this.mover = -1;
+    const wasBad = this.prevBad;
     this.prevBad = v.bad;
-    if (sound && fresh) setTimeout(() => sfx.boop(), 90);
+    this.clearClash(v.bad);
+    if (!sound) return;
+    const news = [...v.bad].filter((i) => !wasBad.has(i));
+    if (!news.length) return;
+    setTimeout(() => sfx.oops(), 90);
+    haptic([25, 50, 25]);
+    this.clash(mover >= 0 && v.bad.has(mover) ? [mover] : news);
+  }
+
+  /** The cat(s) just misplaced shake "no", their partners shiver, and the cells that explain the clash flash red (opacity only). */
+  clash(movers) {
+    const { n, reg } = this.level;
+    const calm = reduced();
+    this.clashCats = new Set();
+    const cells = new Set();
+    const partners = new Set();
+    for (const m of movers) {
+      const c = clashCells(n, reg, this.marks, m);
+      c.cells.forEach((k) => cells.add(k));
+      c.partners.forEach((k) => partners.add(k));
+      this.clashCats.add(m);
+      c.partners.forEach((k) => this.clashCats.add(k));
+    }
+    const run = (i, frames, dur) => {
+      const el = this.catEls.get(i);
+      if (!el || calm) return;
+      this.clashAnims.add(el.animate(frames, { duration: dur, easing: 'ease-in-out' }));
+    };
+    for (const m of movers) run(m, SHAKE, 450);
+    for (const p of partners) if (!movers.includes(p)) run(p, SHIVER, 320);
+    for (const k of cells) {
+      const f = document.createElement('i');
+      f.className = 'clash';
+      this.cells[k].prepend(f);
+      const a = f.animate([{ opacity: 0 }, { opacity: 0.6, offset: 0.25 }, { opacity: 0 }], { duration: 600, easing: 'ease-out' });
+      this.clashAnims.add(a);
+      a.onfinish = () => { f.remove(); this.clashAnims.delete(a); };
+    }
+  }
+
+  /** Fixing or removing a conflicting cat clears everything at once: when a cat that was part of it is no longer in conflict, stop the animations and the flashes. */
+  clearClash(bad) {
+    if (bad.size && [...this.clashCats].every((i) => bad.has(i))) return;
+    this.clashCats.clear();
+    for (const a of this.clashAnims) a.cancel();
+    this.clashAnims.clear();
+    this.board.querySelectorAll('.clash').forEach((f) => f.remove());
   }
 
   // ---- pointer ----
@@ -430,7 +482,8 @@ export class Board {
   meow(i) {
     const { n, reg } = this.level;
     const v = violations(n, reg, this.marks);
-    if (v.bad.has(i)) { sfx.cat(1, n, true); haptic(12); return; }
+    this.mover = i;
+    if (v.bad.has(i)) { sfx.cat(1, n, true); return; }
     const k = v.cats.filter((c) => !v.bad.has(c)).length;
     const p = progress(k, n);
     this.aceCell = i;
