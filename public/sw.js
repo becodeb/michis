@@ -3,6 +3,13 @@
 const VERSION = 'michis-%BUILD%';
 const V = '/v/%BUILD%/';
 const NAV_TIMEOUT = 3000;
+// Only the default sets are cached up front (keep in step with DEFAULTS in js/sound-sets.js); the others are cached when used.
+const DEFAULT_SOUNDS = [
+  'button.mp3', 'violate.mp3',
+  'cat/a-1.mp3', 'cat/a-2.mp3', 'cat/a-3.mp3', 'cat/a-4.mp3', 'cat/a-5.mp3', 'cat/a-6.mp3', 'cat/a-win.mp3', 'cat/a-home.mp3',
+  'x/d-1.mp3', 'x/d-2.mp3', 'x/d-3.mp3', 'x/d-4.mp3', 'x/d-off.mp3',
+  'win/a.mp3',
+];
 const SHELL = [
   '/', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',
@@ -12,9 +19,8 @@ const SHELL = [
     'js/nav.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
-    'sounds/x.mp3', 'sounds/x-off.mp3', 'sounds/violate.mp3', 'sounds/button.mp3', 'sounds/win.mp3',
-    'sounds/mrrp.mp3', 'sounds/meow-win.mp3', 'sounds/meow-01.mp3', 'sounds/meow-02.mp3', 'sounds/meow-03.mp3', 'sounds/meow-04.mp3',
-    'sounds/meow-05.mp3', 'sounds/meow-06.mp3', 'sounds/meow-07.mp3', 'sounds/meow-08.mp3', 'sounds/meow-09.mp3', 'sounds/meow-10.mp3', 'sounds/meow-11.mp3',
+    'js/sound-sets.js',
+    ...DEFAULT_SOUNDS.map((f) => 'sounds/' + f),
     'levels/index.json', 'levels/campaign.json', 'levels/daily.json',
     'levels/endless-0.json', 'levels/endless-1.json', 'levels/endless-2.json', 'levels/endless-3.json',
   ].map((p) => V + p),

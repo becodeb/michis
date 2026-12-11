@@ -266,7 +266,7 @@ export class Board {
         haptic(6);
       } else if (drag.mode === 'erase' && (cur === STITCH || cur === AUTO)) {
         this.put(i, EMPTY);
-        sfx.tick(Math.max(0, 6 - drag.count++));
+        sfx.untick(drag.count++);
       }
     };
     board.addEventListener('pointerdown', (e) => {
