@@ -33,6 +33,25 @@ Rejected by the owner: short kitten calls (round 1), trills, chirps and purrs (r
 
 Kenney packs: licence page of each OpenGameArt entry says CC0; the zips carry `License.txt` (CC0 1.0).
 
+### More cross proposals, sets g-r (T26)
+
+Same rules as a-f (low, soft, 70-130 ms, about -25 dB on a phone speaker). All sources are CC0 1.0, checked on each Freesound page on 2026-12-12 (`creativecommons.org/publicdomain/zero`). The HQ previews are kept in `~/.cache/michis-sounds/src/xsets/<id>/`; `scripts/build-sounds.sh` cuts them.
+
+| Set | Source recording (Freesound, CC0) | Author | Processing |
+| --- | --- | --- | --- |
+| g "Brocha" | [Brush 3 strokes](https://freesound.org/people/grakshay/sounds/641753/) | grakshay | the three strokes cut apart, rate 0.55-0.70, band 200-1500 Hz (two poles twice) |
+| h "Tiza" | [writing - chalk - set down 01](https://freesound.org/people/Anthousai/sounds/398489/), [drawing with chalk 01](https://freesound.org/people/_sinny_/sounds/822704/) and [02](https://freesound.org/people/_sinny_/sounds/822705/) | Anthousai, _sinny_ | the tick and short chalk strokes, rate 0.65-0.9, low-pass 1.6-2.2 kHz |
+| i "Gota" | [Quick Water Droplet](https://freesound.org/people/qubodup/sounds/792931/), [Fine Water Drop](https://freesound.org/people/qubodup/sounds/792927/), [Water_Drip_UI-01](https://freesound.org/people/SignatureSoundsOrg/sounds/873023/) | qubodup, SignatureSoundsOrg | first 90-140 ms, rate 0.85-1.0, low-pass 1.2-1.4 kHz |
+| j "Corcho" | [Popping Cork](https://freesound.org/people/milcahrawr/sounds/622150/), [Wine cork](https://freesound.org/people/HenKonen/sounds/757257/), [Cork Pop](https://freesound.org/people/Qvantor/sounds/882264/) | milcahrawr, HenKonen, Qvantor | first 80-90 ms, rate 0.6-0.9, low-pass 1.1-1.5 kHz |
+| k "Kalimba" | [Kalimba C3](https://freesound.org/people/dvdfu/sounds/536549/) | dvdfu | first 70-90 ms (muted by the fade), rate 0.6-0.95, low-pass 1.8 kHz |
+| l "Tac" | [Wood block hit](https://freesound.org/people/thomasjaunism/sounds/218460/), [wood_block.ogg](https://freesound.org/people/stwime/sounds/555545/) | thomasjaunism, stwime | rate 0.5-0.75, low-pass 1.5-1.8 kHz |
+| m "Clic suave" | `select_001`, `select_002`, `select_005`, `click_001` | Kenney | Interface Sounds, https://opengameart.org/content/interface-sounds; rate 0.6-0.8, low-pass 1.5-1.8 kHz |
+| n "Sello" | [Stamp](https://freesound.org/people/kermite607/sounds/362622/) and [Stamp](https://freesound.org/people/kermite607/sounds/362623/), [40- sello.wav](https://freesound.org/people/mushusito/sounds/472471/) | kermite607, mushusito | rate 0.55-0.8, low-pass 1.0-1.4 kHz |
+| o "Cuaderno" | [tap-6ts.wav](https://freesound.org/people/yaplasut1843/sounds/517098/), [ppk-tap-11.wav](https://freesound.org/people/OceanCookies/sounds/115496/) | yaplasut1843, OceanCookies | rate 0.55-0.95, low-pass 1.2-1.8 kHz |
+| p "Fieltro" | [Rhoda Knock](https://freesound.org/people/neverheardof.me/sounds/434518/), [EP-322 Vibraphone C High mp staccato 02](https://freesound.org/people/jonwalter43/sounds/593538/) | neverheardof.me, jonwalter43 | rate 0.6-0.9, low-pass 1.0-1.5 kHz |
+| q "Ping-pong" | [Ping pong ball hit](https://freesound.org/people/michorvath/sounds/269718/), [ping pong low.wav](https://freesound.org/people/goncalo95/sounds/396406/) | michorvath, goncalo95 | rate 0.45-0.9, low-pass 1.2-1.8 kHz |
+| r "Cuerda" | [Ukulele un-tuning plock](https://freesound.org/people/Sadiquecat/sounds/727372/), [Ukulele plong perc](https://freesound.org/people/Sadiquecat/sounds/742997/) | Sadiquecat | rate 0.55-0.8, 120 Hz high-pass on the plock, low-pass 1.2-1.6 kHz |
+
 ## Win jingles (`win/<set>.mp3`)
 
 | Set | Recorded note | Author | Source | Notes played |

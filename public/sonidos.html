@@ -59,6 +59,25 @@ html[data-theme='dark'] .pick.on { color: #123; }
 .pick svg { width: 18px; height: 18px; }
 .summary { margin-top: 32px; background: var(--hl); border-radius: 20px; padding: 14px 16px; font-size: 17px; line-height: 1.4; }
 .summary b { font-weight: 700; }
+/* crosses: all the sets side by side, two to a row, with the melody switch pinned on top while scrolling */
+.seg-wrap { position: sticky; top: 0; z-index: 6; padding: 8px 0 10px; background: var(--bg); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 18px; background: var(--soft); }
+.seg button { min-height: 44px; border-radius: 14px; font-size: 16.5px; font-weight: 600; color: var(--plum); }
+.seg button[aria-pressed='true'] { background: var(--yarn); color: var(--ink); box-shadow: 0 2px 0 var(--yarn-deep); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.grid .set { position: relative; margin-top: 0; padding: 10px; border-radius: 20px; display: flex; flex-direction: column; }
+.grid .set-head { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 8px; align-items: center; }
+.grid .set-name { display: contents; }
+.grid .set-name b { font-size: 17px; line-height: 1.1; }
+.grid .set-name span { grid-column: 1 / -1; font-size: 13px; line-height: 1.25; min-height: 2.5em; }
+.grid .letter { width: 34px; height: 34px; border-radius: 11px; font-size: 18px; }
+.grid .chip { position: absolute; top: -9px; right: 10px; font-size: 11.5px; padding: 2px 9px; }
+.grid .play { margin-top: 8px; min-height: 44px; border-radius: 15px; font-size: 15px; gap: 8px; }
+.grid .play .tri { width: 26px; height: 26px; }
+.grid .play .tri svg { width: 12px; height: 12px; }
+.grid .strip { margin-top: 8px; gap: 3px; }
+.grid .pick { margin-top: auto; min-height: 40px; border-radius: 12px; font-size: 14px; padding: 6px; text-align: center; line-height: 1.15; }
+.grid .strip + .pick { margin-top: 8px; }
 .reset { margin: 12px auto 0; display: block; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(var(--sab) + 12px); background: linear-gradient(to top, var(--bg) 70%, transparent); display: flex; justify-content: center; pointer-events: none; }
 .bar .btn { pointer-events: auto; width: min(100%, 428px); text-decoration: none; }

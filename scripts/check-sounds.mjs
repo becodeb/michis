@@ -42,8 +42,17 @@ await page.waitForFunction((n) => Object.keys(window.__michisAudio.loaded).lengt
 for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
-ok(`sonidos: ${expected.length} files of all sets return 200 and decode`);
-assert.equal(await page.locator('.set').count(), 4 + 6 + 5);
+ok(`sonidos: ${expected.length} files of all sets (crosses a-r) return 200 and decode`);
+assert.equal(await page.locator('.set').count(), 4 + 18 + 5);
+assert.equal(await page.locator('.grid .set[data-kind=x]').count(), 18, 'every cross set (a-r) sits in the one grid');
+assert.ok(['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'].every((l) => expected.includes(`x/${l}-1.mp3`) && expected.includes(`x/${l}-off.mp3`)), 'the new sets are in the list that was fetched');
+assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Con melodía');
+{
+  // the grid is compact: two cards per row, all fully inside a 390 px phone
+  const boxes = await page.locator('.grid .set').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: Math.round(r.top + scrollY) }; }));
+  assert.ok(boxes.every((b) => b.l >= 0 && b.r <= 390), 'inside the phone width');
+  assert.equal(new Set(boxes.map((b) => b.t)).size, 9, 'two cards per row: 9 rows for 18 sets');
+}
 assert.equal(await page.locator('.set.live').count(), 3);
 assert.match(await page.textContent('#summary'), /gatos G, cruces A, ganar A/);
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
@@ -147,9 +156,9 @@ assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/a-1.mp3') && files.
 ok('"Volver a los de siempre" restores the defaults');
 
 // ---- a real level: the streak ----
-async function openLevel(num = 1) {
+async function openLevel(num = 1, keepSounds = false) {
   await page.goto(BASE + '/');
-  await page.evaluate((num) => { localStorage.clear(); localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: num, best: {} } })); }, num);
+  await page.evaluate(([num, keep]) => { if (!keep) localStorage.clear(); localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: num, best: {} } })); }, [num, keepSounds]);
   await page.reload();
   await page.evaluate((num) => { location.hash = '#/play/' + num; }, num);
   await page.waitForSelector('.board');
@@ -229,6 +238,88 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
 
 // ---- crosses: a phrase that hangs, a release, no fatigue ----
 const cellXY = (i) => page.evaluate((i) => { const r = document.querySelectorAll('.cell')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+
+// ---- crosses with and without the melody: the switch on the page, saved with the pick, honoured by the game ----
+{
+  const dragStrip = async (set) => {
+    const strip = page.locator(`.set[data-kind=x][data-set=${set}] .strip`);
+    await strip.scrollIntoViewIfNeeded();
+    const r = await strip.boundingBox();
+    const from = await page.evaluate(() => window.__michisAudio.plays.length);
+    await page.mouse.move(r.x + 2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    for (let step = 0; step <= 60; step++) await page.mouse.move(r.x + 2 + (r.width - 4) * (step / 60), r.y + r.height / 2);
+    await page.mouse.up();
+    return (await page.evaluate((f) => window.__michisAudio.plays.slice(f), from)).filter((x) => x.file === `x/${set}-1.mp3`);
+  };
+  const spread = (xs) => Math.max(...xs.map((x) => x.rate)) / Math.min(...xs.map((x) => x.rate));
+  await page.goto(BASE + '/sonidos.html');
+  await page.waitForSelector('.set');
+  await page.mouse.click(200, 30);
+  await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length >= 100, null, { timeout: 10000 });
+  let xs = await dragStrip('k');
+  assert.equal(xs.length, 8);
+  assert.ok(spread(xs) > 1.2, 'with the melody the strip climbs and falls: spread ' + spread(xs).toFixed(3));
+  await page.locator('.seg button[data-melody="0"]').click();
+  assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Sin melodía');
+  assert.match(await page.textContent('#summary'), /cruces A sin melodía/, 'the summary tells it');
+  xs = await dragStrip('k');
+  assert.equal(xs.length, 8);
+  assert.ok(spread(xs) < 1.06, 'without it all 8 are the same note, give or take a hair: spread ' + spread(xs).toFixed(3));
+  assert.ok(new Set(xs.map((x) => x.rate.toFixed(4))).size > 4, 'but with a tiny random variation');
+  const stall = xs.findIndex((x, i) => i > 0 && x.at - xs[i - 1].at > 0.17); // a slow machine can stall mid-drag; judge the unbroken run
+  const run = stall < 0 ? xs : xs.slice(0, stall);
+  assert.ok(run.every((x, i) => i === 0 || x.gain <= run[i - 1].gain * 1.03), 'never louder than the one before');
+  if (run.length === 8) assert.ok(xs[7].gain < xs[0].gain * 0.6, 'still quieter in a fast run');
+  const rel = await page.evaluate(() => window.__michisAudio.plays.filter((x) => x.file === 'streak/mallet.mp3').length);
+  assert.ok(rel >= 4, 'the release on the last tile is still there (two strips, two notes each)');
+  xs = await dragStrip('b');
+  assert.ok(spread(xs) < 1.06, 'the switch applies to every card, not just one');
+  // nothing is saved until "Probar en el juego"
+  assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), null);
+  assert.equal(await page.locator('.set.live[data-kind=x]').count(), 0, 'no cross set is "in the game" while the switch differs from it');
+  await page.locator('.set[data-kind=x][data-set=k] .pick').click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), JSON.stringify({ x: 'k', xMelody: false }));
+  assert.match(await page.textContent('#summary'), /cruces K sin melodía/);
+  await page.reload();
+  await page.waitForSelector('.set');
+  assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Sin melodía', 'the saved choice comes back with the page');
+  assert.equal(await page.locator('.set.live[data-kind=x][data-set=k]').count(), 1);
+  await page.locator('.seg button[data-melody="1"]').click();
+  assert.equal(await page.locator('.set.live[data-kind=x]').count(), 0, 'with the switch back on, K is no longer what the game plays');
+  assert.equal(await page.locator('.set[data-kind=x][data-set=k] .pick:visible').count(), 1);
+  ok('crosses switch: with melody the strip climbs, without it all 8 are one note (varied a hair), still quieter in runs, release kept; saved as {x:"k",xMelody:false}');
+  // the game after a reload
+  await page.goto(BASE + '/');
+  await page.waitForSelector('button');
+  const num = await page.evaluate(async () => { const m = await import(V('/js/levels.js')); for (let i = 1; i < 400; i++) if ((await m.levelByNumber(i)).n === 9) return i; });
+  const { n } = await openLevel(num, true);
+  assert.equal(n, 9);
+  assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), JSON.stringify({ x: 'k', xMelody: false }));
+  const from = (await plays()).length;
+  const a = await cellXY(0); const b = await cellXY(7);
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  for (let step = 1; step <= 30; step++) await page.mouse.move(a.x + (b.x - a.x) * (step / 30), a.y);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  xs = (await plays()).slice(from).filter((x) => x.file === 'x/k-1.mp3');
+  assert.equal(xs.length, 8, 'the game plays the chosen cross set');
+  assert.ok(spread(xs) < 1.06, 'and honours "sin melodía": spread ' + spread(xs).toFixed(3));
+  ok('game after reload: cross set K, eight crosses, one note (spread ' + spread(xs).toFixed(3) + ')');
+  // and back to the default: with the melody the game climbs again
+  await page.evaluate(() => localStorage.setItem('michis.sounds', JSON.stringify({ x: 'k' })));
+  await openLevel(num, true);
+  const from2 = (await plays()).length;
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  for (let step = 1; step <= 30; step++) await page.mouse.move(a.x + (b.x - a.x) * (step / 30), a.y);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  xs = (await plays()).slice(from2).filter((x) => x.file === 'x/k-1.mp3');
+  assert.ok(xs.length === 8 && spread(xs) > 1.2, 'without xMelody saved the game plays the phrase: spread ' + spread(xs).toFixed(3));
+  ok('game with melody (default): spread ' + spread(xs).toFixed(3));
+}
+
 const releasesIn = (list) => list.filter((x) => x.file === 'streak/mallet.mp3').length / 2;
 {
   // a drag of 8 crosses on a 9x9 level

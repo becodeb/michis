@@ -1,6 +1,7 @@
 // The sound proposals as data, shared by the game (audio.js) and the audition page (sonidos.html).
 // Files live under public/sounds/ and are produced by scripts/build-sounds.sh from CC0 recordings (see sounds/CREDITS.md).
-// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win}.
+// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, xMelody?}
+// (`xMelody: false` = crosses without the hanging phrase; absent = with it).
 
 const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 1}`);
 const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), home: `cat/${set}-home.mp3` });
@@ -23,6 +24,18 @@ export const X_SETS = [
   { id: 'd', name: 'Thock', note: 'Una tecla grave y seca.', gain: 1, ...xFiles('d', 4) },
   { id: 'e', name: 'Almohadón', note: 'Un golpecito amortiguado de tela.', gain: 1, ...xFiles('e', 4) },
   { id: 'f', name: 'Marimba', note: 'Una marimba grave y redonda.', gain: 1, ...xFiles('f', 4) },
+  { id: 'g', name: 'Brocha', note: 'Un pincelazo suave, como la cruz dibujada.', gain: 1, ...xFiles('g', 4) },
+  { id: 'h', name: 'Tiza', note: 'Un toquecito seco de tiza en el pizarrón.', gain: 1, ...xFiles('h', 4) },
+  { id: 'i', name: 'Gota', note: 'Una gotita de agua que hace plop.', gain: 1, ...xFiles('i', 4) },
+  { id: 'j', name: 'Corcho', note: 'Un corchito que sale despacio, sin estallar.', gain: 1, ...xFiles('j', 4) },
+  { id: 'k', name: 'Kalimba', note: 'Una kalimba grave y apagadita.', gain: 1, ...xFiles('k', 4) },
+  { id: 'l', name: 'Tac', note: 'Un bloque de madera, seco y cortito.', gain: 1, ...xFiles('l', 4) },
+  { id: 'm', name: 'Clic suave', note: 'Un clic de pantalla, redondo y bajito.', gain: 1, ...xFiles('m', 4) },
+  { id: 'n', name: 'Sello', note: 'Un sello de goma apoyado en la mesa.', gain: 1, ...xFiles('n', 4) },
+  { id: 'o', name: 'Cuaderno', note: 'Un golpecito de dedo sobre el cuaderno.', gain: 1, ...xFiles('o', 4) },
+  { id: 'p', name: 'Fieltro', note: 'Un mazo de fieltro sobre una tecla grave.', gain: 1, ...xFiles('p', 4) },
+  { id: 'q', name: 'Ping-pong', note: 'Una pelotita hueca: tok.', gain: 1, ...xFiles('q', 4) },
+  { id: 'r', name: 'Cuerda', note: 'Una cuerda de ukelele tapada con el dedo.', gain: 1, ...xFiles('r', 4) },
 ];
 
 // The jingle when a level is won: only the notes, no cat on top (the owner asked for that).
@@ -46,6 +59,7 @@ export function chosen() {
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { /* no storage or bad json */ }
   const out = {};
   for (const kind of Object.keys(LISTS)) out[kind] = LISTS[kind].some((s) => s.id === saved[kind]) ? saved[kind] : DEFAULTS[kind];
+  out.xMelody = saved.xMelody !== false;
   return out;
 }
 
@@ -55,12 +69,15 @@ export function saved() {
   let raw = {};
   try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { /* ignore */ }
   for (const kind of Object.keys(LISTS)) if (raw[kind] === c[kind]) out[kind] = c[kind];
+  if (raw.xMelody === false) out.xMelody = false;
   return out;
 }
 
-export function choose(kind, id) {
+/** Saves the choice of a set; for crosses, `melody` (false = without the phrase) is saved along with it. */
+export function choose(kind, id, melody = true) {
   if (!LISTS[kind] || !LISTS[kind].some((s) => s.id === id)) return;
   const next = { ...saved(), [kind]: id };
+  if (kind === 'x') { if (melody === false) next.xMelody = false; else delete next.xMelody; }
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
 }
 
@@ -78,5 +95,5 @@ export function filesOf(kind, set) {
 /** The sets in use on this device. */
 export function activeSets() {
   const c = chosen();
-  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win) };
+  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), melody: c.xMelody };
 }

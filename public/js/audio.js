@@ -217,8 +217,9 @@ function catSound(set, k, n, conflict = false) {
 // A cross plays the next note of a short low phrase on the set's first take (js/crosses.js): it hangs, restarts after a
 // pause and sinks in fast runs, so dozens of crosses never tire. The cat sounds stay louder.
 let crossState = freshState();
-const xTick = (set) => {
-  const a = advance(crossState, performance.now());
+// Without the melody (a setting, see sound-sets.js) every cross is the same note with a tiny variation.
+const xTick = (set, melody = active.melody) => {
+  const a = advance(crossState, performance.now(), melody);
   crossState = a.state;
   play(set.takes[0], 'x', { rate: semitones(a.semis), gain: set.gain * a.gain, jitter: 0.01, gainJitter: 0.01 });
 };
@@ -277,7 +278,7 @@ export const sfx = {
 /** The same sounds for any set, used by the audition page (/sonidos.html). */
 export const audition = {
   cat: catSound,
-  x: xTick,
+  x: (set, melody) => xTick(set, melody),
   release: xRelease,
   xOff,
   win: (set) => winSound(set, false),

@@ -10,7 +10,7 @@ const LEVEL = 6; // cats in the level the audition steps through
 const NS = 'http://www.w3.org/2000/svg';
 const KINDS = [
   { kind: 'cat', title: 'Gatos', sub: 'Cada michi suena más agudo y épico que el anterior; tocá Escuchar seis veces y el último es el que gana el nivel.', sets: CAT_SETS, word: 'gatos' },
-  { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel: cada cruz es la próxima nota de una melodía suave. Deslizá por la tira; la última cruz cierra la línea.', sets: X_SETS, word: 'cruces' },
+  { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira de cada una; la última cruz cierra la línea. Con melodía, cada cruz es la próxima nota de una frase suave; sin melodía, todas son la misma nota.', sets: X_SETS, word: 'cruces' },
   { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
 ];
 
@@ -42,12 +42,16 @@ addEventListener('pointerdown', onGesture, { passive: true });
 async function ready(files) { onGesture(); unlock(); await preload(files); }
 
 const cards = []; // {kind, set, root, chip, pick}
+let melody = chosen().xMelody; // the melody switch of the page: it applies to every cross card and is saved with "Probar en el juego"
+const segBtns = [];
 
 function refresh() {
   const now = chosen(); const own = saved();
+  for (const b of segBtns) b.setAttribute('aria-pressed', String((b.dataset.melody === '1') === melody));
   for (const c of cards) {
-    const live = now[c.kind] === c.set.id;
-    const picked = own[c.kind] === c.set.id;
+    const x = c.kind === 'x'; // a cross set is "in the game" only with the same melody setting too
+    const live = now[c.kind] === c.set.id && (!x || now.xMelody === melody);
+    const picked = own[c.kind] === c.set.id && (!x || (own.xMelody !== false) === melody);
     c.root.classList.toggle('live', live);
     c.chip.hidden = !live;
     c.pick.hidden = live && !picked; // already what the game plays: nothing to try
@@ -55,7 +59,7 @@ function refresh() {
     c.pick.setAttribute('aria-pressed', String(picked));
     c.pick.replaceChildren(...(picked ? [tick(), 'Elegido en este celular'] : ['Probar en el juego']));
   }
-  const parts = KINDS.map((k) => `${k.word} ${now[k.kind].toUpperCase()}`);
+  const parts = KINDS.map((k) => `${k.word} ${now[k.kind].toUpperCase()}${k.kind === 'x' && !melody ? ' sin melodía' : ''}`);
   const summary = document.getElementById('summary');
   summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')));
 }
@@ -79,7 +83,7 @@ function xStrip(set) {
     if (i < 0 || drag.seen.has(i)) return;
     drag.seen.add(i);
     tiles[i].classList.add('on');
-    audition.x(set);
+    audition.x(set, melody);
     if (i === 7) audition.release('r0'); // the last tile closes the line: the small resolving sound
   };
   strip.addEventListener('pointerdown', async (e) => {
@@ -101,7 +105,7 @@ function xStrip(set) {
 function card(kind, set) {
   const chip = el('span', { class: 'chip', hidden: true }, 'En el juego');
   const pick = el('button', { class: 'pick', type: 'button', 'aria-pressed': 'false' });
-  pick.addEventListener('click', () => { choose(kind, set.id); refresh(); });
+  pick.addEventListener('click', () => { choose(kind, set.id, melody); refresh(); });
   const root = el('article', { class: 'set', 'data-kind': kind, 'data-set': set.id },
     el('div', { class: 'set-head' },
       el('div', { class: 'letter', 'aria-hidden': 'true' }, set.id.toUpperCase()),
@@ -116,8 +120,7 @@ function card(kind, set) {
       if (at === LEVEL) audition.ace(setOf('win', chosen().win));
     }));
   } else if (kind === 'x') {
-    root.append(playBtn('Probar una cruz', async () => { await ready([...filesOf('x', set), ...STREAK_FILES]); audition.x(set); }), xStrip(set),
-      el('p', { class: 'strip-hint' }, 'Deslizá el dedo por la tira'));
+    root.append(playBtn('Una cruz', async () => { await ready([...filesOf('x', set), ...STREAK_FILES]); audition.x(set, melody); }), xStrip(set));
   } else {
     root.append(playBtn('Escuchar', async () => { await ready(filesOf('win', set)); audition.win(set); }),
       el('p', { class: 'melody' }, `Notas: ${set.notes.split('-').join(' → ')}`));
@@ -127,11 +130,22 @@ function card(kind, set) {
   return root;
 }
 
+function melodySwitch() {
+  const mk = (on, label) => {
+    const b = el('button', { type: 'button', 'data-melody': on ? '1' : '0', 'aria-pressed': 'false' }, label);
+    b.addEventListener('click', () => { melody = on; refresh(); });
+    segBtns.push(b);
+    return b;
+  };
+  return el('div', { class: 'seg-wrap' }, el('div', { class: 'seg', role: 'group', 'aria-label': 'Melodía de las cruces' }, mk(true, 'Con melodía'), mk(false, 'Sin melodía')));
+}
+
 const host = document.getElementById('sections');
 for (const { kind, title, sub, sets } of KINDS) {
-  host.append(el('section', { 'aria-label': title }, el('h2', {}, title), el('p', { class: 'sub' }, sub), ...sets.map((s) => card(kind, s))));
+  const list = sets.map((s) => card(kind, s));
+  host.append(el('section', { 'aria-label': title }, el('h2', {}, title), el('p', { class: 'sub' }, sub), ...(kind === 'x' ? [melodySwitch(), el('div', { class: 'grid' }, ...list)] : list)));
 }
-document.getElementById('reset').addEventListener('click', () => { clearChoice(); refresh(); });
+document.getElementById('reset').addEventListener('click', () => { clearChoice(); melody = true; refresh(); });
 refresh();
 // handy for tests: the defaults are known to the page
 window.__sonidos = { DEFAULTS };

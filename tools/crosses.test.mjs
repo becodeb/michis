@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  advance, freshState, nextIndex, phraseSemis, PHRASE_MAX, runGain, nextRun, RESTART_MS, FAST_MS,
+  advance, freshState, PLAIN_JITTER, nextIndex, phraseSemis, PHRASE_MAX, runGain, nextRun, RESTART_MS, FAST_MS,
   isComplete, completedBy, allComplete, lineCells, releaseAllowed, releaseDyad,
 } from '../public/js/crosses.js';
 
@@ -42,6 +42,16 @@ test('fast runs get quieter, down to about -8 dB, and a pause brings the level b
   assert.ok(run(Array(10).fill(250)).every((d) => d.gain === 1));
   assert.equal(nextRun(5, FAST_MS), 2);
   assert.equal(runGain(0), 1);
+});
+
+test('without the melody every cross is the same note with a tiny variation, and runs still get quieter', () => {
+  let s = freshState(); let t = 1000; const out = [];
+  for (let i = 0; i < 12; i++) { t += i ? 30 : 0; const a = advance(s, t, false); s = a.state; out.push(a); }
+  assert.ok(out.every((a) => Math.abs(a.semis) <= PLAIN_JITTER), 'within +/-0.25 semitone');
+  assert.ok(new Set(out.map((a) => a.semis)).size > 6, 'but not identical');
+  assert.ok(out.every((a, i) => i === 0 || a.gain <= out[i - 1].gain) && out.at(-1).gain < 0.5, 'quieter in a fast run');
+  assert.equal(advance(freshState(), 0, false, () => 0.5).semis, 0, 'a middle draw is exactly the note');
+  assert.equal(advance(freshState(), 0, true).semis, 0, 'with the melody the first cross is still the lowest note');
 });
 
 // a 4x4 board: regions a (top-left 2x2), b (top-right 2x2), c (bottom-left 2x2), d (bottom-right 2x2)

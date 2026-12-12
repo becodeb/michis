@@ -27,12 +27,18 @@ export const runGain = (run) => 10 ** (Math.max(MIN_GAIN_DB, -1.15 * run) / 20);
 
 export const freshState = () => ({ index: null, run: 0, at: null });
 
-/** The next cross at time `now` (ms): {semis, gain, state}. Pure: pass the returned state back in. */
-export function advance(state, now) {
+export const PLAIN_JITTER = 0.25; // without the melody every cross is the same note, +/- this many semitones at random
+
+/**
+ * The next cross at time `now` (ms): {semis, gain, state}. Pure: pass the returned state back in.
+ * Without `melody` the pitch is the same note with a tiny random variation (`rnd` returns [0, 1)); the quieter runs stay.
+ */
+export function advance(state, now, melody = true, rnd = Math.random) {
   const gap = state.at == null ? null : now - state.at;
   const index = nextIndex(state.index, gap);
   const run = nextRun(state.run, gap);
-  return { semis: phraseSemis(index), gain: runGain(run), state: { index, run, at: now } };
+  const semis = melody ? phraseSemis(index) : (rnd() * 2 - 1) * PLAIN_JITTER;
+  return { semis, gain: runGain(run), state: { index, run, at: now } };
 }
 
 // ---- lines ----

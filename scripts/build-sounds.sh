@@ -6,6 +6,7 @@
 #   meow/<freesound id>.mp3          public CC0 previews from freesound.org
 #   kis/x/Audio/*.ogg                Kenney Interface Sounds      jing/x/OGG/jingles_*/*.ogg  Kenney Music Jingles
 #   rpg/x/RPG Sound Pack/...         Kenney RPG Sound Pack        notes/*.mp3                 single notes for jingles (win section)
+#   xsets/<freesound id>/preview.mp3 HQ CC0 previews from freesound.org for cross sets g-r
 set -euo pipefail
 CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
 SRC=${SRC:-$CACHE/src}; FFMPEG=${FFMPEG:-$CACHE/bin/ffmpeg}
@@ -118,6 +119,82 @@ b x/f-2 "$KI/pluck_001.ogg" 0 0.068 0.62 3 50 $XT "lowpass=f=1500"
 b x/f-3 "$KI/pluck_001.ogg" 0 0.053 0.50 3 50 $XT "lowpass=f=1500"
 b x/f-4 "$KI/pluck_001.ogg" 0 0.075 0.70 3 50 $XT "lowpass=f=1500"
 b x/f-off "$KI/pluck_001.ogg" 0 0.05 0.45 4 60 $XO "lowpass=f=1200"
+
+# ---------- more cross proposals g-r (T26): different materials, same rules: low, soft, 40-150 ms, dry; every source CC0 ----------
+# Sources in $SRC/xsets/<freesound id>/preview.mp3 (HQ Freesound previews) and the Kenney packs above. The game pitches take 1 along a phrase.
+XS=$SRC/xsets
+# set g "Brocha": one stroke of a paintbrush on paper, sliced in three strokes (grakshay 641753), the hiss low-passed to a soft swish
+b x/g-1 "$XS/641753/preview.mp3" 0.42 0.075 0.7 8 60 $XT "highpass=f=200,lowpass=f=1500:p=2,lowpass=f=1500:p=2"
+b x/g-2 "$XS/641753/preview.mp3" 0.66 0.075 0.7 8 60 $XT "highpass=f=200,lowpass=f=1500:p=2,lowpass=f=1500:p=2"
+b x/g-3 "$XS/641753/preview.mp3" 0.9 0.07 0.65 8 60 $XT "highpass=f=200,lowpass=f=1500:p=2,lowpass=f=1500:p=2"
+b x/g-4 "$XS/641753/preview.mp3" 0.43 0.07 0.6 8 60 $XT "highpass=f=200,lowpass=f=1500:p=2,lowpass=f=1500:p=2"
+b x/g-off "$XS/641753/preview.mp3" 0.91 0.06 0.55 8 60 $XO "highpass=f=200,lowpass=f=1500:p=2,lowpass=f=1500:p=2"
+# set h "Tiza": a chalk tick and short chalk strokes (Anthousai 398489, _sinny_ 822705 / 822704)
+b x/h-1 "$XS/398489/preview.mp3" 0.225 0.07 0.90 3 40 $XT "highpass=f=250,lowpass=f=2200"
+b x/h-2 "$XS/822705/preview.mp3" 0.04 0.07 0.75 4 40 $XT "highpass=f=250,lowpass=f=1600:p=2"
+b x/h-3 "$XS/822705/preview.mp3" 0.32 0.07 0.75 4 40 $XT "highpass=f=250,lowpass=f=1600:p=2"
+b x/h-4 "$XS/822705/preview.mp3" 0.16 0.07 0.7 4 40 $XT "highpass=f=250,lowpass=f=1600:p=2"
+b x/h-off "$XS/822704/preview.mp3" 0.3 0.05 0.65 4 50 $XO "highpass=f=250,lowpass=f=1400:p=2"
+# set i "Gota": a water drop that plops (qubodup 792931 / 792927, SignatureSoundsOrg 873023)
+b x/i-1 "$XS/792931/preview.mp3" 0 0.11 1.0 3 50 $XT "lowpass=f=1400"
+b x/i-2 "$XS/792931/preview.mp3" 0 0.11 0.85 3 50 $XT "lowpass=f=1400"
+b x/i-3 "$XS/873023/preview.mp3" 0 0.09 0.9 3 50 $XT "lowpass=f=1300"
+b x/i-4 "$XS/792927/preview.mp3" 0.08 0.1 0.9 3 50 $XT "lowpass=f=1400"
+b x/i-off "$XS/792931/preview.mp3" 0 0.09 0.85 4 60 $XO "lowpass=f=1200"
+# set j "Corcho": a soft cork pop (milcahrawr 622150, HenKonen 757257, Qvantor 882264), low-passed so it is a "plop", not a bang
+b x/j-1 "$XS/622150/preview.mp3" 0 0.09 0.80 3 50 $XT "lowpass=f=1500"
+b x/j-2 "$XS/622150/preview.mp3" 0 0.09 0.70 3 50 $XT "lowpass=f=1500"
+b x/j-3 "$XS/757257/preview.mp3" 0 0.08 0.7 3 50 $XT "lowpass=f=1400"
+b x/j-4 "$XS/622150/preview.mp3" 0 0.08 0.90 3 50 $XT "lowpass=f=1500"
+b x/j-off "$XS/622150/preview.mp3" 0 0.07 0.6 4 60 $XO "lowpass=f=1100"
+# set k "Kalimba": a low kalimba note cut short, so it is muted (dvdfu 536549)
+b x/k-1 "$XS/536549/preview.mp3" 0 0.09 0.85 3 70 $XT "lowpass=f=1800"
+b x/k-2 "$XS/536549/preview.mp3" 0 0.09 0.75 3 70 $XT "lowpass=f=1800"
+b x/k-3 "$XS/536549/preview.mp3" 0 0.08 0.7 3 70 $XT "lowpass=f=1800"
+b x/k-4 "$XS/536549/preview.mp3" 0 0.09 0.95 3 70 $XT "lowpass=f=1800"
+b x/k-off "$XS/536549/preview.mp3" 0 0.07 0.6 4 70 $XO "lowpass=f=1200"
+# set l "Tac": a wood block (thomasjaunism 218460, stwime 555545)
+b x/l-1 "$XS/218460/preview.mp3" 0 0.08 0.75 2 50 $XT "lowpass=f=1800"
+b x/l-2 "$XS/218460/preview.mp3" 0 0.08 0.65 2 50 $XT "lowpass=f=1800"
+b x/l-3 "$XS/555545/preview.mp3" 0 0.06 0.6 2 50 $XT "lowpass=f=1500"
+b x/l-4 "$XS/555545/preview.mp3" 0 0.06 0.5 2 50 $XT "lowpass=f=1500"
+b x/l-off "$XS/218460/preview.mp3" 0 0.06 0.5 3 60 $XO "lowpass=f=1100"
+# set m "Click suave": Kenney interface selects and click, slowed and low-passed to a soft click
+b x/m-1 "$KI/select_001.ogg" 0 0.04 0.60 3 25 $XT "lowpass=f=1800"
+b x/m-2 "$KI/select_002.ogg" 0 0.04 0.60 3 25 $XT "lowpass=f=1800"
+b x/m-3 "$KI/click_001.ogg" 0 0.06 0.70 3 30 $XT "lowpass=f=1800"
+b x/m-4 "$KI/select_005.ogg" 0 0.08 0.8 3 40 $XT "lowpass=f=1500"
+b x/m-off "$KI/select_002.ogg" 0 0.04 0.45 4 40 $XO "lowpass=f=1400"
+# set n "Sello": a rubber stamp pressed on the table (kermite607 362622 / 362623, mushusito 472471)
+b x/n-1 "$XS/362622/preview.mp3" 0 0.09 0.8 3 60 $XT "lowpass=f=1400"
+b x/n-2 "$XS/362623/preview.mp3" 0 0.08 0.8 3 60 $XT "lowpass=f=1400"
+b x/n-3 "$XS/472471/preview.mp3" 0 0.08 0.75 3 60 $XT "lowpass=f=1400"
+b x/n-4 "$XS/362622/preview.mp3" 0 0.08 0.65 3 60 $XT "lowpass=f=1300"
+b x/n-off "$XS/362623/preview.mp3" 0 0.07 0.55 4 70 $XO "lowpass=f=1000"
+# set o "Cuaderno": a finger tap on a notebook (yaplasut1843 517098, OceanCookies 115496)
+b x/o-1 "$XS/517098/preview.mp3" 0 0.075 0.75 3 50 $XT "lowpass=f=1700"
+b x/o-2 "$XS/115496/preview.mp3" 0 0.08 0.95 3 50 $XT "highpass=f=150,lowpass=f=1800"
+b x/o-3 "$XS/517098/preview.mp3" 0 0.08 0.65 3 50 $XT "lowpass=f=1600"
+b x/o-4 "$XS/517098/preview.mp3" 0 0.07 0.85 3 50 $XT "lowpass=f=1700"
+b x/o-off "$XS/517098/preview.mp3" 0 0.06 0.55 4 60 $XO "lowpass=f=1200"
+# set p "Fieltro": a felt mallet on an electric-piano key (neverheardof.me 434518) and a soft vibraphone (jonwalter43 593538)
+b x/p-1 "$XS/434518/preview.mp3" 0 0.08 0.8 3 60 $XT "lowpass=f=1500"
+b x/p-2 "$XS/434518/preview.mp3" 0 0.09 0.90 3 60 $XT "lowpass=f=1500"
+b x/p-3 "$XS/593538/preview.mp3" 0 0.09 0.75 3 60 $XT "lowpass=f=1500"
+b x/p-4 "$XS/434518/preview.mp3" 0 0.08 0.85 3 60 $XT "lowpass=f=1500"
+b x/p-off "$XS/434518/preview.mp3" 0 0.07 0.75 4 70 $XO "lowpass=f=1200"
+# set q "Ping-pong": a ping-pong ball, slowed to a hollow "tok" (michorvath 269718, goncalo95 396406)
+b x/q-1 "$XS/269718/preview.mp3" 0 0.07 0.6 2 50 $XT "lowpass=f=1800"
+b x/q-2 "$XS/269718/preview.mp3" 0 0.07 0.55 2 50 $XT "lowpass=f=1800"
+b x/q-3 "$XS/396406/preview.mp3" 0 0.09 0.9 2 50 $XT "lowpass=f=1600"
+b x/q-4 "$XS/269718/preview.mp3" 0 0.06 0.5 2 50 $XT "lowpass=f=1600"
+b x/q-off "$XS/269718/preview.mp3" 0 0.05 0.45 3 60 $XO "lowpass=f=1200"
+# set r "Cuerda": a muted ukulele string (Sadiquecat 727372 / 742997)
+b x/r-1 "$XS/727372/preview.mp3" 0 0.08 0.8 3 60 $XT "highpass=f=120,lowpass=f=1600"
+b x/r-2 "$XS/727372/preview.mp3" 0 0.08 0.7 3 60 $XT "highpass=f=120,lowpass=f=1600"
+b x/r-3 "$XS/742997/preview.mp3" 0 0.08 0.75 3 60 $XT "lowpass=f=1600"
+b x/r-4 "$XS/742997/preview.mp3" 0 0.08 0.6 3 60 $XT "lowpass=f=1500"
+b x/r-off "$XS/727372/preview.mp3" 0 0.07 0.55 4 70 $XO "highpass=f=120,lowpass=f=1200"
 
 # ---------- the old UI sounds, a little softer and darker to match ----------
 b button  "$KI/click_003.ogg" 0 0.019 1.0 1 4 -27 "lowpass=f=3500"

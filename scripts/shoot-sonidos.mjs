@@ -14,6 +14,17 @@ for (const theme of ['light', 'dark']) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: `shots/t19-sonidos-${theme}.png`, fullPage: true });
   await p.screenshot({ path: `shots/t19-sonidos-${theme}-top.png` });
+  // T26: the Cruces section (switch + grid), with the melody on and off, and with a set picked
+  await p.locator('section[aria-label=Cruces] h2').scrollIntoViewIfNeeded();
+  await p.evaluate(() => window.scrollTo(0, document.querySelector('section[aria-label=Cruces]').getBoundingClientRect().top + scrollY - 8));
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: `shots/t26-cruces-${theme}.png` });
+  await p.locator('.seg button[data-melody="0"]').click();
+  await p.locator('.set[data-kind=x][data-set=k] .pick').click();
+  await p.waitForTimeout(200);
+  await p.evaluate(() => window.scrollTo(0, document.querySelector('.grid').getBoundingClientRect().top + scrollY + 520));
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: `shots/t26-cruces-${theme}-sin.png` });
   await ctx.close();
 }
 console.log('errors', errors);
