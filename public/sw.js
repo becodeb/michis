@@ -20,7 +20,7 @@ const SHELL = [
     'js/nav.js', 'js/update.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
-    'js/sound-sets.js', 'js/streak.js', 'js/crosses.js',
+    'js/sound-sets.js', 'js/streak.js', 'js/crosses.js', 'js/perf.js',
     ...DEFAULT_SOUNDS.map((f) => 'sounds/' + f),
     'levels/index.json', 'levels/campaign.json', 'levels/daily.json',
     'levels/endless-0.json', 'levels/endless-1.json', 'levels/endless-2.json', 'levels/endless-3.json',

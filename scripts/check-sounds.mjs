@@ -358,6 +358,13 @@ const releasesIn = (list) => list.filter((x) => x.file === 'streak/mallet.mp3').
     return null;
   }, { n, solution });
   assert.ok(row, 'a row that releases only at its last cross exists in level 1');
+  // watch the sheen films (`.sh`, one per cell of a completed line) come and go: opacity only, and they remove themselves
+  await page.evaluate(() => {
+    window.__sh = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+      if (n.classList && n.classList.contains('sh')) window.__sh.push(n.getAnimations().flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p)))));
+    }))).observe(document.body, { subtree: true, childList: true });
+  });
   const from = (await plays()).length;
   for (const i of row.cells) { const c = await cellXY(i); await page.mouse.click(c.x, c.y); await page.waitForTimeout(480); }
   await page.waitForTimeout(200);
@@ -377,12 +384,14 @@ const releasesIn = (list) => list.filter((x) => x.file === 'streak/mallet.mp3').
   assert.equal(releasesIn((await plays()).slice(from)), 1, 'placing the cat triggers no release');
   ok('a row completed by a cross releases once; toggling the cross and placing the cat do not release again');
 }
-// the sheen is a short opacity-only class that cleans itself up
+// the sheen is a short film per cell that animates opacity only and removes itself
 {
-  const css = await page.evaluate(() => [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /sheen/.test(r.cssText)).map((r) => r.cssText).join(' '));
-  assert.match(css, /opacity/);
-  assert.ok(!/transform|translate|scale/.test(css), 'the sheen moves nothing');
-  ok('sheen css: opacity only');
+  await page.waitForTimeout(800);
+  const films = await page.evaluate(() => ({ props: window.__sh, left: document.querySelectorAll('.sh').length }));
+  assert.ok(films.props.length >= 5, `a completed line shows its sheen (${films.props.length} films)`);
+  assert.ok(films.props.every((p) => p.length && p.every((x) => x === 'opacity')), `the sheen animates opacity only (${[...new Set(films.props.flat())]})`);
+  assert.equal(films.left, 0, 'the sheen films remove themselves');
+  ok('sheen: one opacity-only film per cell of the line, gone when done');
 }
 
 assert.deepEqual(errors, [], 'console errors');

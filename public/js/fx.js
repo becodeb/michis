@@ -100,10 +100,19 @@ function glyph(c, kind, size, color) {
   c.fill(shape(kind));
 }
 
+// reading a custom property forces a style recalculation: once in a while is enough (the theme rarely changes mid-level)
+let dustVal = '';
+let dustAt = -1e9;
+function dustColor() {
+  const t = now();
+  if (t - dustAt > 2000) { dustAt = t; dustVal = getComputedStyle(document.documentElement).getPropertyValue('--dust').trim() || 'rgba(74,58,92,.3)'; }
+  return dustVal;
+}
+
 /** Tiny dust puff of dots at a point (viewport coords). */
 export function puff(x, y) {
   if (reduced()) return;
-  const dust = getComputedStyle(document.documentElement).getPropertyValue('--dust').trim() || 'rgba(74,58,92,.3)';
+  const dust = dustColor();
   for (let i = 0; i < 4; i++) {
     const ang = (Math.PI * (i + 0.5)) / 4 + Math.PI;
     const dx = Math.cos(ang) * rand(10, 18);

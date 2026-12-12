@@ -1,10 +1,11 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
-import { parseLevel, violations, isSolved, relatedCells, clashCells } from './rules.js';
+import { parseLevel, violations, relatedCells, clashCells } from './rules.js';
 import { catEl, setExpr, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced, ring, sparkles, punch, glow, lightCells, fadeLights } from './fx.js';
 import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
 import { progress, sparkleCount, punchScale, hapticFor, ACE_SPARKLES } from './streak.js';
+import { lite, watchFrames } from './perf.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const EMPTY = 0;
@@ -33,7 +34,21 @@ function strokePath(thick) {
   return `M${top.join(' L')} L${bot.join(' L')} Z`;
 }
 
-// Stroke and shadow pictures, drawn once per thickness and shared by every cross (a thickness is rounded to a quarter unit).
+// A cross is one of a few hand-made variants (two strokes with a little angle, offset and thickness of their own), picked by cell.
+// Few variants = few pictures: every settled cross of a variant shares one image, so nothing is parsed or rasterised per cross.
+const VARIANTS = Array.from({ length: 8 }, (_, v) => {
+  const j = (k, m) => (hash(v, k) - 0.5) * 2 * m;
+  const stroke = (a, k) => ({ angle: a + j(k, 6), dx: j(k + 1, 0.8), dy: j(k + 2, 0.8), thick: Math.round((4.4 + j(k + 3, 0.4)) * 4) / 4 });
+  return [stroke(45, 1), stroke(-45, 5)];
+});
+const variantOf = (i) => Math.floor(hash(i, 9) * VARIANTS.length);
+// where a stroke starts: 27 units left of its centre along its direction (viewBox: 40 units = the cross's box)
+const origin = ({ angle, dx, dy }) => {
+  const rad = (angle * Math.PI) / 180;
+  return [20 + dx - 27 * Math.cos(rad), 20 + dy - 27 * Math.sin(rad)];
+};
+
+// Stroke and shadow pictures for the drawing-in animation, one per thickness (the animation is built from boxes that move).
 const pics = new Map();
 const uri = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 function strokePics(thick) {
@@ -50,63 +65,104 @@ function strokePics(thick) {
 }
 
 /**
- * Makes the browser build the stroke and shadow pictures now (while idle), not on the first cross of the first drag: the first
- * time a picture is used it is parsed and set up, which costs ~150 ms on a phone. Kept offscreen so they stay cached.
+ * The settled cross of a variant as ONE picture the size of the cell: the soft shadow (lifted 2.2 units, 24% opaque) and the two
+ * white strokes exactly where the animated boxes end up. Auto crosses are 60% opaque as a whole, baked in. The cell is 64.516
+ * units wide (the cross's 40-unit box is 62% of it, inset 19%).
+ */
+const settledPics = new Map();
+const VIEW = '-12.258 -12.258 64.516 64.516';
+// the blur's canvas and the stroke's picture box (54 x 16 units) cut what falls outside them, as the separate pictures did
+const FILTER = '<defs><filter id="b" filterUnits="userSpaceOnUse" x="-8" y="-16" width="70" height="32"><feGaussianBlur stdDeviation="2.3"/></filter><clipPath id="k"><rect x="0" y="-8" width="54" height="16"/></clipPath></defs>';
+function groups(v) {
+  const strokes = VARIANTS[v].map((s) => {
+    const [sx, sy] = origin(s);
+    return { d: strokePath(s.thick), t: `translate(${sx.toFixed(3)} ${sy.toFixed(3)}) rotate(${s.angle.toFixed(3)})` };
+  });
+  return {
+    shadow: strokes.map(({ d, t }) => `<g transform="${t}"><path d="${d}" fill="#281e3c" stroke="#281e3c" stroke-width="1.2" stroke-linejoin="round" filter="url(#b)"/></g>`).join(''),
+    white: strokes.map(({ d, t }) => `<g transform="${t}"><path d="${d}" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round" clip-path="url(#k)"/></g>`).join(''),
+  };
+}
+function settledPic(v, auto) {
+  const key = `${v}${auto ? 'a' : 'x'}`;
+  if (!settledPics.has(key)) {
+    const g = groups(v);
+    const svg = `<svg xmlns="${NS}" viewBox="${VIEW}">${FILTER}<g${auto ? ' opacity=".6"' : ''}><g opacity=".24" transform="translate(0 2.2)">${g.shadow}</g>${g.white}</g></svg>`;
+    settledPics.set(key, uri(svg));
+  }
+  return settledPics.get(key);
+}
+/**
+ * Every picture is a rule of one stylesheet (`url()` in a class), never an inline style or a `var()` holding the picture: a value
+ * resolved per element is parsed again and becomes a new image for each element (a new SVG document to decode and rasterise per
+ * cross), while a rule's picture is one shared image, decoded and rasterised once.
+ */
+const key = (thick) => Math.round(thick * 4);
+function installStyles() {
+  if (document.getElementById('x-pics')) return;
+  const rules = [];
+  for (let v = 0; v < VARIANTS.length; v++) rules.push(`.sx.v${v}{background-image:${settledPic(v, false)}}.sx.auto.v${v}{background-image:${settledPic(v, true)}}`);
+  for (const k of new Set(VARIANTS.flat().map((s) => key(s.thick)))) {
+    const pic = strokePics(k / 4);
+    rules.push(`.stk.w${k}{background-image:${pic.white}}.hg.x .stk.w${k}{background-image:${pic.dark}}.sk.w${k}{background-image:${pic.soft}}`);
+  }
+  const el = document.createElement('style');
+  el.id = 'x-pics';
+  el.textContent = rules.join('\n');
+  document.head.appendChild(el);
+}
+
+/**
+ * Makes the browser build the pictures now (while idle), not on the first cross of the first drag: the first time a picture is
+ * used it is parsed and set up, which costs ~150 ms on a phone. Kept offscreen so they stay cached.
  */
 export function warmCrosses() {
+  installStyles();
   if (document.getElementById('x-warm')) return;
   const host = document.createElement('div');
   host.id = 'x-warm';
   host.setAttribute('aria-hidden', 'true');
-  host.style.cssText = 'position:fixed;left:-99px;top:0;width:8px;height:8px;overflow:hidden;pointer-events:none';
-  for (let q = 4; q <= 4.8; q += 0.25) {
-    const pic = strokePics(q);
-    for (const img of [pic.white, pic.soft]) {
-      const el = document.createElement('i');
-      el.style.cssText = `position:absolute;width:8px;height:8px;background:${img} 0 0/100% 100%`;
-      host.appendChild(el);
-    }
-  }
+  host.style.cssText = 'position:fixed;left:-99px;top:0;width:24px;height:24px;overflow:hidden;pointer-events:none';
+  const add = (cls) => { const el = document.createElement('i'); el.className = cls; el.style.cssText = 'position:absolute;display:block;left:0;top:0;width:24px;height:24px;background:0 0/100% 100% no-repeat'; host.appendChild(el); };
+  for (let v = 0; v < VARIANTS.length; v++) { add(`sx v${v}`); add(`sx auto v${v}`); }
+  for (const k of new Set(VARIANTS.flat().map((s) => key(s.thick)))) { add(`stk w${k}`); add(`sk w${k}`); }
   document.body.appendChild(host);
 }
 
+/** A settled cross: one element with a background picture, no children, no transform, no opacity, no filter (`pop`: it stamps once on arrival). */
+export function settledX(i, auto, pop = false) {
+  const el = document.createElement('i');
+  el.className = `st sx v${variantOf(i)}${auto ? ' auto' : ''} still${pop ? ' pop' : ''}`;
+  return el;
+}
+
 /**
- * Chunky white X: two tapered strokes that draw in, lifted with a shadow, then settle. Plain boxes with a picture each, no
- * SVG tree: a stroke is a box placed at its left end, turned along its direction (the `rotate` property) and scaled along its
- * length to draw (`transform`); the shadow is the same two strokes, blurred, in one more box that is lifted and faded; the
- * whole X settles by scaling. Only transform and opacity animate, so the browser runs it without the main thread.
+ * Chunky white X while it is drawn in: two tapered strokes that draw in, lifted with a shadow, then settle. Plain boxes with a
+ * picture each, no SVG tree: a stroke is a box placed at its left end, turned along its direction (the `rotate` property) and
+ * scaled along its length to draw (`transform`); the shadow is the same two strokes, blurred, in one more box that is lifted and
+ * faded; the whole X settles by scaling. Only transform and opacity animate, so the browser runs it without the main thread.
+ * When the animation ends the Board swaps this for `settledX`, the same look as one element (see Board.settle).
  */
 export function stitchSvg(i, auto, still, fast) {
-  const j = (k, m) => (hash(i, k) - 0.5) * 2 * m;
   const box = document.createElement('div');
   box.className = `st${auto ? ' auto' : ''}${still ? ' still' : ''}${fast ? ' fast' : ''}`;
-  const strokes = [
-    { angle: 45 + j(1, 6), dx: j(2, 0.8), dy: j(3, 0.8), thick: 4.4 + j(4, 0.4) },
-    { angle: -45 + j(5, 6), dx: j(6, 0.8), dy: j(7, 0.8), thick: 4.4 + j(8, 0.4) },
-  ];
   const shd = document.createElement('div');
   shd.className = 'shd';
   box.appendChild(shd);
-  strokes.forEach(({ angle, dx, dy, thick }, k) => {
-    const pic = strokePics(thick);
-    // the stroke starts 27 units left of its centre along its direction (viewBox: 40 units = the cross's box)
-    const rad = (angle * Math.PI) / 180;
-    const sx = 20 + dx - 27 * Math.cos(rad);
-    const sy = 20 + dy - 27 * Math.sin(rad);
+  VARIANTS[variantOf(i)].forEach((s, k) => {
+    const w = key(s.thick);
+    const [sx, sy] = origin(s);
     const place = (el, x0, y0) => {
       el.style.left = `${((sx + x0) / 40) * 100}%`;
       el.style.top = `${((sy + y0) / 40) * 100}%`;
-      el.style.rotate = `${angle}deg`;
+      el.style.rotate = `${s.angle}deg`;
     };
     const soft = document.createElement('i');
-    soft.className = 'sk';
-    soft.style.backgroundImage = pic.soft;
+    soft.className = `sk w${w}`;
     place(soft, -8, -16);
     shd.appendChild(soft);
     const stk = document.createElement('i');
-    stk.className = `stk s${k + 1}`;
-    stk.style.setProperty('--w', pic.white);
-    stk.style.setProperty('--d', pic.dark);
+    stk.className = `stk s${k + 1} w${w}`;
     place(stk, 0, -8);
     box.appendChild(stk);
   });
@@ -125,8 +181,17 @@ export class Board {
     this.hints = 0;
     this.locked = false;
     this.cells = [];
+    this.els = []; // the mark element (cross or cat) of each cell, so nothing is looked up by selector
     this.catEls = new Map();
     this.prevBad = new Set();
+    this.dirty = new Set(); // cells whose mark changed since the last refresh
+    this.ver = 0; // bumps on every mark change; the violations are computed once per version
+    this.vv = -1;
+    this.vc = null;
+    this.filled = 0; // marks on the board
+    this.clashEls = new Set();
+    this.rect = null; // the board's box on screen, read at pointerdown and fit (never in the middle of a tap)
+    this.gap = 0;
     this.mover = -1;
     this.clashAnims = new Set();
     this.clashCats = new Set();
@@ -145,6 +210,7 @@ export class Board {
     board.className = 'board';
     board.style.setProperty('--n', n);
     board.setAttribute('role', 'grid');
+    installStyles();
     // one distinct flat colour per region, shuffled with a fixed per-level seed (stable across reloads)
     const seed = [...raw.id].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const order = FABRICS.map((_, i) => i).sort((x, y) => hash(x, seed) - hash(y, seed));
@@ -170,7 +236,24 @@ export class Board {
     const size = Math.min(w, h, 540) - pad;
     this.cellPx = Math.max(24, Math.floor(size / (this.n + (this.n - 1) * 0.06)));
     this.board.style.setProperty('--cell', `${this.cellPx}px`);
-    this.board.style.setProperty('--gap', `${Math.max(2, Math.round(this.cellPx * 0.06))}px`);
+    this.gap = Math.max(2, Math.round(this.cellPx * 0.06));
+    this.board.style.setProperty('--gap', `${this.gap}px`);
+    this.rect = null; // read again at the next pointerdown, once the new size is laid out
+  }
+
+  /** The board's box, measured once and kept: a tap must not force a layout to find where its cell is. */
+  boardRect() {
+    if (!this.rect) this.rect = this.board.getBoundingClientRect();
+    return this.rect;
+  }
+
+  /** A cell's box on screen from the board's box (same numbers as its own getBoundingClientRect). */
+  cellRect(i) {
+    const r = this.boardRect();
+    const size = (r.width - (this.n - 1) * this.gap) / this.n;
+    const left = r.left + (i % this.n) * (size + this.gap);
+    const top = r.top + ((i / this.n) | 0) * (size + this.gap);
+    return { left, top, width: size, height: size };
   }
 
   // ---- state ----
@@ -187,36 +270,73 @@ export class Board {
     this.released = new Set(allComplete(this.n, this.level.reg, this.marks)); // a saved board does not release again
   }
 
-  get catCount() { return this.marks.reduce((a, v) => a + (v === CAT ? 1 : 0), 0); }
+  get catCount() { return this.viol().cats.length; }
   get canUndo() { return this.hist.length > 0; }
-  get isEmpty() { return this.marks.every((v) => v === EMPTY); }
-  solved() { return isSolved(this.n, this.level.reg, this.marks); }
+  get isEmpty() { return this.filled === 0; }
+  /** Rule violations of the current marks, computed once per change however many callers ask. */
+  viol() {
+    if (this.vv !== this.ver) { this.vv = this.ver; this.vc = violations(this.n, this.level.reg, this.marks); }
+    return this.vc;
+  }
+  solved() { const v = this.viol(); return v.cats.length === this.n && v.bad.size === 0; }
 
   setRaw(i, v, { animate = true } = {}) {
     const prev = this.marks[i];
     if (prev === v) return;
     this.marks[i] = v;
+    this.ver++;
+    this.filled += (v !== EMPTY ? 1 : 0) - (prev !== EMPTY ? 1 : 0);
+    this.dirty.add(i);
     this.paint(i, prev, v, animate);
   }
 
   paint(i, prev, now, animate) {
     const cell = this.cells[i];
-    const old = cell.querySelector('.st:not(.leaving), .cat:not(.leaving)');
-    if (old) this.retire(old, animate);
+    const old = this.els[i];
+    if (old && !old.classList.contains('leaving')) this.retire(old, animate);
+    this.els[i] = null;
     this.catEls.delete(i);
     if (now === STITCH || now === AUTO) {
-      cell.appendChild(stitchSvg(i, now === AUTO, !animate, this.fast));
-      if (animate && !this.fast) bump(cell); // a drag paints many cells in a row: each stamps itself, the tiles stay put
+      const auto = now === AUTO;
+      if (!animate || reduced() || this.fast) {
+        // a drag only stamps (the strokes and the shadow are already there): the settled cross itself does the stamp, one node
+        const x = settledX(i, auto, animate && !reduced());
+        cell.appendChild(x);
+        this.els[i] = x;
+      } else {
+        const box = stitchSvg(i, auto, false, this.fast);
+        cell.appendChild(box);
+        this.els[i] = box;
+        this.settle(i, box, auto);
+        if (!this.fast) bump(cell); // a drag paints many cells in a row: each stamps itself, the tiles stay put
+      }
     } else if (now === CAT) {
       const cat = catEl(this.skin, 'normal', `live${animate && !reduced() ? ' drop' : ''}`);
       cell.appendChild(cat);
       this.catEls.set(i, cat);
+      this.els[i] = cat;
       if (animate) {
         bump(cell);
-        const r = cell.getBoundingClientRect();
+        const r = this.cellRect(i);
         puff(r.left + r.width / 2, r.top + r.height * 0.86);
       }
     }
+  }
+
+  /** When the drawing-in animation of a cross ends, the animated boxes give way to the settled cross: one element, nothing animating. */
+  settle(i, box, auto) {
+    let t = 0;
+    const done = () => {
+      clearTimeout(t);
+      box.removeEventListener('animationend', onEnd);
+      if (!box.isConnected || box.classList.contains('leaving')) return;
+      const x = settledX(i, auto);
+      box.replaceWith(x);
+      if (this.els[i] === box) this.els[i] = x;
+    };
+    const onEnd = (e) => { if (e.target === box) done(); };
+    box.addEventListener('animationend', onEnd);
+    t = setTimeout(done, 600); // in case the event never comes (a hidden tab)
   }
 
   retire(el, animate) {
@@ -242,6 +362,7 @@ export class Board {
 
   commit() {
     if (this.step && this.step.length) this.hist.push(this.step);
+    watchFrames();
     const changed = this.step && this.step.length;
     this.step = null;
     if (changed) {
@@ -296,20 +417,24 @@ export class Board {
 
   // ---- violations ----
   refresh(sound) {
-    const { n, reg } = this.level;
-    const v = violations(n, reg, this.marks);
-    for (let i = 0; i < n * n; i++) {
-      this.cells[i].classList.toggle('hx', v.bad.has(i));
+    const v = this.viol();
+    const wasBad = this.prevBad;
+    // only the cells that were or are in conflict, or changed, can look different: never a pass over the whole board
+    const touch = (i) => {
+      const isBad = v.bad.has(i);
+      this.cells[i].classList.toggle('hx', isBad);
       const cat = this.catEls.get(i);
       if (cat) {
-        const isBad = v.bad.has(i);
         cat.classList.toggle('bad', isBad);
         if (cat.dataset.expr !== 'happy') setExpr(cat, isBad ? 'worried' : 'normal');
       }
-    }
+    };
+    wasBad.forEach(touch);
+    v.bad.forEach(touch);
+    this.dirty.forEach(touch);
+    this.dirty.clear();
     const mover = this.mover;
     this.mover = -1;
-    const wasBad = this.prevBad;
     this.prevBad = v.bad;
     this.clearClash(v.bad);
     if (!sound) return;
@@ -345,9 +470,10 @@ export class Board {
       const f = document.createElement('i');
       f.className = 'clash';
       this.cells[k].prepend(f);
+      this.clashEls.add(f);
       const a = f.animate([{ opacity: 0 }, { opacity: 0.6, offset: 0.25 }, { opacity: 0 }], { duration: 600, easing: 'ease-out' });
       this.clashAnims.add(a);
-      a.onfinish = () => { f.remove(); this.clashAnims.delete(a); };
+      a.onfinish = () => { f.remove(); this.clashEls.delete(f); this.clashAnims.delete(a); };
     }
   }
 
@@ -357,7 +483,8 @@ export class Board {
     this.clashCats.clear();
     for (const a of this.clashAnims) a.cancel();
     this.clashAnims.clear();
-    this.board.querySelectorAll('.clash').forEach((f) => f.remove());
+    this.clashEls.forEach((f) => f.remove());
+    this.clashEls.clear();
   }
 
   // ---- pointer ----
@@ -367,7 +494,7 @@ export class Board {
     board.addEventListener('dblclick', (e) => e.preventDefault());
     let drag = null;
     const geometry = () => {
-      const r = board.getBoundingClientRect();
+      const r = (this.rect = board.getBoundingClientRect());
       const gap = parseFloat(board.style.getPropertyValue('--gap')) || 0;
       return { r, pitch: (r.width + gap) / this.n };
     };
@@ -455,7 +582,10 @@ export class Board {
       const cell = this.cells[i];
       cell.querySelectorAll('.st, .cat').forEach((el) => el.remove());
       this.catEls.delete(i);
+      this.els[i] = null;
+      this.filled += (lt.orig !== EMPTY ? 1 : 0) - (this.marks[i] !== EMPTY ? 1 : 0);
       this.marks[i] = lt.orig;
+      this.ver++;
       this.put(i, CAT);
       this.meow(i);
       if (this.opts.settings && this.opts.settings().autoX) {
@@ -480,8 +610,8 @@ export class Board {
    * vibration all grow with the cats on the board (the ones in conflict not counted). A cat in conflict gets none of it.
    */
   meow(i) {
-    const { n, reg } = this.level;
-    const v = violations(n, reg, this.marks);
+    const { n } = this.level;
+    const v = this.viol();
     this.mover = i;
     if (v.bad.has(i)) { sfx.cat(1, n, true); return; }
     const k = v.cats.filter((c) => !v.bad.has(c)).length;
@@ -489,8 +619,8 @@ export class Board {
     this.aceCell = i;
     sfx.cat(k, n);
     haptic(hapticFor(p));
-    if (reduced()) return;
-    const r = this.cells[i].getBoundingClientRect();
+    if (reduced() || lite()) return;
+    const r = this.cellRect(i);
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     ring(x, y, r.width, this.regionColor(i), { grow: 2.2 + p * 0.8, dur: 500 + p * 120 });
@@ -524,17 +654,17 @@ export class Board {
     for (const k of [...this.released]) if (!isComplete(this.n, this.level.reg, this.marks, k)) this.released.delete(k);
   }
 
-  /** A very light sheen sweeping once along a line (opacity only). */
+  /** A very light sheen sweeping once along a line: a white film per cell that fades in and out (opacity only), gone when done. */
   sheen(key) {
-    const cells = lineCells(this.n, this.level.reg, key).map((c) => this.cells[c]);
+    if (lite()) return;
     const calm = reduced();
-    for (const el of cells) el.classList.remove('sheen');
-    void this.board.offsetWidth; // one reflow for the whole line, so the animation restarts on every cell
-    cells.forEach((el, j) => {
-      el.style.setProperty('--sd', `${calm ? 0 : j * 30}ms`);
-      el.classList.add('sheen');
+    lineCells(this.n, this.level.reg, key).forEach((c, j) => {
+      const f = document.createElement('i');
+      f.className = 'sh';
+      this.cells[c].appendChild(f);
+      const a = f.animate([{ opacity: 0 }, { opacity: 0.38, offset: 0.4 }, { opacity: 0 }], { duration: 350, delay: calm ? 0 : j * 30, easing: 'ease-out' });
+      a.onfinish = () => f.remove();
     });
-    setTimeout(() => cells.forEach((el) => { el.classList.remove('sheen'); el.style.removeProperty('--sd'); }), 420 + cells.length * 30);
   }
 
   regionColor(i) { return this.board.style.getPropertyValue(`--c${this.level.reg[i]}`) || '#ffc94a'; }
@@ -548,10 +678,11 @@ export class Board {
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     const color = this.regionColor(i);
+    glow(this.wrap.getBoundingClientRect());
+    if (lite()) return;
     ring(x, y, r.width, color, { grow: 4.2, dur: 760, width: 5 });
     ring(x, y, r.width, '#ffc94a', { grow: 5.6, dur: 900, delay: 110, width: 3 });
     sparkles(x, y, ACE_SPARKLES, 130);
-    glow(this.wrap.getBoundingClientRect());
     punch(this.wrap, 1.026, 240);
   }
 
@@ -595,24 +726,37 @@ export class Board {
   }
 }
 
-/** Idle life: random blinks every 3-7 s and an occasional ear twitch on every `.cat.live`. */
+/**
+ * Idle life: random blinks every 3-7 s and an occasional ear twitch on every `.cat.live`. One timer that sleeps while the page is
+ * hidden or no cat is on a board, and wakes at the next moment a cat is due (not a poll every 400 ms).
+ */
 export function startIdleLife() {
-  const timer = setInterval(() => {
-    if (document.hidden) return;
+  let timer = 0;
+  const tick = () => {
+    timer = 0;
+    if (document.hidden) return; // visibilitychange wakes it again
     const now = performance.now();
+    let next = Infinity;
     document.querySelectorAll('.cat.live').forEach((el) => {
       if (!el._at) el._at = now + 1000 + Math.random() * 5000;
-      if (now < el._at) return;
-      el._at = now + 3000 + Math.random() * 4000;
-      if (el.dataset.expr === 'normal') {
-        setExpr(el, 'blink');
-        setTimeout(() => { if (el.dataset.expr === 'blink') setExpr(el, 'normal'); }, 140);
+      if (now >= el._at) {
+        el._at = now + 3000 + Math.random() * 4000;
+        if (el.dataset.expr === 'normal') {
+          setExpr(el, 'blink');
+          setTimeout(() => { if (el.dataset.expr === 'blink') setExpr(el, 'normal'); }, 140);
+        }
+        if (!reduced() && !lite() && Math.random() < 0.4) {
+          el.classList.add(Math.random() < 0.5 ? 'twitch-l' : 'twitch-r');
+          setTimeout(() => el.classList.remove('twitch-l', 'twitch-r'), 600);
+        }
       }
-      if (!reduced() && Math.random() < 0.4) {
-        el.classList.add(Math.random() < 0.5 ? 'twitch-l' : 'twitch-r');
-        setTimeout(() => el.classList.remove('twitch-l', 'twitch-r'), 600);
-      }
+      next = Math.min(next, el._at);
     });
-  }, 400);
-  return () => clearInterval(timer);
+    // no cat on a board: look again in a few seconds (a cat placed meanwhile blinks at its first due time anyway)
+    timer = setTimeout(tick, Number.isFinite(next) ? Math.max(250, next - performance.now()) : 3000);
+  };
+  const wake = () => { if (!timer && !document.hidden) timer = setTimeout(tick, 500); };
+  document.addEventListener('visibilitychange', wake);
+  timer = setTimeout(tick, 500);
+  return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
 }

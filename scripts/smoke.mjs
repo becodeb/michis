@@ -66,6 +66,17 @@ try {
   const s2 = await live('.st');
   check('single tap places an X, a second single tap removes it', s1 === 1 && s2 === 0, `${s1}${s2}`);
 
+  // a settled X is ONE element: no children, nothing animating (steady-state cost must not grow with the marks)
+  await tapCell(page, 0); await wait(700);
+  const one = await page.evaluate(() => {
+    const els = [...document.querySelectorAll('.cell .st:not(.leaving)')];
+    const c = els[0] && getComputedStyle(els[0]);
+    return { n: els.length, kids: els.reduce((a, e) => a + e.children.length, 0), plain: !!c && c.transform === 'none' && c.opacity === '1' && c.filter === 'none', anims: document.getAnimations().filter((a) => a.playState === 'running').length };
+  });
+  check('a settled X is one element without children, transform, opacity or filter', one.n === 1 && one.kids === 0 && one.plain, JSON.stringify(one));
+  check('nothing keeps animating once the X is settled', one.anims === 0, `${one.anims} running`);
+  await tapCell(page, 0); await wait();
+
   // double tap -> cat as ONE undo step; undo returns to the state before the first tap
   await doubleTap(page, 0); await wait();
   check('double tap places a cat (no X left)', (await live('.cat')) === 1 && (await live('.st')) === 0);

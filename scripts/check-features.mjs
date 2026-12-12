@@ -124,6 +124,7 @@ try {
   check('challenge sheet names the challenger', /Ana resolvió el nivel 1 en 0:01/.test(lead), lead);
   await page.click('.sheet .btn.primary');
   await page.waitForSelector('.board .cell'); await settled(page);
+  await page.waitForSelector('.sheet', { state: 'detached' }); // its scrim keeps eating taps while it fades out
   if (await page.locator('.cell .cat, .cell .st').count()) { await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(300); }
   await solve(camp[0]);
   await page.waitForSelector('.sheet .who', { timeout: 25000 }).catch(async (e) => { await page.screenshot({ path: process.env.HOME + '/.cache/michis-work/dbg.png' }); throw e; });

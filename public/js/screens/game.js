@@ -12,6 +12,7 @@ import { burst } from '../fx.js';
 import { sfx } from '../audio.js';
 import { go, back } from '../nav.js';
 
+const SAVE_MS = 400;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -57,12 +58,23 @@ export function gameScreen(opts) {
     settings: store.settings,
     onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
   });
-  const hintView = new HintView(board, stage, { onShown: () => save() });
+  const hintView = new HintView(board, stage, { onShown: () => save(true) });
   const saved = alreadySolved ? null : store.getBoard(key);
   if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0); }
 
-  function save() {
+  // The board is written to localStorage (the whole store, as JSON) at most once per burst of marks, never on every one: a
+  // drag or a quick run of taps costs one write. It is flushed at once when the page is hidden or left, and for a hint.
+  let saveTimer = 0;
+  function save(now = false) {
     if (finished) return;
+    if (!now) { if (!saveTimer) saveTimer = setTimeout(flush, SAVE_MS); return; }
+    flush();
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    if (finished) return;
+    sync();
     store.putBoard(key, { marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints });
   }
   function updateUi() {
@@ -71,16 +83,33 @@ export function gameScreen(opts) {
   }
   updateUi();
 
-  const tick = () => {
+  // `elapsed` is brought up to date from the clock only when somebody needs it (the label, a save, the win), so a hidden timer
+  // costs nothing; the label wakes once per displayed second, not four times a second.
+  let away = document.hidden;
+  const sync = () => {
     const now = performance.now();
-    if (running && !document.hidden && !finished) elapsed += now - last;
+    if (running && !away && !finished) elapsed += now - last;
     last = now;
-    timerEl.textContent = fmtTime(elapsed);
   };
-  const timer = setInterval(tick, 250);
-  const onVis = () => { last = performance.now(); if (document.hidden) save(); };
+  let shown = '';
+  let timer = 0;
+  const tick = () => {
+    timer = 0;
+    sync();
+    const text = fmtTime(elapsed);
+    if (text !== shown) { shown = text; timerEl.textContent = text; }
+    if (timerOn && !away && !finished) timer = setTimeout(tick, 1000 - (elapsed % 1000) + 20);
+  };
+  const timerOn = store.settings().showTimer;
+  const onVis = () => {
+    if (document.hidden) { sync(); away = true; clearTimeout(timer); timer = 0; flush(); return; }
+    away = false;
+    last = performance.now();
+    if (timerOn && !timer) tick();
+  };
   document.addEventListener('visibilitychange', onVis);
-  tick();
+  window.addEventListener('pagehide', flush);
+  if (timerOn) tick(); else sync();
 
   // ---- fit ----
   const fit = () => {
@@ -93,6 +122,9 @@ export function gameScreen(opts) {
 
   // ---- win ----
   async function finish() {
+    sync();
+    clearTimeout(saveTimer);
+    clearTimeout(timer);
     finished = true;
     hintView.dismiss();
     const ms = Math.max(1000, Math.round(elapsed));
@@ -189,10 +221,12 @@ export function gameScreen(opts) {
   return {
     el,
     destroy() {
-      clearInterval(timer);
+      clearTimeout(timer);
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
-      if (!finished) save();
+      window.removeEventListener('pagehide', flush);
+      if (!finished) flush();
+      clearTimeout(saveTimer);
       document.querySelectorAll('.popover, .sheet-back').forEach((n) => n.remove());
     },
   };

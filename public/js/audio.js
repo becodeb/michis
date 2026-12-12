@@ -6,6 +6,7 @@ import { settings } from './storage.js';
 import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
+import { lite } from './perf.js';
 
 // Category gain, relative to the master gain. Samples are already loudness-matched per kind.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
@@ -154,7 +155,7 @@ function play(file, category, { rate = 1, gain = 1, jitter = 0.03, gainJitter = 
   src.connect(g);
   g.connect(categories[category]);
   let s = null;
-  if (send > 0 && reverbIn) { s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(reverbIn); }
+  if (send > 0 && reverbIn && !lite()) { s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(reverbIn); }
   src.onended = () => { src.disconnect(); g.disconnect(); if (s) s.disconnect(); };
   const at = ctx.currentTime + when;
   src.start(at);
