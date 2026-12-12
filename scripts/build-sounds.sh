@@ -7,6 +7,7 @@
 #   kis/x/Audio/*.ogg                Kenney Interface Sounds      jing/x/OGG/jingles_*/*.ogg  Kenney Music Jingles
 #   rpg/x/RPG Sound Pack/...         Kenney RPG Sound Pack        notes/*.mp3                 single notes for jingles (win section)
 #   xsets/<freesound id>/preview.mp3 HQ CC0 previews from freesound.org for cross sets g-r
+#   rain/<freesound id>/preview.mp3  HQ CC0 preview of the Relax rain loop (T31)
 set -euo pipefail
 CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
 SRC=${SRC:-$CACHE/src}; FFMPEG=${FFMPEG:-$CACHE/bin/ffmpeg}
@@ -238,3 +239,30 @@ LP=3500 j win/e "$SRC/win/693357/preview.mp3" $WT 250 -24:0:1:260 -20:110:1:260 
 b streak/mallet "$SRC/win/373586/preview.mp3" 0 0.75 1.0 2 350 -24 "lowpass=f=6000"
 # boom: a soft low thud (Kenney drop_001 slowed down); the mid band keeps it audible on a phone speaker.
 b streak/boom "$KI/drop_001.ogg" 0 0.2 0.55 2 140 -24 "lowpass=f=1800"
+
+# ---------- Relax ambience (T31): one seamless rain loop, much quieter than any game sound ----------
+# loop <out> <input> <src start s> <loop s> <crossfade s> <pad s> <target phone dB> <filters>
+# Takes <loop>+<crossfade> seconds of steady material, filters it, and builds ONE period of exactly <loop> s whose tail is the
+# source's tail faded out against its head faded in (equal power: rain is uncorrelated noise), so the end runs into the start
+# with no seam. The file is that period with <pad> s of its own continuation on both sides, so a decoder that trims or adds a few
+# ms of mp3 padding cannot reach the loop points: the game loops [pad, pad+loop] (js/ambient.js RAIN). Mono, 64 kbps.
+loop() {
+  local name=$1 in=$2 start=$3 len=$4 xf=$5 pad=$6 target=$7 filt=$8 one ext
+  one=$(mktemp --suffix=.wav); ext=$(mktemp --suffix=.wav)
+  local fc="[0:a]atrim=start=$start:duration=$(awk -v l="$len" -v x="$xf" 'BEGIN{print l+x}'),asetpts=PTS-STARTPTS,${filt},asplit=2[a][b];"
+  fc+="[a]atrim=start=$xf,asetpts=PTS-STARTPTS,afade=t=out:st=$(awk -v l="$len" -v x="$xf" 'BEGIN{print l-x}'):d=$xf:curve=qsin[body];"
+  fc+="[b]atrim=duration=$xf,asetpts=PTS-STARTPTS,afade=t=in:d=$xf:curve=qsin,adelay=$(awk -v l="$len" -v x="$xf" 'BEGIN{printf "%d", (l-x)*1000}'):all=1[head];"
+  fc+="[body][head]amix=inputs=2:normalize=0:duration=longest,atrim=duration=$len"
+  "$FFMPEG" -v error -y -i "$in" -filter_complex "$fc" -ac 1 -ar 44100 "$one"
+  local gain phone full; read -r gain phone full <<<"$(level "$one" "$target")"
+  # three periods back to back, cut from <pad> s before the second to <pad> s after it
+  "$FFMPEG" -v error -y -stream_loop 2 -i "$one" -af "volume=${gain}dB" -ss "$(awk -v l="$len" -v p="$pad" 'BEGIN{print l-p}')" -t "$(awk -v l="$len" -v p="$pad" 'BEGIN{print l+2*p}')" -ac 1 -ar 44100 "$ext"
+  mkdir -p "$(dirname "$OUT/$name.mp3")"
+  "$FFMPEG" -v error -y -i "$ext" -af "alimiter=limit=0.89:attack=1:release=20:level=disabled" -ac 1 -ar 44100 -c:a libmp3lame -b:a 64k "$OUT/$name.mp3"
+  rm -f "$one" "$ext"
+  echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
+}
+# rain: "Light Relaxing rain sound" (AdrianoAnjos 626578, CC0), a steady drizzle with no drops, thunder or birds (50 ms RMS never more than
+# 3 dB over its average). 32.9 s from 3 s in; rumble under 120 Hz cut, low-passed at 4.5 kHz so it never hisses; -39 dB on the phone
+# model, 14 dB under a cross (-25), 
+loop ambient/rain "$SRC/rain/626578/preview.mp3" 3 30 3 0.15 -39 "highpass=f=120:p=2,highpass=f=120:p=2,lowpass=f=4500:p=2,lowpass=f=4500:p=2"

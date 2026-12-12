@@ -72,3 +72,13 @@ Every cat of a level adds layers to its meow (js/streak.js); the game re-pitches
 | --- | --- | --- | --- | --- |
 | mallet | [Marimba - F#5 (VSCO 2 one-shot)](https://freesound.org/people/sgossner/sounds/373586/) | sgossner (Versilian Studios) | Freesound (CC0) | the same recorded note the win jingle "a" uses, one soft strike (0.75 s), low-pass 6 kHz |
 | boom | `drop_001.ogg` | Kenney | Interface Sounds, https://opengameart.org/content/interface-sounds | slowed to rate 0.55 (a soft thud), low-pass 1.8 kHz |
+
+## Relax ambience (`ambient/rain.mp3`)
+
+A very quiet rain that fades in when a level opens in the "Relax" ambient (js/ambient.js, js/audio.js). Not used in "Épico".
+
+| File | Material | Author | Source | Processing |
+| --- | --- | --- | --- | --- |
+| rain | [Light Relaxing rain sound](https://freesound.org/people/AdrianoAnjos/sounds/626578/) | AdrianoAnjos | Freesound, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/, checked on the source page 2026-12-12) | 32.9 s from 3 s in, mono, 120 Hz high-pass and 4.5 kHz low-pass (two poles each), equal-power crossfade of the last 3 s into the first 3 s so the 30 s period runs into itself, plus 0.15 s of its own continuation on each side, levelled to -39 dB on the phone model (14 dB under a cross), 64 kbps (243 KB) |
+
+Chosen from the Freesound search results for "light rain" / "gentle rain" / "soft rain" (CC0 filter) by measurement, since nobody could listen: of the six candidates downloaded this is the one with no events (50 ms RMS never more than 2.8 dB over its average; the others 9.7 to 17.4 dB: drops, gusts, thunder, voices) and a flat spectrogram; its tags are drizzle, drops, light, rain, rainfall, shower.
