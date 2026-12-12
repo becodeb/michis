@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Medir Michis</title>
+<meta name="theme-color" content="#F1F4FB">
+<script>
+// pick the theme before first paint (?theme=dark|light is a preview override that is not saved)
+(function () {
+  var t = 'auto';
+  try { t = (JSON.parse(localStorage.getItem('michis.v1')).settings || {}).theme || 'auto'; } catch (e) {}
+  var q = /[?&]theme=(dark|light)/.exec(location.search);
+  if (q) t = q[1];
+  if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#1C1A2B' : '#F1F4FB');
+})();
+</script>
+<meta name="build" content="%BUILD%">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/v/%BUILD%/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/v/%BUILD%/styles.css">
+<style>
+.dg { justify-content: space-between; }
+.dg-body { overflow-y: auto; padding-top: 18px; }
+.dg h1 { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.dg .lead { margin: 10px 0 0; color: var(--muted); font-size: 17.5px; line-height: 1.4; }
+.dg .note { margin: 12px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.35; }
+.dg-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+.btn.big { min-height: 76px; font-size: 26px; border-radius: 24px; }
+.dg-scroll { margin-top: 14px; overflow-x: auto; }
+.dg-table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.dg-table th, .dg-table td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.dg-table th:first-child, .dg-table td:first-child { text-align: left; white-space: normal; }
+.dg-table th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>Esta página necesita JavaScript.</noscript>
+<script type="module">
+import { start } from '/v/%BUILD%/js/diag.js';
+start();
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ fs.mkdirSync(path.join(pub, 'levels'), { recursive: true });
 fs.writeFileSync(path.join(pub, 'index.html'), '<!doctype html><title>michis</title><meta name="build" content="%BUILD%"><meta name="build-time" content="%BUILD_TIME%"><meta name="version" content="%VERSION%"><script src="/v/%BUILD%/app.js"></script>');
 fs.writeFileSync(path.join(pub, 'sw.js'), "const VERSION = 'michis-%BUILD%'; const V = '/v/%BUILD%/';");
 fs.writeFileSync(path.join(pub, 'sonidos.html'), '<!doctype html><title>sonidos</title><meta name="build" content="%BUILD%"><script src="/v/%BUILD%/app.js"></script>');
+fs.writeFileSync(path.join(pub, 'diag.html'), '<!doctype html><title>diag</title><meta name="build" content="%BUILD%">');
 fs.writeFileSync(path.join(pub, 'app.js'), 'console.log(1);'.repeat(50));
 fs.writeFileSync(path.join(pub, 'levels', 'x.json'), '{"a":1}');
 fs.writeFileSync(path.join(tmp, 'secret.txt'), 'TOPSECRET');
@@ -114,6 +115,13 @@ test('sonidos.html is templated with BUILD and never cached', async () => {
   assert.equal(r.status, 200); assert.ok(!r.body.includes('%BUILD%'));
   const b = buildOf(r.body);
   assert.ok(r.body.includes(`/v/${b}/app.js`));
+  assert.equal(r.headers['cache-control'], 'no-cache');
+});
+
+test('/diag serves diag.html, templated and never cached', async () => {
+  const r = await rawGet(S.port, '/diag');
+  assert.equal(r.status, 200); assert.match(r.headers['content-type'], /html/);
+  assert.ok(r.body.includes('<title>diag</title>') && !r.body.includes('%BUILD%'));
   assert.equal(r.headers['cache-control'], 'no-cache');
 });
 
@@ -474,4 +482,24 @@ test('perf: per-IP limit of reports (client address from cf-connecting-ip)', asy
   assert.equal((await pc('POST', '/api/perf', report(), { 'cf-connecting-ip': '5.6.7.8' })).status, 200);
   await stop(P);
   assert.equal(perfLines(dir).length, 4);
+});
+
+test('perf: a diag report may be 60 KB, others stay at 20 KB; /api/perf/diag lists the diag runs; an unknown kind is refused', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'perfdiag-'));
+  const P = await start(dir, { PERF_KEY: 'sesame' });
+  const pc = perfCall(P);
+  const key = { 'x-perf-key': 'sesame' };
+  const diag = (n, over = {}) => report({ kind: 'diag', level: { mode: 'diag' }, diag: { runs: [], pad: 'x'.repeat(n) }, ...over });
+  assert.equal((await pc('POST', '/api/perf', diag(40 * 1024))).status, 200);
+  assert.equal((await pc('POST', '/api/perf', diag(70 * 1024))).status, 413);
+  assert.equal((await pc('POST', '/api/perf', report({ pad: 'x'.repeat(30 * 1024) }))).status, 413); // not a diag: 20 KB
+  assert.equal((await pc('POST', '/api/perf', report({ kind: 'other' }))).status, 400);
+  assert.equal((await pc('POST', '/api/perf', report())).status, 200);
+  const runs = (await pc('GET', '/api/perf/diag', undefined, key)).json.runs;
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].kind, 'diag');
+  assert.equal((await pc('GET', '/api/perf/diag')).status, 401);
+  const sum = (await pc('GET', '/api/perf/summary', undefined, key)).json;
+  assert.equal(sum.reports, 1); // the summary leaves diag runs out
+  await stop(P);
 });

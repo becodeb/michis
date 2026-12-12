@@ -15,6 +15,7 @@ const RATE_PER_MIN = Number(process.env.RATE_PER_MIN || 60);
 const RATE_BURST = Number(process.env.RATE_BURST || 30);
 
 const MAX_BODY = 4096;
+const MAX_PERF_DIAG = 60 * 1024; // a /diag run (kind: 'diag') may be this big
 const MAX_PERF_BODY = 20 * 1024; // field telemetry from the phones (public/js/telemetry.js keeps its reports under 16 KB)
 const PERF_FILE = path.join(DATA_DIR, 'perf.jsonl');
 const PERF_OLD = path.join(DATA_DIR, 'perf.1.jsonl');
@@ -162,6 +163,7 @@ function perfKeyOk(req) {
 }
 
 function recordPerf(body, req) {
+  if (body.kind !== undefined && body.kind !== 'diag') throw new HttpError(400, 'unknown kind');
   if (body.v !== 1) throw new HttpError(400, 'unsupported report version');
   if (typeof body.iid !== 'string' || !/^[a-z0-9]{6,40}$/i.test(body.iid)) throw new HttpError(400, 'invalid iid');
   for (const k of ['device', 'level']) if (!body[k] || typeof body[k] !== 'object' || Array.isArray(body[k])) throw new HttpError(400, `${k} must be an object`);
@@ -173,7 +175,7 @@ function recordPerf(body, req) {
   } catch (e) { console.error('perf write failed:', e.message); throw new HttpError(500, 'could not store'); }
 }
 
-function readPerf(limit) {
+function readPerf(limit, keep = null) {
   const out = [];
   for (const f of [PERF_FILE, PERF_OLD]) { // newest first: the current file, then the old one
     let text = '';
@@ -181,7 +183,7 @@ function readPerf(limit) {
     const lines = text.split('\n');
     for (let i = lines.length - 1; i >= 0 && out.length < limit; i--) {
       if (!lines[i]) continue;
-      try { out.push(JSON.parse(lines[i])); } catch { /* a torn line */ }
+      try { const r = JSON.parse(lines[i]); if (!keep || keep(r)) out.push(r); } catch { /* a torn line */ }
     }
     if (out.length >= limit) break;
   }
@@ -198,7 +200,8 @@ function uaFamily(ua = '') {
 const attribution = (s) => `${s.i || '-'} ${s.s || '-'}${s.f ? `:${s.f}` : ''}`;
 
 /** Per device model (or UA family): report counts and median / p95 of the key metrics, the worst frames and their usual suspects. */
-function summarizePerf(reports) {
+function summarizePerf(all) {
+  const reports = all.filter((r) => r.kind !== 'diag');
   const groups = new Map();
   for (const r of reports) {
     const d = r.device || {};
@@ -232,6 +235,8 @@ function summarizePerf(reports) {
       reports: rs.length,
       installs: new Set(rs.map((r) => r.iid)).size,
       lite: rs.filter((r) => r.device?.lite?.on).length,
+      liteTriggers: rs.reduce((n, r) => n + (r.device?.lite?.n || 0), 0), // times the effects tier went up (or down), summed over the reports
+      liteReasons: [...rs.flatMap((r) => (r.device?.lite?.log || []).filter((l) => l.kind !== 'restored').map((l) => `tier ${l.tier} by ${l.kind}${l.n != null ? ` (${l.n} long frames, ${l.big} over 100 ms)` : ''}`)).reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map())].map(([what, count]) => ({ what, count })).slice(0, 5),
       catVisible: metric(rs, 'cat'),
       xVisible: metric(rs, 'x'),
       xDragVisible: metric(rs, 'xd'),
@@ -267,8 +272,9 @@ function handlePerf(req, url, body) {
   const asked = Number(url.searchParams.get('n'));
   const limit = Number.isInteger(asked) && asked > 0 ? Math.min(asked, 500) : 50;
   if (!sub.length) return { reports: readPerf(limit) };
+  if (sub.length === 1 && sub[0] === 'diag') return { runs: readPerf(Number.isInteger(asked) && asked > 0 ? Math.min(asked, 200) : 20, (r) => r.kind === 'diag') };
   if (sub.length === 1 && sub[0] === 'summary') {
-    const reports = readPerf(Number.isInteger(asked) && asked > 0 ? Math.min(asked, 5000) : 2000);
+    const reports = readPerf(Number.isInteger(asked) && asked > 0 ? Math.min(asked, 5000) : 2000, (r) => r.kind !== 'diag');
     return { reports: reports.length, devices: summarizePerf(reports) };
   }
   throw new HttpError(404, 'not found');
@@ -426,8 +432,8 @@ const MIME = {
   '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8',
 };
 const COMPRESSIBLE = /^(text\/|application\/json|application\/manifest|image\/svg)/;
-const NO_CACHE = new Set(['index.html', 'sonidos.html', 'sw.js', 'manifest.webmanifest']);
-const TEMPLATED = new Set(['index.html', 'sonidos.html', 'sw.js']); // %BUILD% is replaced in these
+const NO_CACHE = new Set(['index.html', 'sonidos.html', 'diag.html', 'sw.js', 'manifest.webmanifest']);
+const TEMPLATED = new Set(['index.html', 'sonidos.html', 'diag.html', 'sw.js']); // %BUILD% is replaced in these
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 // BUILD identifies the shipped files: a hash over every path and content under PUBLIC_DIR.
@@ -461,6 +467,7 @@ function serveStatic(req, res, pathname) {
   let rel;
   try { rel = decodeURIComponent(pathname); } catch { return sendJson(res, 400, { error: 'bad path' }); }
   if (rel.includes('\0')) return sendJson(res, 400, { error: 'bad path' });
+  if (rel === '/diag') rel = '/diag.html'; // the on-device benchmark (not linked from the game)
   // /v/<anything>/<path> serves the current PUBLIC_DIR/<path>; the segment is only a cache key
   let versioned = false;
   const vm = /^\/v\/[^/]+\/(.+)$/.exec(rel);
@@ -523,7 +530,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 429, { error: 'too many requests' });
       }
       if (url.pathname === '/api/perf' || url.pathname.startsWith('/api/perf/')) {
-        const body = await readBody(req, MAX_PERF_BODY);
+        const body = await readBody(req, MAX_PERF_DIAG);
+        if (req.method === 'POST' && body.kind !== 'diag' && Buffer.byteLength(JSON.stringify(body)) > MAX_PERF_BODY) throw new HttpError(413, 'body too large');
         return sendJson(res, 200, handlePerf(req, url, body));
       }
       const body = await readBody(req);
