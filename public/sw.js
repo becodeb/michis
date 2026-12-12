@@ -3,12 +3,14 @@
 const VERSION = 'michis-%BUILD%';
 const V = '/v/%BUILD%/';
 const NAV_TIMEOUT = 3000;
-// Only the default sets are cached up front (keep in step with DEFAULTS in js/sound-sets.js); the others are cached when used.
+// Only the default sets of both ambients are cached up front (keep in step with AMBIENT_DEFAULTS in js/ambient.js: Épico cat G, cross Q,
+// win A; Relax cat G, cross I, win C and the rain loop); the others are cached when used.
 const DEFAULT_SOUNDS = [
   'button.mp3', 'violate.mp3',
   'cat/g-1.mp3', 'cat/g-2.mp3', 'cat/g-3.mp3', 'cat/g-home.mp3',
-  'x/a-1.mp3', 'x/a-2.mp3', 'x/a-3.mp3', 'x/a-4.mp3', 'x/a-off.mp3',
-  'win/a.mp3',
+  'x/q-1.mp3', 'x/q-2.mp3', 'x/q-3.mp3', 'x/q-4.mp3', 'x/q-off.mp3',
+  'x/i-1.mp3', 'x/i-2.mp3', 'x/i-3.mp3', 'x/i-4.mp3', 'x/i-off.mp3',
+  'win/a.mp3', 'win/c.mp3', 'ambient/rain.mp3',
   'streak/mallet.mp3', 'streak/boom.mp3',
 ];
 const SHELL = [
@@ -20,7 +22,7 @@ const SHELL = [
     'js/nav.js', 'js/update.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
-    'js/sound-sets.js', 'js/streak.js', 'js/crosses.js', 'js/perf.js', 'js/telemetry.js', 'js/flags.js', 'js/bitmaps.js',
+    'js/sound-sets.js', 'js/ambient.js', 'js/streak.js', 'js/crosses.js', 'js/perf.js', 'js/telemetry.js', 'js/flags.js', 'js/bitmaps.js',
     ...DEFAULT_SOUNDS.map((f) => 'sounds/' + f),
     'levels/index.json', 'levels/campaign.json', 'levels/daily.json',
     'levels/endless-0.json', 'levels/endless-1.json', 'levels/endless-2.json', 'levels/endless-3.json',

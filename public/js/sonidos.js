@@ -4,6 +4,7 @@
 import { unlock, preload, audition, setEnabled } from './audio.js';
 import { STREAK_FILES } from './streak.js';
 import { CAT_SETS, X_SETS, WIN_SETS, DEFAULTS, chosen, saved, choose, clearChoice, filesOf, setOf } from './sound-sets.js';
+import { ambientId, ambientName, AMBIENT_DEFAULTS } from './ambient.js';
 
 setEnabled(true);
 const LEVEL = 6; // cats in the level the audition steps through
@@ -61,7 +62,7 @@ function refresh() {
   }
   const parts = KINDS.map((k) => `${k.word} ${now[k.kind].toUpperCase()}${k.kind === 'x' && !melody ? ' sin melodía' : ''}`);
   const summary = document.getElementById('summary');
-  summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')));
+  summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')), el('span', { class: 'amb' }, ` · ambiente ${ambientName(ambientId())}`));
 }
 
 function playBtn(label, onPress) {
@@ -148,4 +149,4 @@ for (const { kind, title, sub, sets } of KINDS) {
 document.getElementById('reset').addEventListener('click', () => { clearChoice(); melody = true; refresh(); });
 refresh();
 // handy for tests: the defaults are known to the page
-window.__sonidos = { DEFAULTS };
+window.__sonidos = { DEFAULTS, AMBIENT_DEFAULTS };

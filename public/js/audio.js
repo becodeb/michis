@@ -1,17 +1,20 @@
 // Sound effects: short recorded CC0 samples (see public/sounds/CREDITS.md) played through Web Audio.
-// Which cat / cross / win sounds are used comes from js/sound-sets.js (defaults, or what this device picked on /sonidos.html).
+// Which cat / cross / win sounds are used comes from js/sound-sets.js (the ambient's defaults, or what this device picked on /sonidos.html).
+// Two ambients (js/ambient.js): Épico climbs a kill streak; Relax keeps every sound calm and plays a quiet rain loop in a level.
 // Respects the mute setting. A sample that is not decoded yet is skipped silently.
 
-import { settings } from './storage.js';
+import { settings, subscribe } from './storage.js';
 import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
 import { lite } from './perf.js';
 import { flags } from './flags.js';
+import { ambientId, calm, RAIN, RELAX, wanderNext, wanderSemis, softHaptic } from './ambient.js';
 
 // Category gain, relative to the master gain. Samples are already loudness-matched per kind.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
-const active = activeSets();
+let active = activeSets();
+let ambientNow = ambientId();
 
 let ctx = null;
 let master = null;
@@ -30,7 +33,10 @@ function peakOf(buf) {
   return Math.sqrt(m / d.length);
 }
 
-export function setEnabled(v) { enabled = !!v; }
+export function setEnabled(v) {
+  enabled = !!v;
+  if (!enabled) rainStop(0.2); else rainStart();
+}
 
 /** Starts fetching files (no gesture needed); decoding waits for the AudioContext. */
 function fetchFiles(files) {
@@ -50,7 +56,19 @@ function decode(f) {
   return decoding.get(f);
 }
 
-const gameFiles = [...UI_FILES, ...STREAK_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win)];
+// the rain only belongs to Relax: Épico never fetches it
+const filesNow = () => [...UI_FILES, ...STREAK_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win), ...(ambientNow === 'relax' ? [RAIN.file] : [])];
+let gameFiles = filesNow();
+
+/** The ambient changed (Settings): the sets it plays are fetched and decoded, and the rain stops if it is no longer wanted. */
+subscribe(() => {
+  if (ambientId() === ambientNow) return;
+  ambientNow = ambientId();
+  active = activeSets();
+  gameFiles = filesNow();
+  if (ambientNow !== 'relax') rainStop(0.3);
+  if (ctx) warmup();
+});
 
 /** The AudioContext and its bus, created once. Creating one is slow (~100 ms on a phone), so main.js does it while idle; it
  *  starts suspended and makes no sound until unlock() resumes it on a touch. */
@@ -98,6 +116,7 @@ export function unlock() {
   unlocked = true;
   warmup();
   if (ctx.state === 'suspended') ctx.resume();
+  rainStart(); // a level that opened before the first touch
 }
 
 /**
@@ -216,32 +235,46 @@ function catSound(set, k, n, conflict = false) {
   }
   if (L.boom) play('streak/boom.mp3', 'cat', { gain: L.boom, jitter: 0, gainJitter: 0 });
 }
+let wander = 1; // where the calm cat is in RELAX.wander
+/**
+ * Relax: the same meow, but no kill streak: no layers, no boom, no climbing. Each cat wanders to a neighbouring note of a small
+ * pentatonic (js/ambient.js), a little softer and with a little room. A cat that breaks a rule is the same meow on the lowest note.
+ */
+function calmCatSound(set, conflict = false) {
+  wander = wanderNext(wander);
+  const file = pick(`cat-${set.id}`, set.takes);
+  const meow = play(file, 'cat', { rate: semitones(conflict ? RELAX.conflictSemis : wanderSemis(wander)), gain: set.gain * RELAX.catGain * takeNorm(set, file), jitter: MEOW_JITTER, gainJitter: 0, send: conflict ? 0 : RELAX.catSend });
+  meows = meow ? [meow] : [];
+  lastMeow = null;
+}
+
 // A cross plays the next note of a short low phrase on the set's first take (js/crosses.js): it hangs, restarts after a
 // pause and sinks in fast runs, so dozens of crosses never tire. The cat sounds stay louder.
 let crossState = freshState();
 // Without the melody (a setting, see sound-sets.js) every cross is the same note with a tiny variation.
-const xTick = (set, melody = active.melody) => {
+// In Relax (`soft`) the same phrase sits a minor third lower and softer: it sounds slower, and the fast-run dip stays.
+const xTick = (set, melody = active.melody, soft = false) => {
   const a = advance(crossState, performance.now(), melody);
   crossState = a.state;
-  play(set.takes[0], 'x', { rate: semitones(a.semis), gain: set.gain * a.gain, jitter: 0.01, gainJitter: 0.01 });
+  play(set.takes[0], 'x', { rate: semitones(a.semis + (soft ? RELAX.xShift : 0)), gain: set.gain * a.gain * (soft ? RELAX.xGain : 1), jitter: 0.01, gainJitter: 0.01 });
 };
 /** A line is about to be solved: a soft low mallet dyad (tonic and third or fifth) on top of the cross. */
-const xRelease = (key) => { for (const s of releaseDyad(key)) play('streak/mallet.mp3', 'x', { rate: semitones(s), gain: RELEASE_GAIN, jitter: 0.005, gainJitter: 0.01 }); };
+const xRelease = (key, soft = false) => { for (const s of releaseDyad(key)) play('streak/mallet.mp3', 'x', { rate: semitones(s), gain: soft ? RELAX.releaseGain : RELEASE_GAIN, jitter: 0.005, gainJitter: 0.01 }); };
 const xOff = (set, step = 0) => play(set.off, 'soft', { gain: set.gain * Math.max(0.55, 0.94 ** step), jitter: 0.03 });
 /**
  * The win jingle. With `ace` it is the end of a streak: a chord, a full boom and a stack of the last meow come first,
  * then the jingle ~0.3 s later, with the meows fading under its first note (no meow ever starts or sounds at the end of it).
  */
-function winSound(set, ace = false) {
+function winSound(set, ace = false, soft = false) {
   let start = 0;
   if (ace) {
-    start = ACE.jingleDelay;
-    aceSound();
+    start = ACE.jingleDelay; // Relax too: the last calm meow is heard, then the jingle
+    if (!soft) aceSound();
   }
   const now = ctx ? ctx.currentTime : 0;
   for (const m of meows) if (m.endsAt > now + start) m.g.gain.setTargetAtTime(0, now + start, 0.05);
   meows = [];
-  play(set.file, 'win', { gain: set.gain, jitter: 0, gainJitter: 0.08, when: start });
+  play(set.file, 'win', { gain: set.gain * (soft ? RELAX.winGain : 1), jitter: 0, gainJitter: 0.08, when: start });
 }
 
 function aceSound() {
@@ -259,12 +292,12 @@ function aceSound() {
 }
 
 export const sfx = {
-  stitch() { xTick(active.x); },
-  tick() { xTick(active.x); },
-  release(key = 'r0') { xRelease(key); },
+  stitch() { xTick(active.x, active.melody, calm()); },
+  tick() { xTick(active.x, active.melody, calm()); },
+  release(key = 'r0') { xRelease(key, calm()); },
   untick(step = 0) { xOff(active.x, step); },
   // `k` cats are on the board (the ones in conflict not counted), of the `n` it needs; `conflict` for a cat that breaks a rule.
-  cat(k, n, conflict = false) { catSound(active.cat, k, n, conflict); },
+  cat(k, n, conflict = false) { if (calm()) calmCatSound(active.cat, conflict); else catSound(active.cat, k, n, conflict); },
   remove() { xOff(active.x); },
   boop() { play('violate.mp3', 'soft', { rate: 0.9 }); },
   // A cat in the wrong place: a comic "oh-oh", two low mallet notes going down.
@@ -272,10 +305,73 @@ export const sfx = {
   oops() { OOPS.forEach((s, k) => [[s, 1], [s + 12, OOPS_OCTAVE]].forEach(([st, g]) => play('streak/mallet.mp3', 'cat', { rate: semitones(st), gain: OOPS_GAIN * g, jitter: 0, gainJitter: 0, when: k * 0.11 }))); },
   button() { play('button.mp3', 'ui'); },
   // The ace: the board is solved.
-  win() { winSound(active.win, true); },
+  win() { winSound(active.win, true, calm()); },
   // Soft low meow: the sleeping cat on the home screen.
   meow() { play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
 };
+
+// ---- the rain (Relax) ----
+// One looping AudioBufferSourceNode behind a gain node: nothing runs per frame. It fades in when a level opens and out on the
+// win, on leaving the level and when the page is hidden; only in Relax and only with the sound on.
+let rain = null; // {src, g}
+let rainWanted = false; // a level is open (or the preview runs)
+let rainOwner = 0; // which screen asked for it: a level that is left must not stop the rain of the one that replaced it
+const rainLog = []; // {what: 'start' | 'stop', at, fade}, for the tests
+
+function rainStart() {
+  if (!rainWanted || rain || !enabled || !ctx || !unlocked || document.hidden || ambientNow !== 'relax') return;
+  const buf = buffers.get(RAIN.file);
+  if (!buf) { fetchFiles([RAIN.file]); decode(RAIN.file).then((b) => { if (b) rainStart(); }); return; }
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.loopStart = RAIN.pad; // the file has a pad of its own continuation on each side (scripts/build-sounds.sh)
+  src.loopEnd = RAIN.pad + RAIN.loop;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(RAIN.gain, t + RAIN.fade);
+  src.connect(g);
+  g.connect(master);
+  src.start(t, RAIN.pad);
+  rain = { src, g };
+  rainLog.push({ what: 'start', at: t, fade: RAIN.fade });
+}
+
+function rainStop(fade) {
+  const r = rain;
+  if (!r) return;
+  rain = null;
+  const t = ctx.currentTime;
+  r.g.gain.cancelScheduledValues(t);
+  r.g.gain.setValueAtTime(r.g.gain.value, t);
+  r.g.gain.linearRampToValueAtTime(0, t + fade);
+  r.src.stop(t + fade + 0.05);
+  r.src.onended = () => { r.src.disconnect(); r.g.disconnect(); };
+  rainLog.push({ what: 'stop', at: t, fade });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) rainStop(0.5); else rainStart(); });
+
+export const ambience = {
+  /** A level opened: the rain fades in (Relax only). Returns the token to stop it with. */
+  start() { rainWanted = true; rainStart(); return ++rainOwner; },
+  /** The level was won (fade `RAIN.out`) or left (`RAIN.leave`); a stale token (a newer level started meanwhile) does nothing. */
+  stop(fade = RAIN.out, owner = rainOwner) { if (owner !== rainOwner) return; rainWanted = false; rainStop(fade); },
+};
+
+/** Settings, right after the switch: Épico plays a meow at the top of the streak, Relax a drop of a cross and the rain fading in then out. */
+export async function previewAmbient() {
+  unlock();
+  if (!ctx) return;
+  await preload(gameFiles);
+  if (calm()) {
+    xTick(active.x, active.melody, true);
+    const token = ambience.start();
+    setTimeout(() => ambience.stop(RAIN.out, token), RAIN.fade * 1000 + 100);
+  } else {
+    sfx.cat(6, 6);
+  }
+}
 
 /** The same sounds for any set, used by the audition page (/sonidos.html). */
 export const audition = {
@@ -293,8 +389,10 @@ window.__michisAudio = {
   get loaded() { return Object.fromEntries([...buffers].map(([k, b]) => [k, Math.round(b.duration * 1000)])); },
   get total() { return gameFiles.length; },
   get files() { return [...gameFiles]; },
+  get ambient() { return ambientNow; },
+  get rain() { return { playing: !!rain, gain: rain ? rain.g.gain.value : null, wanted: rainWanted, loop: rain ? rain.src.loop : null, loopStart: rain ? rain.src.loopStart : null, loopEnd: rain ? rain.src.loopEnd : null, duration: buffers.has(RAIN.file) ? buffers.get(RAIN.file).duration : null, log: rainLog.slice() }; },
 };
 
 export function haptic(pattern) {
-  if (flags.haptics && settings().haptics && navigator.vibrate) try { navigator.vibrate(pattern); } catch { /* ignore */ }
+  if (flags.haptics && settings().haptics && navigator.vibrate) try { navigator.vibrate(calm() ? softHaptic(pattern) : pattern); } catch { /* ignore */ }
 }

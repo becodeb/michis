@@ -9,7 +9,7 @@ const defaults = () => ({
   streak: { cur: 0, best: 0, last: null },
   nudge: null,
   boards: {},
-  settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto' },
+  settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto', ambient: 'epic' },
   skin: 'naranja',
   seen: null, // skin ids the player has already looked at (null = old save: start from the free cat + the one in use)
   daily: {},

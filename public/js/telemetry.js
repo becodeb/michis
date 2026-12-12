@@ -4,6 +4,8 @@
 // rAF work is two callbacks per tap, a loop for 3 s after the winning tap, and (where long-animation-frame does not exist) a loop
 // for 1 s after a cat tap. Skipped under automation unless localStorage['michis.perf.force'] is set.
 
+import { ambientId } from './ambient.js';
+
 const ENDPOINT = '/api/perf';
 const MAX_BYTES = 16000;
 const MAX_SAMPLES = 300; // per metric and level
@@ -64,7 +66,7 @@ try {
 export const installId = () => iid;
 
 /** The device block of a report (what /diag sends along with its runs). */
-export function deviceInfo() { return { ...device, lite: { ...device.lite, on: !!document.documentElement.dataset.lite || device.lite.on } }; }
+export function deviceInfo() { return { ...device, ambient: ambientId(), lite: { ...device.lite, on: !!document.documentElement.dataset.lite || device.lite.on } }; }
 
 /**
  * perf.js tells when the effects tier changes (0 full, 1 eased, 2 light): `on` stays "light mode is on" (tier 2), `tier` is the
@@ -221,7 +223,7 @@ function onEvent(e) {
 function build(reason, l) {
   const rep = {
     v: 1, iid, reason, build: device.build, t: Math.round(performance.now()),
-    device: { ...device, lite: { ...device.lite, on: !!document.documentElement.dataset.lite || device.lite.on } },
+    device: deviceInfo(),
     level: l ? { ...l.info, ms: Math.round(performance.now() - l.t0) } : { mode: 'none' },
     m: l ? {
       cat: stats(l.s.cat), x: stats(l.s.x), xd: stats(l.s.xd), open: l.open, sheet: l.sheet,
@@ -284,5 +286,6 @@ export function diagnostic() {
     try { rep = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch { rep = null; }
   }
   if (!rep) rep = build('copy', null);
+  if (rep.device && !rep.device.ambient) rep.device.ambient = ambientId(); // a report stored before the ambients existed
   return JSON.stringify(rep, null, 1);
 }

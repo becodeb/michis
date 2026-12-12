@@ -220,6 +220,7 @@ export async function start() {
   installSprites();
   setEnabled(false);
   freeze(true);
+  flags.ambient = 'epic'; // the runs measure the full celebration, whatever this phone has chosen
   const app = document.getElementById('app');
   const cell = (v, d = 0) => (v == null ? '–' : Number(v).toFixed(d));
   const showIntro = () => {
@@ -257,7 +258,7 @@ export async function start() {
     }
     setTier(0, { kind: 'forced' });
     freeze(false);
-    Object.assign(flags, { bitmaps: true, punch: true, fxDpr: 2, particles: 1, adaptive: true, haptics: true });
+    Object.assign(flags, { bitmaps: true, punch: true, fxDpr: 2, particles: 1, adaptive: true, haptics: true, ambient: 'epic' });
     refresh();
     try { await lock?.release(); } catch { /* ignore */ }
     const body = {
