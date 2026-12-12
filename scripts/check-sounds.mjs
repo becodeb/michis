@@ -39,7 +39,7 @@ const expected = await page.evaluate(async () => {
   return [...new Set([st.STREAK_FILES, m.CAT_SETS.flatMap((s) => m.filesOf('cat', s)), m.X_SETS.flatMap((s) => m.filesOf('x', s)), m.WIN_SETS.flatMap((s) => m.filesOf('win', s))].flat())];
 });
 await page.mouse.click(200, 30);
-await page.waitForFunction((n) => Object.keys(window.__michisAudio.loaded).length >= n, expected.length, { timeout: 10000 });
+await page.waitForFunction((fs) => fs.every((f) => window.__michisAudio.loaded[f] > 0), expected, { timeout: 15000 }); // every one: other files (the rain) also land in `loaded`
 for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
