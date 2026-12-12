@@ -55,6 +55,7 @@ check('win sheet time', win.m.sheet > 0, String(win.m.sheet));
 check('long animation frames with attribution', win.loaf.api && win.loaf.n > 0 && win.loaf.top.length > 0 && win.loaf.top.every((l) => l.d >= 50) && win.loaf.top.some((l) => l.sc.length && (l.sc[0].s || l.sc[0].i)), `${win.loaf.n} frames, worst ${win.loaf.top[0]?.d} ms ${JSON.stringify(win.loaf.top[0]?.sc?.[0])}`);
 check('event timing recorded', win.m.ev.n > 0 && win.m.ev.delay.n > 0, JSON.stringify(win.m.ev.delay));
 check('X drag -> visible numbers', win.m.xd.n >= 1 && win.m.xd.p50 > 0, JSON.stringify(win.m.xd));
+check('the report says how often the effects tier changed and why (none here)', win.device.lite.tier === 0 && win.device.lite.n === 0 && Array.isArray(win.device.lite.log) && win.device.lite.on === false, JSON.stringify(win.device.lite));
 const text = JSON.stringify(win);
 check('report under 16 KB', text.length <= 16200, `${text.length} chars as stored`);
 check('anonymous: no token, name or friend data', !/token|"name"|invite|friends/i.test(text));

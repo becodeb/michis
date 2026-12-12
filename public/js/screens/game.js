@@ -176,7 +176,7 @@ export function gameScreen(opts) {
       root.append(h('div', { class: 'streak-line' }, flameEl('bump'), h('b', null, `Racha: ${streak.cur} ${streak.cur === 1 ? 'día' : 'días'}`)));
     }
     if (newSkin) {
-      const c = catEl(newSkin.id, 'happy');
+      const c = catEl(newSkin.id, 'happy', '', { px: 92 });
       const use = h('button', { class: 'use-btn', type: 'button' });
       const paint = (on) => {
         use.classList.toggle('on', on);
@@ -194,7 +194,7 @@ export function gameScreen(opts) {
     } else if (!daily && advanced) {
       const t = nextTarget();
       root.append(h('div', { class: 'next-bar static' },
-        h('span', { class: 'sil-wrap' }, t.kind === 'skin' ? catEl(t.skin.id, 'blink', 'sil') : medalEl(t.medal, 'sil-medal')),
+        h('span', { class: 'sil-wrap' }, t.kind === 'skin' ? catEl(t.skin.id, 'blink', 'sil', { px: 38, sil: true }) : medalEl(t.medal, 'sil-medal')),
         h('span', { class: 'next-text' },
           h('span', null, `${t.kind === 'skin' ? 'Próximo michi' : 'Próxima medalla'} en ${t.remaining} ${t.remaining === 1 ? 'nivel' : 'niveles'}`),
           h('span', { class: 'meter' }, h('i', { style: `width:${Math.max(4, Math.round(t.ratio * 100))}%` })))));

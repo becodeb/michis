@@ -1,18 +1,24 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
 import { parseLevel, violations, relatedCells, clashCells } from './rules.js';
-import { catEl, setExpr, FABRICS } from './art.js';
+import { catEl, setExpr, warmFaces, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
-import { puff, burst, reduced, ring, sparkles, punch, glow, lightCells, fadeLights } from './fx.js';
+import { puff, burst, reduced, ring, sparkles, thump, flash, glow, lightCells, fadeLights } from './fx.js';
 import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
-import { progress, sparkleCount, punchScale, hapticFor, ACE_SPARKLES } from './streak.js';
+import { progress, sparkleCount, hapticFor, ACE_SPARKLES } from './streak.js';
 import { lite, watchFrames } from './perf.js';
 import { mark } from './telemetry.js';
+import { flags } from './flags.js';
+import { pic, refresh } from './bitmaps.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const EMPTY = 0;
 const STITCH = 1;
 const CAT = 2;
 const AUTO = 3; // stitch placed by the "cruces automáticas" option
+
+/** Win sequence: the lit regions fade at FADE_MS and the sheet comes at SHEET_MS after the winning tap (the burst keeps flying behind it). */
+const FADE_MS = 1150;
+const SHEET_MS = 1500;
 
 const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (x >>> 13)) * 1274126177; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
@@ -49,68 +55,65 @@ const origin = ({ angle, dx, dy }) => {
   return [20 + dx - 27 * Math.cos(rad), 20 + dy - 27 * Math.sin(rad)];
 };
 
-// Stroke and shadow pictures for the drawing-in animation, one per thickness (the animation is built from boxes that move).
-const pics = new Map();
-const uri = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-function strokePics(thick) {
-  const q = Math.round(thick * 4) / 4;
-  if (!pics.has(q)) {
-    const d = strokePath(q);
-    const white = `<svg xmlns="${NS}" viewBox="0 -8 54 16" preserveAspectRatio="none"><path d="${d}" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>`;
-    const dark = white.replaceAll('#fff', '#3a2a50');
-    // the shadow: the same stroke, blurred, on a canvas with room around it for the blur
-    const soft = `<svg xmlns="${NS}" viewBox="-8 -16 70 32" preserveAspectRatio="none"><filter id="b" filterUnits="userSpaceOnUse" x="-8" y="-16" width="70" height="32"><feGaussianBlur stdDeviation="2.3"/></filter><path d="${d}" fill="#281e3c" stroke="#281e3c" stroke-width="1.2" stroke-linejoin="round" filter="url(#b)"/></svg>`;
-    pics.set(q, { white: uri(white), dark: uri(dark), soft: uri(soft) });
-  }
-  return pics.get(q);
-}
-
-/**
- * The settled cross of a variant as ONE picture the size of the cell: the soft shadow (lifted 2.2 units, 24% opaque) and the two
- * white strokes exactly where the animated boxes end up. Auto crosses are 60% opaque as a whole, baked in. The cell is 64.516
- * units wide (the cross's 40-unit box is 62% of it, inset 19%).
- */
-const settledPics = new Map();
-const VIEW = '-12.258 -12.258 64.516 64.516';
+// Every picture below is an SVG that is drawn ONCE into a bitmap at its on-screen size (see bitmaps.js); until that bitmap is ready the
+// SVG itself is the background. Each picture is a rule of one stylesheet (`url()` in a class), never an inline style or a `var()`
+// holding the picture: a value resolved per element is parsed again and becomes a new image for each element, while a rule's
+// picture is one shared image, decoded and rastered once.
+const key = (thick) => Math.round(thick * 4);
+const VIEW = '-12.258 -12.258 64.516 64.516'; // the cell is 64.516 units wide (the cross's 40-unit box is 62% of it, inset 19%)
 // the blur's canvas and the stroke's picture box (54 x 16 units) cut what falls outside them, as the separate pictures did
 const FILTER = '<defs><filter id="b" filterUnits="userSpaceOnUse" x="-8" y="-16" width="70" height="32"><feGaussianBlur stdDeviation="2.3"/></filter><clipPath id="k"><rect x="0" y="-8" width="54" height="16"/></clipPath></defs>';
-function groups(v) {
+function groups(v, white = '#fff') {
   const strokes = VARIANTS[v].map((s) => {
     const [sx, sy] = origin(s);
     return { d: strokePath(s.thick), t: `translate(${sx.toFixed(3)} ${sy.toFixed(3)}) rotate(${s.angle.toFixed(3)})` };
   });
   return {
     shadow: strokes.map(({ d, t }) => `<g transform="${t}"><path d="${d}" fill="#281e3c" stroke="#281e3c" stroke-width="1.2" stroke-linejoin="round" filter="url(#b)"/></g>`).join(''),
-    white: strokes.map(({ d, t }) => `<g transform="${t}"><path d="${d}" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round" clip-path="url(#k)"/></g>`).join(''),
+    white: strokes.map(({ d, t }) => `<g transform="${t}"><path d="${d}" fill="${white}" stroke="${white}" stroke-width=".8" stroke-linejoin="round" clip-path="url(#k)"/></g>`).join(''),
   };
 }
-function settledPic(v, auto) {
-  const key = `${v}${auto ? 'a' : 'x'}`;
-  if (!settledPics.has(key)) {
-    const g = groups(v);
-    const svg = `<svg xmlns="${NS}" viewBox="${VIEW}">${FILTER}<g${auto ? ' opacity=".6"' : ''}><g opacity=".24" transform="translate(0 2.2)">${g.shadow}</g>${g.white}</g></svg>`;
-    settledPics.set(key, uri(svg));
+/** The settled cross of a variant: the soft shadow (lifted 2.2 units, 24% opaque) and the two white strokes exactly where the animated boxes end up. Auto crosses are 60% opaque as a whole, baked in. */
+const settledSvg = (v, auto) => {
+  const g = groups(v);
+  return `<svg xmlns="${NS}" viewBox="${VIEW}">${FILTER}<g${auto ? ' opacity=".6"' : ''}><g opacity=".24" transform="translate(0 2.2)">${g.shadow}</g>${g.white}</g></svg>`;
+};
+/** The hint's ghost cross: dark strokes in a white glow (what a drop-shadow filter used to do on the live element, baked). */
+const ghostSvg = (v, cell) => {
+  const g = groups(v, '#3a2a50');
+  const glow = groups(v, '#fff').white;
+  const sd = (1.5 * 64.516 / cell).toFixed(3);
+  return `<svg xmlns="${NS}" viewBox="${VIEW}">${FILTER}<defs><filter id="g" filterUnits="userSpaceOnUse" x="${-12.258}" y="${-12.258}" width="64.516" height="64.516"><feGaussianBlur stdDeviation="${sd}"/></filter></defs><g opacity=".85" filter="url(#g)">${glow}</g>${g.white}</svg>`;
+};
+/** One tapered stroke picture for the drawing-in animation (white; `soft` is its blurred shadow). */
+const strokeSvg = (thick, soft) => {
+  const d = strokePath(thick);
+  return soft
+    ? `<svg xmlns="${NS}" viewBox="-8 -16 70 32" preserveAspectRatio="none"><filter id="b" filterUnits="userSpaceOnUse" x="-8" y="-16" width="70" height="32"><feGaussianBlur stdDeviation="2.3"/></filter><path d="${d}" fill="#281e3c" stroke="#281e3c" stroke-width="1.2" stroke-linejoin="round" filter="url(#b)"/></svg>`
+    : `<svg xmlns="${NS}" viewBox="0 -8 54 16" preserveAspectRatio="none"><path d="${d}" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>`;
+};
+
+let cellPx = 0; // the cell's size on screen, CSS px: the bitmaps are made at this size
+function registerPics() {
+  const c = cellPx || 40;
+  for (let v = 0; v < VARIANTS.length; v++) {
+    pic(`sx${v}`, `.sx.v${v}`, settledSvg(v, false), c, c);
+    pic(`sa${v}`, `.sx.auto.v${v}`, settledSvg(v, true), c, c);
+    pic(`gh${v}`, `.sx.gh.v${v}`, ghostSvg(v, c), c, c);
   }
-  return settledPics.get(key);
-}
-/**
- * Every picture is a rule of one stylesheet (`url()` in a class), never an inline style or a `var()` holding the picture: a value
- * resolved per element is parsed again and becomes a new image for each element (a new SVG document to decode and rasterise per
- * cross), while a rule's picture is one shared image, decoded and rasterised once.
- */
-const key = (thick) => Math.round(thick * 4);
-function installStyles() {
-  if (document.getElementById('x-pics')) return;
-  const rules = [];
-  for (let v = 0; v < VARIANTS.length; v++) rules.push(`.sx.v${v}{background-image:${settledPic(v, false)}}.sx.auto.v${v}{background-image:${settledPic(v, true)}}`);
   for (const k of new Set(VARIANTS.flat().map((s) => key(s.thick)))) {
-    const pic = strokePics(k / 4);
-    rules.push(`.stk.w${k}{background-image:${pic.white}}.hg.x .stk.w${k}{background-image:${pic.dark}}.sk.w${k}{background-image:${pic.soft}}`);
+    pic(`stk${k}`, `.stk.w${k}`, strokeSvg(k / 4, false), c * 0.62 * 1.35, c * 0.62 * 0.4);
+    pic(`sk${k}`, `.sk.w${k}`, strokeSvg(k / 4, true), c * 0.62 * 1.75, c * 0.62 * 0.8);
   }
-  const el = document.createElement('style');
-  el.id = 'x-pics';
-  el.textContent = rules.join('\n');
-  document.head.appendChild(el);
+}
+function installStyles() {
+  if (!cellPx) registerPics();
+}
+/** The board was laid out with cells of `px` CSS px: make the marks' bitmaps for that size (while idle). */
+function setCell(px) {
+  if (Math.abs(px - cellPx) < 1) return;
+  cellPx = px;
+  registerPics();
 }
 
 /**
@@ -125,8 +128,9 @@ export function warmCrosses() {
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;left:-99px;top:0;width:24px;height:24px;overflow:hidden;pointer-events:none';
   const add = (cls) => { const el = document.createElement('i'); el.className = cls; el.style.cssText = 'position:absolute;display:block;left:0;top:0;width:24px;height:24px;background:0 0/100% 100% no-repeat'; host.appendChild(el); };
-  for (let v = 0; v < VARIANTS.length; v++) { add(`sx v${v}`); add(`sx auto v${v}`); }
+  for (let v = 0; v < VARIANTS.length; v++) { add(`sx v${v}`); add(`sx auto v${v}`); add(`sx gh v${v}`); }
   for (const k of new Set(VARIANTS.flat().map((s) => key(s.thick)))) { add(`stk w${k}`); add(`sk w${k}`); }
+  refresh();
   document.body.appendChild(host);
 }
 
@@ -134,6 +138,13 @@ export function warmCrosses() {
 export function settledX(i, auto, pop = false) {
   const el = document.createElement('i');
   el.className = `st sx v${variantOf(i)}${auto ? ' auto' : ''} still${pop ? ' pop' : ''}`;
+  return el;
+}
+
+/** The hint's ghost cross: one element, dark strokes in a baked white glow (no filter). */
+export function ghostX(i) {
+  const el = document.createElement('i');
+  el.className = `st sx gh v${variantOf(i)} still`;
   return el;
 }
 
@@ -199,6 +210,7 @@ export class Board {
     this.released = new Set(); // lines that already played their release this level
     this.lastRelease = null;
     this.cellPx = 40;
+    this.catPx = 32;
     this.build(host, rawLevel);
     this.refresh(false);
   }
@@ -236,6 +248,9 @@ export class Board {
     const pad = 24; // card padding
     const size = Math.min(w, h, 540) - pad;
     this.cellPx = Math.max(24, Math.floor(size / (this.n + (this.n - 1) * 0.06)));
+    this.catPx = Math.round(this.cellPx * 0.8); // .board .cat is inset 10%
+    setCell(this.cellPx);
+    warmFaces(this.skin, this.catPx);
     this.board.style.setProperty('--cell', `${this.cellPx}px`);
     this.gap = Math.max(2, Math.round(this.cellPx * 0.06));
     this.board.style.setProperty('--gap', `${this.gap}px`);
@@ -302,6 +317,7 @@ export class Board {
       if (!animate || reduced() || this.fast) {
         // a drag only stamps (the strokes and the shadow are already there): the settled cross itself does the stamp, one node
         const x = settledX(i, auto, animate && !reduced());
+        if (x.classList.contains('pop')) x.addEventListener('animationend', () => x.classList.remove('pop'), { once: true });
         cell.appendChild(x);
         this.els[i] = x;
       } else {
@@ -312,7 +328,8 @@ export class Board {
         if (!this.fast) bump(cell); // a drag paints many cells in a row: each stamps itself, the tiles stay put
       }
     } else if (now === CAT) {
-      const cat = catEl(this.skin, 'normal', `live${animate && !reduced() ? ' drop' : ''}`);
+      const cat = catEl(this.skin, 'normal', `live${animate && !reduced() ? ' drop' : ''}`, { px: this.catPx });
+      if (cat.classList.contains('drop')) cat.addEventListener('animationend', () => cat.classList.remove('drop'), { once: true });
       cell.appendChild(cat);
       this.catEls.set(i, cat);
       this.els[i] = cat;
@@ -631,7 +648,7 @@ export class Board {
     const y = r.top + r.height / 2;
     ring(x, y, r.width, this.regionColor(i), { grow: 2.2 + p * 0.8, dur: 500 + p * 120 });
     sparkles(x, y, sparkleCount(p), 40 + p * 50);
-    punch(this.wrap, punchScale(p));
+    if (flags.punch) thump(this.cells[i], p);
   }
 
   // ---- release: a cross that leaves a line with one open cell ----
@@ -689,7 +706,7 @@ export class Board {
     ring(x, y, r.width, color, { grow: 4.2, dur: 760, width: 5 });
     ring(x, y, r.width, '#ffc94a', { grow: 5.6, dur: 900, delay: 110, width: 3 });
     sparkles(x, y, ACE_SPARKLES, 130);
-    punch(this.wrap, 1.026, 240);
+    if (flags.punch) flash(this.wrap, x - this.wrap.getBoundingClientRect().left, y - this.wrap.getBoundingClientRect().top);
   }
 
   // ---- win ----
@@ -705,7 +722,7 @@ export class Board {
       setTimeout(() => {
         setExpr(el, 'happy');
         el.classList.remove('bad', 'drop');
-        if (anim) { if (el.classList.contains('hop')) { el.classList.remove('hop'); void el.offsetWidth; } el.classList.add('hop'); }
+        if (anim) { if (el.classList.contains('hop')) { el.classList.remove('hop'); void el.offsetWidth; } el.classList.add('hop'); el.addEventListener('animationend', () => el.classList.remove('hop'), { once: true }); }
       }, k * 70);
     });
     // the regions light up one after the other: one canvas group per region, read from the cells in a single pass
@@ -721,8 +738,9 @@ export class Board {
       order.forEach((k, j) => lightCells(rects[j], radius, 120 + j * 90));
     }
     setTimeout(() => burst(this.board.getBoundingClientRect()), 150 + n * 70);
-    if (anim) setTimeout(fadeLights, 1450); // gone before the win sheet slides in
-    return new Promise((res) => setTimeout(res, anim ? 1800 : 700));
+    if (anim) setTimeout(fadeLights, FADE_MS); // gone before the win sheet slides in
+    // the sheet's moment is a plain timer: nothing the effects do (or fail to do on time) holds it back
+    return new Promise((res) => setTimeout(res, anim ? SHEET_MS : 700));
   }
 
   destroy() {

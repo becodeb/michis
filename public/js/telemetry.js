@@ -49,7 +49,7 @@ const device = {
   version: document.querySelector('meta[name="version"]')?.content || '',
   buildTime: document.querySelector('meta[name="build-time"]')?.content || '',
   uad: null,
-  lite: { on: !!document.documentElement.dataset.lite, at: null },
+  lite: { on: !!document.documentElement.dataset.lite, at: null, tier: 0, n: 0, log: [] },
 };
 try {
   const u = navigator.userAgentData;
@@ -60,8 +60,25 @@ try {
   }
 } catch { /* ignore */ }
 
-/** perf.js tells when light mode switches on (or off). */
-export function noteLite(isOn) { device.lite = { on: isOn, at: Math.round(performance.now()) }; }
+/** The random id of this install (the same one the game's reports carry). */
+export const installId = () => iid;
+
+/** The device block of a report (what /diag sends along with its runs). */
+export function deviceInfo() { return { ...device, lite: { ...device.lite, on: !!document.documentElement.dataset.lite || device.lite.on } }; }
+
+/**
+ * perf.js tells when the effects tier changes (0 full, 1 eased, 2 light): `on` stays "light mode is on" (tier 2), `tier` is the
+ * current step, `n` how many times it went up or down this page load, `log` the last five changes with their reason
+ * ({kind: 'loaf'|'timing'|'forced'|'restored', plus the numbers that decided it}).
+ */
+export function noteLite(tier, why = {}) {
+  const prev = device.lite || {};
+  const at = Math.round(performance.now());
+  device.lite = {
+    on: tier >= 2, at, tier, n: (prev.n || 0) + (why.kind === 'restored' ? 0 : 1),
+    log: [...(prev.log || []), { tier, at, ...why }].slice(-5),
+  };
+}
 
 // ---- per-level state ----
 let lv = null; // the level being played

@@ -2,6 +2,8 @@
 //   bgl = paper shadow + white die-cut, el/er = ears (own layers so they can twitch), cb = head + face.
 // The die-cut follows ONE smooth silhouette path (spline through the head/ear points), so the outline has no
 // tufts, nicks or bumps: all the personality (markings, eyes, muzzle) lives inside it.
+import { flags } from './flags.js';
+import { pic } from './bitmaps.js';
 const f = (v) => +(+v).toFixed(1);
 const BW = 4.2; // die-cut border width
 const DARK = '#2E2438';
@@ -303,30 +305,71 @@ function tilt() {
   return +(sign * (1.6 + r * 2.4)).toFixed(1);
 }
 
-/** A cat sticker element: paper shadow + white cut behind, ears as their own layers, head in front. */
-export function catEl(skinId, expr = 'normal', extra = '') {
+/** The whole cat (die-cut, ears, face) as one standalone SVG document, with a little room around it (viewBox -4..104). */
+export function faceSvg(skinId, expr) {
+  const d = DRAW(skinId, expr);
+  return `<svg xmlns="${NS}" viewBox="-4 -4 108 108">${d.bg}${d.el}${d.er}${d.cb}</svg>`;
+}
+
+// A face picture per (skin, expression, size, silhouette): its class and the rule that gives it a bitmap (see bitmaps.js).
+const faces = new Map();
+function faceClass(skinId, expr, px, sil) {
+  const tint = sil ? (document.documentElement.dataset.theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.15)') : '';
+  const key = `${skinId}|${expr}|${px}|${tint}`;
+  let id = faces.get(key);
+  if (id == null) {
+    id = faces.size;
+    faces.set(key, id);
+    const box = px * 1.08;
+    pic(`f${id}`, `.fc.f${id}`, faceSvg(skinId, expr), box, box, tint);
+  }
+  return `f${id}`;
+}
+/** Registers the faces of a skin that the board swaps between, so their bitmaps are made while idle. */
+export function warmFaces(skinId, px) {
+  if (!flags.bitmaps) return;
+  for (const e of EXPRESSIONS) faceClass(skinId, e, px, false);
+}
+
+/**
+ * A cat sticker element. With `px` (its size on screen, CSS px) and bitmaps on, it is ONE picture (a bitmap made once, see
+ * bitmaps.js) in a box: nothing inside it animates, so only transform and opacity ever move. Otherwise it is paper shadow +
+ * white cut behind, ears as their own layers, head in front (SVG `use` layers, ears can twitch).
+ */
+export function catEl(skinId, expr = 'normal', extra = '', opts = {}) {
   const el = document.createElement('span');
   el.className = `cat ${extra}`.trim();
-  ensureSkin(skinId);
-  ensureFace(skinId, expr);
   el.dataset.skin = skinId;
   el.dataset.expr = expr;
   el.style.rotate = `${tilt()}deg`;
+  if (opts.px && flags.bitmaps) {
+    el.classList.add('bm');
+    el.dataset.px = opts.px;
+    if (opts.sil) el.dataset.sil = '1';
+    const face = document.createElement('i');
+    face.className = `fc ${faceClass(skinId, expr, opts.px, opts.sil)}`;
+    el.appendChild(face);
+    return el;
+  }
+  ensureSkin(skinId);
+  ensureFace(skinId, expr);
   el.append(useSvg('bgl', `#bg-${skinId}`), useSvg('el', `#earL-${skinId}`), useSvg('er', `#earR-${skinId}`), useSvg('cb', `#cat-${skinId}-${expr}`));
   return el;
 }
 
 export function setExpr(el, expr) {
   if (el.dataset.expr === expr) return;
-  ensureFace(el.dataset.skin, expr);
   el.dataset.expr = expr;
+  if (el.classList.contains('bm')) { el.firstChild.className = `fc ${faceClass(el.dataset.skin, expr, +el.dataset.px, !!el.dataset.sil)}`; return; }
+  ensureFace(el.dataset.skin, expr);
   el.querySelector('.cb use').setAttribute('href', `#cat-${el.dataset.skin}-${expr}`);
 }
 
 export function setSkin(el, skinId) {
+  el.dataset.skin = skinId;
+  if (el.classList.contains('bm')) { el.firstChild.className = `fc ${faceClass(skinId, el.dataset.expr, +el.dataset.px, !!el.dataset.sil)}`; return; }
   ensureSkin(skinId);
   ensureFace(skinId, el.dataset.expr);
-  el.dataset.skin = skinId;
   el.querySelector('.bgl use').setAttribute('href', `#bg-${skinId}`);
   el.querySelector('.el use').setAttribute('href', `#earL-${skinId}`);
   el.querySelector('.er use').setAttribute('href', `#earR-${skinId}`);

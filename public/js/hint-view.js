@@ -1,7 +1,7 @@
 // Shows a teaching hint on the board: dims what does not matter, outlines the evidence,
 // ghosts the move to make and says one short sentence. Pure presentation over hints.js.
 import { nextHint } from './hints.js';
-import { stitchSvg } from './board.js';
+import { ghostX } from './board.js';
 import { catEl } from './art.js';
 import { sfx } from './audio.js';
 import { burst, reduced } from './fx.js';
@@ -156,8 +156,8 @@ export class HintView {
     for (const t of hint.targets) {
       const g = h('div', { class: `hg ${t.mark}`, 'data-i': t.i });
       g.style.cssText = `left:${(t.i % n) * pitch}px;top:${((t.i / n) | 0) * pitch}px;width:${cell}px;height:${cell}px`;
-      if (t.mark === 'x') g.append(stitchSvg(t.i, false, true));
-      else if (t.mark === 'cat') g.append(catEl(board.skin, 'normal', 'ghost'));
+      if (t.mark === 'x') g.append(ghostX(t.i));
+      else if (t.mark === 'cat') g.append(catEl(board.skin, 'normal', 'ghost', { px: board.catPx }));
       else board.cells[t.i].classList.add('hint-shake');
       layer.append(g);
     }

@@ -1,6 +1,9 @@
 // Particles and small effects. Everything that flies (dust, confetti, paws, hearts, rings, the lit regions of a won board) is
 // drawn on ONE canvas by one rAF loop: no DOM node per particle, no style recalc per animating element and a single compositor
-// layer, which is what made the win drop frames. Only the ace glow and the punch are DOM animations (transform/opacity).
+// layer, which is what made the win drop frames. Only the thump, the flash and the ace glow are DOM animations, and they move
+// opacity (the thump scales one cell, never anything bigger) so nothing big is ever re-rastered at a new scale.
+import { flags } from './flags.js';
+import { eased } from './perf.js';
 
 export const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -25,10 +28,18 @@ const lerp = (a, b, f) => a + (b - a) * f;
 
 let cv = null, cx = null, dpr = 1, raf = 0, lastT = 0, slow = 0;
 let lastDraw = 0;
-let lowRes = false; // once the device shows it cannot keep up at full resolution, the canvas stays at 1x for the session
+let lowRes = false; // once the device shows it cannot keep up (sustained slow frames), the canvas stays at 1x and 30 fps for the session
+let relTimer = 0;
 const parts = []; // flying things: {draw(ctx, t), t0, dur}
 const lights = []; // lit groups of rounded rects over the board: {rects, r, t0, fadeAt}
 const now = () => performance.now();
+
+/** Backing store scale: the device's, at most flags.fxDpr (2), and 1 once the device shows it struggles or the tier is eased. */
+function wantDpr() {
+  if (lowRes || eased()) return 1;
+  const d = window.devicePixelRatio || 1;
+  return flags.fxDpr === 0 ? d : Math.min(flags.fxDpr, d);
+}
 
 function canvas() {
   if (!cv) {
@@ -36,12 +47,24 @@ function canvas() {
     cv.className = 'fx-layer';
     cx = cv.getContext('2d');
   }
+  clearTimeout(relTimer);
   if (!cv.isConnected) document.body.appendChild(cv);
   cv.style.display = '';
   const w = window.innerWidth, h = window.innerHeight;
-  dpr = 1;
+  dpr = wantDpr();
+  cv.style.width = `${w}px`; // CSS size = the viewport whatever the backing store is
+  cv.style.height = `${h}px`;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   return cv;
+}
+
+/** Nothing is animating: clear the canvas and give its backing store back (a new burst makes it again). */
+function release() {
+  relTimer = 0;
+  if (!cv || parts.length || lights.length) return;
+  cv.width = 0;
+  cv.height = 0;
+  cv.style.display = 'none';
 }
 
 function kick() {
@@ -60,13 +83,13 @@ function lightAlpha(l, t) {
 
 function frame(t) {
   raf = 0;
-  // adaptive resolution: three slow frames (a software-rendered or very slow device) drop the canvas to 1x and 30 fps
-  if (lastT && !lowRes) {
-    slow = t - lastT > 26 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow >= 3) { lowRes = true; canvas(); }
+  // adaptive resolution: six slow frames in a net count (a software-rendered or very slow device) drop the canvas to 1x and 30 fps
+  if (lastT && !lowRes && flags.adaptive) {
+    slow = t - lastT > 34 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow >= 6) { lowRes = true; canvas(); }
   }
   lastT = t;
-  if (lowRes && t - lastDraw < 28) { raf = requestAnimationFrame(frame); return; } // a slow device draws the effects at 30 fps, leaving the rest of the page its frames
+  if ((lowRes || eased()) && t - lastDraw < 28) { raf = requestAnimationFrame(frame); return; } // a slow device draws the effects at 30 fps, leaving the rest of the page its frames
   lastDraw = t;
   cx.setTransform(1, 0, 0, 1, 0, 0);
   cx.clearRect(0, 0, cv.width, cv.height);
@@ -86,7 +109,7 @@ function frame(t) {
     if (f >= 0) p.draw(cx, ease(f), f);
   }
   if (parts.length || lights.some((l) => l.fadeAt || t < l.t0 + 700)) raf = requestAnimationFrame(frame);
-  else if (!lights.length) cv.style.display = 'none'; // kept, not removed: rebuilding its backing store at the peak costs. A held light with nothing moving stays as drawn, no more frames
+  else if (!lights.length) { cx.clearRect(0, 0, cv.width, cv.height); clearTimeout(relTimer); relTimer = setTimeout(release, 1200); } // released a moment later, so a run of cats does not rebuild it each time. A held light with nothing moving stays as drawn, no more frames
 }
 
 const add = (delay, dur, draw) => { parts.push({ t0: now() + delay, dur, draw }); kick(); };
@@ -150,10 +173,13 @@ function fly(kind, color, size, w, h, x, y, dx, up, fall, rot, delay, dur) {
   });
 }
 
+/** Particle count multiplier: the flag, and half (eased tier) or `lowK` (the canvas had to drop to 1x) when the device struggles. */
+function scaleCount(lowK) { return flags.particles * (eased() ? 0.5 : lowRes ? lowK : 1); }
+
 /** Burst of paws, hearts and yarn-coloured confetti from a rect. */
 export function burst(rect, count = 60) {
   if (reduced()) return;
-  if (lowRes) count = Math.round(count * 0.65);
+  count = Math.round(count * scaleCount(0.65));
   for (let i = 0; i < count; i++) {
     const kind = i % 5 === 0 ? 'paw' : i % 5 === 1 ? 'heart' : 'conf';
     fly(kind, COLORS[(Math.random() * COLORS.length) | 0], rand(18, 28), rand(7, 11), rand(11, 16),
@@ -187,7 +213,7 @@ export function ring(x, y, size, color, { grow = 2.4, dur = 560, delay = 0, widt
 /** `count` paws and hearts floating out of a point, `reach` px at the most. */
 export function sparkles(x, y, count, reach = 70, colors = COLORS) {
   if (reduced()) return;
-  if (lowRes) count = Math.round(count * 0.7);
+  count = Math.round(count * scaleCount(0.7));
   for (let i = 0; i < count; i++) {
     const kind = i % 3 === 0 ? 'paw' : 'heart';
     const ang = (i / count) * Math.PI * 2 + rand(-0.3, 0.3);
@@ -215,24 +241,40 @@ export function sparkles(x, y, count, reach = 70, colors = COLORS) {
   }
 }
 
-/** A tiny scale punch on an element: scale 1 -> s -> 1 in `dur` ms. */
-export function punch(el, s, dur = 180) {
-  if (reduced() || !el.animate) return;
-  el.animate([{ transform: 'scale(1)' }, { transform: `scale(${s})`, offset: 0.35 }, { transform: 'scale(1)' }], { duration: dur, easing: 'ease-out' });
+/**
+ * A cat's punch, cheap: that ONE cell thumps (a short scale of a cell-sized element) under a bright film that fades out (opacity
+ * only), both stronger with `p` (0..1, the kill streak). Nothing board-sized changes scale, so nothing big is rastered again.
+ */
+export function thump(cell, p) {
+  if (reduced() || !cell.animate) return;
+  const s = 1.07 + 0.11 * p;
+  cell.animate([{ transform: 'scale(1)' }, { transform: `scale(${s.toFixed(3)})`, offset: 0.3 }, { transform: 'scale(1)' }], { duration: 230, easing: 'ease-out' });
+  const f = document.createElement('i');
+  f.className = 'sh';
+  cell.appendChild(f);
+  const a = f.animate([{ opacity: 0 }, { opacity: 0.32 + 0.38 * p, offset: 0.25 }, { opacity: 0 }], { duration: 340, easing: 'ease-out' });
+  a.onfinish = () => f.remove();
 }
 
-/** A brief soft glow over a rect (the board at the ace): one element, transform and opacity only. */
+/** The ace's flash: a bright film over the quilt, brightest around (x, y) (px inside the quilt), faded in and out by opacity alone. */
+export function flash(wrap, x, y) {
+  if (reduced() || !wrap.animate) return;
+  const f = document.createElement('i');
+  f.className = 'film';
+  f.style.background = `radial-gradient(circle 240px at ${Math.round(x)}px ${Math.round(y)}px, rgba(255,255,255,.9), rgba(255,255,255,0))`;
+  wrap.appendChild(f);
+  const a = f.animate([{ opacity: 0 }, { opacity: 0.85, offset: 0.22 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
+  a.onfinish = () => f.remove();
+}
+
+/** A brief soft glow over a rect (the board at the ace): one element, opacity only (a scale would raster it again). */
 export function glow(rect, radius = 24) {
   if (reduced()) return;
   const el = document.createElement('span');
   el.className = 'streak-glow';
-  el.style.cssText = `left:${rect.left + rect.width / 2}px;top:${rect.top + rect.height / 2}px;width:${rect.width}px;height:${rect.height}px;border-radius:${radius}px`;
+  el.style.cssText = `left:${rect.left - 6}px;top:${rect.top - 6}px;width:${rect.width + 12}px;height:${rect.height + 12}px;border-radius:${radius}px`;
   document.body.appendChild(el);
-  const a = el.animate([
-    { transform: 'translate(-50%,-50%) scale(.96)', opacity: 0 },
-    { transform: 'translate(-50%,-50%) scale(1.02)', opacity: 1, offset: 0.3 },
-    { transform: 'translate(-50%,-50%) scale(1.04)', opacity: 0 },
-  ], { duration: 900, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  const a = el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.2,.7,.3,1)' });
   a.onfinish = () => el.remove();
 }
 

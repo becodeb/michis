@@ -105,6 +105,18 @@ try {
   await doubleTap(page, 4);
   const worried = await page.locator('.cat[data-expr="worried"]').count();
   check('conflicting cats turn worried', worried === 2, `worried=${worried}`);
+  // nothing on screen during play needs the browser to re-render an SVG filter, mask, clip or backdrop (T29): marks and cats are bitmaps
+  const heavy = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.closest('#sprites')) continue; // symbol definitions are not drawn
+      const cs = getComputedStyle(el);
+      if ((cs.filter && cs.filter !== 'none') || (cs.backdropFilter && cs.backdropFilter !== 'none') || (cs.clipPath && cs.clipPath !== 'none') || (cs.maskImage && cs.maskImage !== 'none')) out.push(`${el.tagName}.${String(el.className && el.className.baseVal != null ? el.className.baseVal : el.className)}`);
+    }
+    const svgInBoard = document.querySelectorAll('.board svg, .board [filter], .board mask, .board clipPath').length;
+    return { out, svgInBoard };
+  });
+  check('no filter, backdrop-filter, clip-path or mask on screen while playing, and no SVG inside the board', heavy.out.length === 0 && heavy.svgInBoard === 0, JSON.stringify(heavy));
   await page.click('button[aria-label="Borrar"]');
   await page.click('.popover .btn.primary');
   await page.waitForTimeout(300);

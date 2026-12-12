@@ -96,7 +96,7 @@ input { font: inherit; }
 .timer { contain: layout style; justify-self: end; font-variant-numeric: tabular-nums; font-weight: 500; font-size: 17px; color: var(--muted); padding-right: 6px; }
 
 /* ---------- buttons ---------- */
-.btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 22px; border-radius: 18px; font-size: 18px; font-weight: 500; transition: transform 0.1s, filter 0.15s; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 22px; border-radius: 18px; font-size: 18px; font-weight: 500; transition: transform 0.1s; }
 .btn:active { transform: scale(0.97); }
 .btn.primary { background: var(--yarn); color: var(--ink); font-weight: 600; box-shadow: 0 3px 0 var(--yarn-deep); }
 .btn.sec { background: var(--sec); color: var(--plum); justify-content: space-between; box-shadow: var(--btn-shadow); }
@@ -151,7 +151,8 @@ input { font: inherit; }
 .next-bar.static { box-shadow: none; background: var(--soft); margin-top: 12px; }
 .sil-wrap { position: relative; width: 38px; height: 38px; flex: none; }
 .sil-wrap .cat { position: absolute; inset: 0; filter: var(--silhouette); }
-.sil-wrap .medal { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.55; filter: grayscale(0.4); }
+.sil-wrap .cat.bm { filter: none; } /* a bitmap cat is made as a silhouette (see art.js), no filter */
+.sil-wrap .medal { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.45; }
 .next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
 .meter { display: block; height: 7px; border-radius: 4px; background: var(--soft); overflow: hidden; }
 .next-bar.static .meter { background: var(--card); }
@@ -174,7 +175,7 @@ input { font: inherit; }
 .popover { position: absolute; bottom: calc(100% + 6px); right: 12%; background: var(--card); color: var(--plum); border-radius: 18px; padding: 14px 16px; box-shadow: 0 10px 30px rgba(74, 58, 92, 0.22); z-index: 20; animation: pop-up 0.18s ease-out; width: 220px; }
 .popover p { font-weight: 600; margin-bottom: 10px; font-size: 16px; }
 .popover .row { display: flex; gap: 8px; justify-content: flex-end; }
-@keyframes pop-up { from { transform: translateY(8px) scale(0.95); opacity: 0; } }
+@keyframes pop-up { from { transform: translateY(8px); opacity: 0; } }
 
 /* ---------- hints: dim, outline, ghost move, one sentence ---------- */
 .hint-layer { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
@@ -187,8 +188,7 @@ input { font: inherit; }
 .hint-ring .under { stroke-linejoin: round; }
 .hg { position: absolute; display: grid; place-items: center; border-radius: calc(var(--cell) * 0.14); }
 .hg.x, .hg.cat { animation: ghost 1.1s ease-in-out infinite alternate; }
-.hg.x .st { animation: none; filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.85)); }
-.hg.x .st .shd { display: none; }
+.hg.x .st { animation: none; } /* the ghost cross is a baked picture (dark strokes in a white glow), no filter */
 .hg.cat .cat { animation: none; }
 .hg.remove { box-shadow: inset 0 0 0 3px var(--red), 0 0 0 3px rgba(255, 255, 255, 0.85); animation: ghost 0.9s ease-in-out infinite alternate; }
 @keyframes ghost { from { opacity: 0.4; transform: scale(0.93); } to { opacity: 0.95; transform: scale(1); } }
@@ -200,7 +200,7 @@ input { font: inherit; }
 .hint-bubble .go { flex: none; background: var(--yarn); color: var(--ink); font-weight: 700; font-size: 15px; padding: 9px 15px; border-radius: 14px; box-shadow: 0 2px 0 var(--yarn-deep); }
 .hint-bubble .go:active { transform: translateY(1px); }
 .hint-bubble .x { flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); font-size: 16px; line-height: 1; }
-@keyframes bubble-in { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.97); } }
+@keyframes bubble-in { from { opacity: 0; transform: translateX(-50%) translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .hint-layer *, .hint-bubble, .cell.hint-shake > * { animation: none !important; }
   .hg.x, .hg.cat { opacity: 0.75; }
@@ -222,7 +222,7 @@ input { font: inherit; }
 .st i { position: absolute; display: block; background: 0 0 / 100% 100% no-repeat; transform-origin: 0 50%; }
 .st .stk { width: 135%; height: 40%; }
 .st .sk { width: 175%; height: 80%; transform-origin: 11.43% 50%; }
-.st:not(.still) { animation: xsettle 0.36s backwards; }
+.st:not(.still) { animation: xsettle 0.36s backwards; will-change: transform; }
 .st:not(.still) .shd { animation: shlift 0.36s backwards; }
 .st:not(.still) .s1 { animation: grow 0.09s ease-out backwards; }
 .st:not(.still) .s2 { animation: grow 0.09s 0.09s ease-out backwards; }
@@ -230,7 +230,7 @@ input { font: inherit; }
 .st.fast .shd, .st.fast .stk { animation: none; } /* painted in a drag: only the stamp, the strokes and the shadow are already there */
 .st.auto:not(.sx) { opacity: 0.6; }
 /* the settled cross: ONE element with one picture (shadow and strokes baked in, see js/board.js), no transform, opacity or filter */
-.st.sx.pop { animation: xsettle 0.24s backwards; } /* dragged in: only the stamp */
+.st.sx.pop { animation: xsettle 0.24s backwards; will-change: transform; } /* dragged in: only the stamp */
 .st.sx { inset: 0; width: 100%; height: 100%; background: 0 0 / 100% 100% no-repeat; }
 @keyframes grow { from { transform: scaleX(0.02); } }
 @keyframes xsettle {
@@ -249,20 +249,28 @@ input { font: inherit; }
 .cat svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .cat .el { transform-origin: 28% 38%; }
 .cat .er { transform-origin: 72% 38%; }
-.cat.drop { animation: drop 0.28s cubic-bezier(0.3, 0.7, 0.4, 1) backwards; } /* backwards, not both: when done it is a plain element again */
-.cat.drop .el { animation: ear-l 0.5s 0.12s ease-in-out; }
-.cat.drop .er { animation: ear-r 0.5s 0.12s ease-in-out; }
+/* a bitmap cat: ONE picture (made once, see js/bitmaps.js) a little larger than the box so the die-cut shadow fits; only the box animates */
+.cat .fc { position: absolute; inset: -3.7%; display: block; background: 0 0 / 100% 100% no-repeat; }
+.cat.drop { animation: drop 0.28s cubic-bezier(0.3, 0.7, 0.4, 1) backwards; will-change: transform; } /* backwards, not both: when done it is a plain element again; will-change only while it runs (the class is dropped at the end) */
+.cat.drop:not(.bm) .el { animation: ear-l 0.5s 0.12s ease-in-out; }
+.cat.drop:not(.bm) .er { animation: ear-r 0.5s 0.12s ease-in-out; }
 @keyframes drop { 0% { transform: scale(0); opacity: 0; } 55% { transform: scale(1.15); opacity: 1; } 80% { transform: scale(0.95); } 100% { transform: none; } }
 @keyframes ear-l { 25% { transform: rotate(-14deg); } 55% { transform: rotate(8deg); } 80% { transform: rotate(-3deg); } }
 @keyframes ear-r { 25% { transform: rotate(14deg); } 55% { transform: rotate(-8deg); } 80% { transform: rotate(3deg); } }
-.cat.twitch-l .el { animation: ear-l 0.5s ease-in-out; }
-.cat.twitch-r .er { animation: ear-r 0.5s ease-in-out; }
-.cat.hop { animation: hop 0.5s ease-out; }
+.cat.twitch-l:not(.bm) .el { animation: ear-l 0.5s ease-in-out; }
+.cat.twitch-r:not(.bm) .er { animation: ear-r 0.5s ease-in-out; }
+/* a bitmap cat cannot twitch an ear: the whole face tilts and squashes a little instead */
+.cat.bm.twitch-l { animation: tilt-l 0.5s ease-in-out; }
+.cat.bm.twitch-r { animation: tilt-r 0.5s ease-in-out; }
+@keyframes tilt-l { 25% { transform: rotate(-4deg) scale(1.02, 0.98); } 55% { transform: rotate(2.5deg); } 80% { transform: rotate(-1deg); } }
+@keyframes tilt-r { 25% { transform: rotate(4deg) scale(1.02, 0.98); } 55% { transform: rotate(-2.5deg); } 80% { transform: rotate(1deg); } }
+.cat.hop { animation: hop 0.5s ease-out; will-change: transform; }
 @keyframes hop { 0% { transform: none; } 35% { transform: translateY(-22%) scale(0.95, 1.06); } 65% { transform: translateY(0) scale(1.07, 0.93); } 100% { transform: none; } }
 .board .cat { inset: 10%; }
 .cat.bad::after { content: ''; position: absolute; right: 2%; top: 2%; width: 20%; height: 20%; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
-.streak-glow { position: fixed; z-index: 80; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 207, 92, 0.6), rgba(255, 207, 92, 0.28) 65%, rgba(255, 207, 92, 0)); }
+.film { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 7; opacity: 0; }
+.streak-glow { position: fixed; z-index: 80; pointer-events: none; opacity: 0; background: radial-gradient(closest-side, rgba(255, 207, 92, 0.6), rgba(255, 207, 92, 0.28) 65%, rgba(255, 207, 92, 0)); }
 
 /* ---------- sheets ---------- */
 .sheet-back { position: fixed; inset: 0; z-index: 60; background: transparent; display: flex; align-items: flex-end; justify-content: center; transition: background 0.25s; }
@@ -386,7 +394,7 @@ html[data-theme='dark'] .skin .new-tag { color: var(--ink); }
   .home-actions .btn.primary { min-height: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .swap-badge .disc, .swap-badge .dot, .skin.nope, .cat.drop, .cat.hop, .unlock .cat, .cat.drop .el, .cat.drop .er, .cat.twitch-l .el, .cat.twitch-r .er, .zz, .lv.cur { animation: none !important; }
+  .swap-badge .disc, .swap-badge .dot, .skin.nope, .cat.drop, .cat.hop, .unlock .cat, .cat.drop .el, .cat.drop .er, .cat.twitch-l .el, .cat.twitch-r .er, .cat.bm.twitch-l, .cat.bm.twitch-r, .zz, .lv.cur { animation: none !important; }
   .screen { animation-duration: 0.01s; }
   .sheet { transition-duration: 0.01s; }
   .st:not(.still), .st .shd, .st .stk { animation-duration: 0.01s !important; animation-delay: 0s !important; }

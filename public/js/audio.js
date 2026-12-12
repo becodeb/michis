@@ -7,6 +7,7 @@ import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
 import { lite } from './perf.js';
+import { flags } from './flags.js';
 
 // Category gain, relative to the master gain. Samples are already loudness-matched per kind.
 const CATEGORY_GAIN = { x: 1, soft: 0.8, ui: 0.7, cat: 1, win: 0.9 };
@@ -295,5 +296,5 @@ window.__michisAudio = {
 };
 
 export function haptic(pattern) {
-  if (settings().haptics && navigator.vibrate) try { navigator.vibrate(pattern); } catch { /* ignore */ }
+  if (flags.haptics && settings().haptics && navigator.vibrate) try { navigator.vibrate(pattern); } catch { /* ignore */ }
 }
