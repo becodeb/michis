@@ -6,7 +6,10 @@
 
 import { noteLite } from './telemetry.js';
 
-const KEY = 'michis.lite'; // sessionStorage: a reload in the same tab keeps the tier ('e' = eased, '1' = light)
+const KEY = 'michis.lite'; // sessionStorage: a reload in the same tab keeps the tier ('<build>:e' = eased, '<build>:1' = light)
+// The tier belongs to the build that measured it: an update (which reloads the same tab) starts again from every effect, so a fix
+// for a slow build is not hidden by the light mode that slow build turned on.
+const BUILD = (typeof document !== 'undefined' && document.querySelector('meta[name="build"]')?.content) || '';
 const SLOW_MS = 70; // tap to the end of its first frame: more than four 60 Hz frames
 const SLOW_SCORE = 6; // this many more slow taps than fast ones raise the tier (fallback timing, where long-animation-frame does not exist)
 const EVERY = 3;
@@ -17,7 +20,11 @@ const CALM_TAPS = 20; // this many fast timed taps in a row: the device is fine,
 // The cross and cat placement animations and every sound stay in every tier. A tier is a last resort for a device that is really
 // struggling: it takes SUSTAINED slowness to go up one step (see LOAF_*), never a hiccup, and each step needs it again.
 let tier = 0;
-try { const v = sessionStorage.getItem(KEY); tier = v === '1' ? 2 : v === 'e' ? 1 : 0; } catch { /* storage blocked */ }
+try {
+  const [b, v] = (sessionStorage.getItem(KEY) || '').split(':');
+  tier = b !== BUILD ? 0 : v === '1' ? 2 : v === 'e' ? 1 : 0;
+  if (!tier) sessionStorage.removeItem(KEY);
+} catch { /* storage blocked */ }
 const paint = () => { const d = document.documentElement.dataset; if (tier >= 2) d.lite = '1'; else delete d.lite; if (tier === 1) d.eased = '1'; else delete d.eased; };
 paint();
 if (tier) noteLite(tier, { kind: 'restored' });
@@ -35,7 +42,7 @@ export function setTier(t, why = { kind: 'forced' }) {
   tier = t;
   noteLite(t, why);
   paint();
-  try { if (t === 2) sessionStorage.setItem(KEY, '1'); else if (t === 1) sessionStorage.setItem(KEY, 'e'); else sessionStorage.removeItem(KEY); } catch { /* ignore */ }
+  try { if (t) sessionStorage.setItem(KEY, `${BUILD}:${t === 2 ? '1' : 'e'}`); else sessionStorage.removeItem(KEY); } catch { /* ignore */ }
 }
 export function setLite(on = true, why) { setTier(on ? 2 : 0, why); }
 
