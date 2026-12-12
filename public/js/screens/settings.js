@@ -1,9 +1,35 @@
 // Settings bottom sheet.
-import { h, openSheet, toggleRow, toast } from '../ui.js';
+import { h, openSheet, toggleRow, toast, btn } from '../ui.js';
 import * as store from '../storage.js';
 import { setEnabled, sfx } from '../audio.js';
 import * as api from '../api.js';
 import { applyTheme } from '../theme.js';
+import { diagnostic } from '../telemetry.js';
+
+/** "Versión 1.0.0 · 12/12 18:40": the version and when it was deployed, in Argentina time (UTC-3, no Intl). */
+function versionLine() {
+  const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content || '';
+  const version = meta('version');
+  const t = Date.parse(meta('build-time'));
+  if (!version || version.startsWith('%')) return '';
+  if (!Number.isFinite(t)) return `Versión ${version}`;
+  const d = new Date(t - 3 * 3600 * 1000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `Versión ${version} · ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/** Clipboard API first; a hidden textarea where it is missing or refused (older webviews, no secure context). */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  const ta = h('textarea', { readonly: true, style: 'position:fixed;left:-9999px;top:0;opacity:0' });
+  ta.value = text;
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* ignore */ }
+  ta.remove();
+  return ok;
+}
 
 export function openSettings() {
   const s = store.settings();
@@ -39,6 +65,19 @@ export function openSettings() {
     });
     root.append(h('label', { class: 'field' }, 'Tu nombre', input));
   }
+
+  const copy = btn('Copiar diagnóstico', 'ghost small', async () => {
+    const ok = await copyText(diagnostic());
+    const label = copy.querySelector('span');
+    label.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+    clearTimeout(copy._t);
+    copy._t = setTimeout(() => { label.textContent = 'Copiar diagnóstico'; }, 2000);
+  });
+  copy.style.alignSelf = 'flex-start';
+  root.append(h('div', { class: 'field' }, 'Diagnóstico', copy));
+
+  const ver = versionLine();
+  if (ver) root.append(h('p', { class: 'version', style: 'margin:14px 0 2px;font-size:12px;color:var(--muted);text-align:center' }, ver));
 
   openSheet(root);
 }

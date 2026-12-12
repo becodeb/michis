@@ -11,6 +11,7 @@ import { recordSolve, nextTarget } from '../progress.js';
 import { burst } from '../fx.js';
 import { sfx } from '../audio.js';
 import { go, back } from '../nav.js';
+import * as tele from '../telemetry.js';
 
 const SAVE_MS = 400;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -27,6 +28,7 @@ export function gameScreen(opts) {
   // a level already behind us (replayed from a challenge link) never moves progress
   const alreadySolved = daily ? !!store.get().daily[opts.date] : num < store.nextLevel();
 
+  const teleLevel = tele.level({ num: daily ? 0 : num, mode, n: level.n });
   const title = daily ? 'Desafío del día' : `Nivel ${num}`;
   const sub = daily ? cap(longDate(opts.date)) : `Tablero ${level.n}×${level.n}`;
   const timerEl = h('span', { class: 'timer' }, '0:00');
@@ -118,11 +120,12 @@ export function gameScreen(opts) {
   };
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
-  requestAnimationFrame(fit);
+  requestAnimationFrame(() => { fit(); tele.shown(); });
 
   // ---- win ----
   async function finish() {
     sync();
+    tele.solved();
     clearTimeout(saveTimer);
     clearTimeout(timer);
     finished = true;
@@ -215,6 +218,7 @@ export function gameScreen(opts) {
     actions.append(btn('Volver', 'ghost', () => { sheet.close(); back(); }));
     root.append(actions);
     const sheet = openSheet(root, { dismissible: false });
+    tele.winSheet();
     if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);
   }
 
@@ -225,6 +229,7 @@ export function gameScreen(opts) {
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', flush);
+      tele.end('leave', teleLevel);
       if (!finished) flush();
       clearTimeout(saveTimer);
       document.querySelectorAll('.popover, .sheet-back').forEach((n) => n.remove());

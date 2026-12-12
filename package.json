@@ -1,1 +1,1 @@
-{"name":"michis","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test"}}
+{"name":"michis","private":true,"version":"1.0.0","type":"module","scripts":{"start":"node server.js","test":"node --test"}}

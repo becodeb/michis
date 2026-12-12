@@ -1,6 +1,6 @@
 // Cost of a tap as the board fills up, and what a settled cross is made of.
 // Usage: BASE=http://localhost:3122 NODE_PATH=/tmp/pw/node_modules node scripts/perf-marks.mjs
-// Env: LEVEL (default 400, 10x10), RATE (CPU throttle, default 4), ROUNDS (default 4), PER (taps per round, default 20),
+// Env: TELE=1 (field telemetry on), LEVEL (default 400, 10x10), RATE (CPU throttle, default 4), ROUNDS (default 4), PER (taps per round, default 20),
 //      RUNS (default 1), CSS (extra style injected, for experiments), TRACE=file (trace of the last round), GPU=1.
 // Prints, per round, the main-thread task time of a tap (median/max, 450 ms window) and the frame times, then idle cost
 // with N crosses. Exits 1 when a settled cross is not ONE element with no transform/opacity/filter, or when something keeps
@@ -16,6 +16,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 for (let run = 1; run <= RUNS; run++) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await ctx.addInitScript((n) => { if (!localStorage.getItem('michis.v1')) localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: n, best: {} }, install: { last: Date.now(), done: true } })); }, LEVEL);
+  if (process.env.TELE) await ctx.addInitScript(() => localStorage.setItem('michis.perf.force', '1')); // TELE=1: field telemetry on, to measure its cost
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Performance.enable');

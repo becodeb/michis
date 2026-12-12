@@ -129,6 +129,10 @@ try {
   check('home continues at level 2', big2.trim() === '2', big2.trim());
 
   check('every script, style, font and level file is loaded from /v/<build>/', unversioned.length === 0, unversioned.join(','));
+  await page.evaluate(async () => { const m = await import(`/v/${document.querySelector('meta[name="build"]').content}/js/screens/settings.js`); m.openSettings(); });
+  const ver = await page.textContent('.sheet .version');
+  const pkg = JSON.parse((await import('node:fs')).readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  check('settings shows the version from package.json and the deploy time', ver.startsWith(`Versión ${pkg} · `) && /· \d\d\/\d\d \d\d:\d\d$/.test(ver), ver);
   check('no console errors during the run', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();

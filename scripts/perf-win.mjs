@@ -1,5 +1,5 @@
 // Frame times around the winning cat. Usage: BASE=http://localhost:3122 NODE_PATH=/tmp/pw/node_modules node scripts/perf-win.mjs
-// Env: LEVEL (default 400), RATE (CPU throttle, default 4), RUNS (default 2), GPU=1 (allow the GPU), SHOT=prefix (screenshot at the peak).
+// Env: TELE=1 (field telemetry on), LEVEL (default 400), RATE (CPU throttle, default 4), RUNS (default 2), GPU=1 (allow the GPU), SHOT=prefix (screenshot at the peak).
 import { chromium, BASE } from './lib.mjs';
 const LEVEL = +(process.env.LEVEL || 400), RATE = +(process.env.RATE || 4), RUNS = +(process.env.RUNS || 2);
 const args = ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', ...(process.env.GPU ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] : ['--disable-gpu'])];
@@ -8,6 +8,7 @@ const pct = (a, p) => a[Math.min(a.length - 1, Math.floor(a.length * p))];
 async function once(browser, run) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await ctx.addInitScript(() => { if (!localStorage.getItem('michis.v1')) localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: 900, best: {} }, install: { last: Date.now(), done: true } })); window.V = (p) => `/v/${document.querySelector('meta[name="build"]').content}${p}`; });
+  if (process.env.TELE) await ctx.addInitScript(() => localStorage.setItem('michis.perf.force', '1')); // TELE=1: field telemetry on, to measure its cost
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Performance.enable');

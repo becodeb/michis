@@ -10,18 +10,21 @@ const SERVER = path.resolve('server.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'michis-'));
 const pub = path.join(tmp, 'public');
 fs.mkdirSync(path.join(pub, 'levels'), { recursive: true });
-fs.writeFileSync(path.join(pub, 'index.html'), '<!doctype html><title>michis</title><meta name="build" content="%BUILD%"><script src="/v/%BUILD%/app.js"></script>');
+fs.writeFileSync(path.join(pub, 'index.html'), '<!doctype html><title>michis</title><meta name="build" content="%BUILD%"><meta name="build-time" content="%BUILD_TIME%"><meta name="version" content="%VERSION%"><script src="/v/%BUILD%/app.js"></script>');
 fs.writeFileSync(path.join(pub, 'sw.js'), "const VERSION = 'michis-%BUILD%'; const V = '/v/%BUILD%/';");
 fs.writeFileSync(path.join(pub, 'sonidos.html'), '<!doctype html><title>sonidos</title><meta name="build" content="%BUILD%"><script src="/v/%BUILD%/app.js"></script>');
 fs.writeFileSync(path.join(pub, 'app.js'), 'console.log(1);'.repeat(50));
 fs.writeFileSync(path.join(pub, 'levels', 'x.json'), '{"a":1}');
 fs.writeFileSync(path.join(tmp, 'secret.txt'), 'TOPSECRET');
 
+const live = new Set(); // a failed assertion must not leave a server running (node:test would wait for it forever)
 function start(dataDir, env = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [SERVER], {
-      env: { ...process.env, PORT: '0', DATA_DIR: dataDir, PUBLIC_DIR: pub, RATE_BURST: '100000', RATE_PER_MIN: '100000', ...env },
+      env: { ...process.env, PORT: '0', DATA_DIR: dataDir, PUBLIC_DIR: pub, RATE_BURST: '100000', RATE_PER_MIN: '100000', PERF_KEY: '', ...env },
     });
+    live.add(child);
+    child.on('exit', () => live.delete(child));
     let out = '';
     child.stdout.on('data', (d) => {
       out += d;
@@ -57,7 +60,7 @@ const baDate = (offset = 0) => {
 const dataDir = path.join(tmp, 'data');
 let S, call;
 test.before(async () => { S = await start(dataDir); call = api(S); });
-test.after(async () => { await stop(S); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.after(async () => { for (const c of live) if (c !== S.child) c.kill('SIGKILL'); await stop(S); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 let ana, beto;
 
@@ -71,6 +74,14 @@ test('health and static', async () => {
   assert.equal(js.headers['cache-control'], 'public, max-age=3600');
   const lv = await rawGet(S.port, '/levels/x.json');
   assert.match(lv.headers['content-type'], /json/);
+});
+
+test('index.html carries the deploy time (newest file mtime) as an ISO date', async () => {
+  const idx = await rawGet(S.port, '/');
+  const t = /name="build-time" content="([^"]+)"/.exec(idx.body)[1];
+  assert.equal(new Date(t).toISOString(), t);
+  assert.ok(Math.abs(Date.parse(t) - Date.now()) < 120000, t);
+  assert.equal(/name="version" content="([^"]+)"/.exec(idx.body)[1], JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
 });
 
 const buildOf = (html) => /name="build" content="([0-9a-f]+)"/.exec(html)[1];
@@ -354,4 +365,113 @@ test('rate limit returns 429', async () => {
   await stop(R);
   assert.ok(statuses.includes(429), statuses.join());
   assert.equal(statuses[0], 401);
+});
+
+// ---------- field telemetry (POST/GET /api/perf) ----------
+const report = (over = {}) => ({
+  v: 1, iid: 'abc123def456', reason: 'win', build: 'b1', t: 1000,
+  device: { ua: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36', uad: { model: 'SM-G986B' }, dpr: 3 },
+  level: { num: 5, mode: 'campaign', n: 6 },
+  m: { cat: { n: 4, p50: 60, p95: 120, max: 140 }, x: { n: 6, p50: 30, p95: 50, max: 60 }, win: { n: 100, p50: 16.7, p95: 50, max: 120, over50: 4 }, open: 400 },
+  loaf: { n: 1, top: [{ d: 180, b: 130, k: 'cat', sc: [{ i: 'BUTTON.onpointerup', s: 'board.js', f: 'meow', d: 90 }] }] },
+  ...over,
+});
+const perfCall = (s) => async (method, url, body, headers = {}) => {
+  const r = await fetch(`http://127.0.0.1:${s.port}${url}`, {
+    method, headers: { 'content-type': 'application/json', ...headers },
+    body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+  });
+  return { status: r.status, json: await r.json().catch(() => null) };
+};
+const perfLines = (dir, f = 'perf.jsonl') => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('perf: reports are validated, size-limited and stored with server time and country', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'perf-'));
+  const P = await start(dir, { PERF_KEY: 'k' });
+  const pc = perfCall(P);
+  assert.equal((await pc('POST', '/api/perf', report(), { 'cf-ipcountry': 'ar' })).status, 200);
+  const [row] = perfLines(dir);
+  assert.equal(row.country, 'AR');
+  assert.ok(Math.abs(row.at - Date.now()) < 10000);
+  assert.equal(row.device.uad.model, 'SM-G986B');
+  for (const bad of ['[]', '"x"', '12', 'null', '{nope']) assert.equal((await pc('POST', '/api/perf', bad)).status, 400, bad);
+  assert.equal((await pc('POST', '/api/perf', report({ v: 2 }))).status, 400);
+  assert.equal((await pc('POST', '/api/perf', report({ iid: 'bad id!' }))).status, 400);
+  assert.equal((await pc('POST', '/api/perf', report({ device: 'x' }))).status, 400);
+  assert.equal((await pc('POST', '/api/perf', report({ level: [] }))).status, 400);
+  // 20 KB is the ceiling: just under is stored, over is refused and nothing is written
+  const pad = (n) => report({ pad: 'x'.repeat(n) });
+  const under = 20 * 1024 - JSON.stringify(pad(0)).length - 20;
+  assert.equal((await pc('POST', '/api/perf', pad(under))).status, 200);
+  assert.equal((await pc('POST', '/api/perf', pad(under + 200))).status, 413);
+  assert.equal(perfLines(dir).length, 2);
+  assert.equal((await pc('PUT', '/api/perf', report())).status, 405);
+  await stop(P);
+});
+
+test('perf: the file rotates to perf.1.jsonl and only one old file is kept', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'perfrot-'));
+  const P = await start(dir, { PERF_KEY: 'k', PERF_ROTATE_BYTES: '2500' });
+  const pc = perfCall(P);
+  for (let i = 0; i < 25; i++) assert.equal((await pc('POST', '/api/perf', report({ t: i }))).status, 200);
+  await stop(P);
+  const names = fs.readdirSync(dir).filter((n) => n.startsWith('perf')).sort();
+  assert.deepEqual(names, ['perf.1.jsonl', 'perf.jsonl']);
+  assert.ok(fs.statSync(path.join(dir, 'perf.jsonl')).size <= 2500);
+  const all = [...perfLines(dir, 'perf.1.jsonl'), ...perfLines(dir)].map((r) => r.t);
+  assert.ok(all.length < 25 && all.length >= 4, `kept ${all.length}`); // older ones were dropped
+  assert.equal(all[all.length - 1], 24); // the newest is in the current file
+});
+
+test('perf: GET needs x-perf-key; without PERF_KEY it does not exist', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'perfkey-'));
+  const P = await start(dir, { PERF_KEY: 'sesame' });
+  const pc = perfCall(P);
+  for (let i = 0; i < 3; i++) await pc('POST', '/api/perf', report({ t: i }));
+  await pc('POST', '/api/perf', report({ iid: 'zzzzzz111111', device: { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Version/17 Safari/605.1.15' } }));
+  for (const url of ['/api/perf', '/api/perf/summary']) {
+    assert.equal((await pc('GET', url)).status, 401);
+    assert.equal((await pc('GET', url, undefined, { 'x-perf-key': 'wrong' })).status, 401);
+    assert.equal((await pc('GET', `${url}?key=sesame`)).status, 401); // the key travels in the header only
+  }
+  const key = { 'x-perf-key': 'sesame' };
+  const all = await pc('GET', '/api/perf', undefined, key);
+  assert.equal(all.status, 200);
+  assert.equal(all.json.reports.length, 4);
+  assert.equal(all.json.reports[0].iid, 'zzzzzz111111'); // newest first
+  assert.equal((await pc('GET', '/api/perf?n=2', undefined, key)).json.reports.length, 2);
+  assert.equal((await pc('GET', '/api/perf?n=99999', undefined, key)).json.reports.length, 4); // capped at 500, here only 4 exist
+  const sum = (await pc('GET', '/api/perf/summary', undefined, key)).json;
+  assert.equal(sum.reports, 4);
+  const s20 = sum.devices.find((d) => d.device.startsWith('SM-G986B'));
+  assert.equal(s20.reports, 3);
+  assert.equal(s20.catVisible.p50, 60);
+  assert.equal(s20.catVisible.p95, 120);
+  assert.equal(s20.win.max, 120);
+  assert.equal(s20.win.over50, 12);
+  assert.equal(s20.levelOpen.p50, 400);
+  assert.equal(s20.worstLoaf[0].ms, 180);
+  assert.equal(s20.loafAttributions[0].count, 3);
+  assert.match(s20.loafAttributions[0].what, /board\.js:meow/);
+  assert.ok(sum.devices.some((d) => /Safari 17 \/ iOS/.test(d.device)));
+  assert.equal((await pc('GET', '/api/perf/nope', undefined, key)).status, 404);
+  await stop(P);
+  const N = await start(fs.mkdtempSync(path.join(tmp, 'perfnokey-')), { PERF_KEY: '' });
+  const nc = perfCall(N);
+  assert.equal((await nc('POST', '/api/perf', report())).status, 200); // collecting still works
+  assert.equal((await nc('GET', '/api/perf', undefined, { 'x-perf-key': '' })).status, 404);
+  assert.equal((await nc('GET', '/api/perf/summary', undefined, { 'x-perf-key': 'anything' })).status, 404);
+  await stop(N);
+});
+
+test('perf: per-IP limit of reports (client address from cf-connecting-ip)', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'perfrl-'));
+  const P = await start(dir, { PERF_KEY: 'k', PERF_LIMIT: '3' });
+  const pc = perfCall(P);
+  const st = [];
+  for (let i = 0; i < 5; i++) st.push((await pc('POST', '/api/perf', report(), { 'cf-connecting-ip': '1.2.3.4' })).status);
+  assert.deepEqual(st, [200, 200, 200, 429, 429]);
+  assert.equal((await pc('POST', '/api/perf', report(), { 'cf-connecting-ip': '5.6.7.8' })).status, 200);
+  await stop(P);
+  assert.equal(perfLines(dir).length, 4);
 });

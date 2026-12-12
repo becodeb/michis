@@ -6,6 +6,7 @@ import { puff, burst, reduced, ring, sparkles, punch, glow, lightCells, fadeLigh
 import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
 import { progress, sparkleCount, punchScale, hapticFor, ACE_SPARKLES } from './streak.js';
 import { lite, watchFrames } from './perf.js';
+import { mark } from './telemetry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const EMPTY = 0;
@@ -511,6 +512,7 @@ export class Board {
         this.fast = true;
         this.put(i, STITCH);
         this.fast = false;
+        if (!drag.marked) { drag.marked = true; mark('xd', drag.evT); }
         sfx.tick();
         this.crossed(i, 0);
       } else if (drag.mode === 'erase' && (cur === STITCH || cur === AUTO)) {
@@ -531,6 +533,7 @@ export class Board {
     });
     board.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
+      drag.evT = e.timeStamp;
       if (!drag.moved) {
         if (cellAt(e) === drag.start) return;
         // the first move that leaves the start cell decides the axis
@@ -557,6 +560,7 @@ export class Board {
       if (!drag || e.pointerId !== drag.id) return;
       const d = drag;
       drag = null;
+      this.tapT = e.timeStamp;
       if (!d.moved && !cancelled) this.tap(d.start);
       else this.lastTap = null;
       this.commit();
@@ -587,6 +591,7 @@ export class Board {
       this.marks[i] = lt.orig;
       this.ver++;
       this.put(i, CAT);
+      mark('cat', this.tapT);
       this.meow(i);
       if (this.opts.settings && this.opts.settings().autoX) {
         for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
@@ -596,6 +601,7 @@ export class Board {
     const orig = this.marks[i];
     if (orig === EMPTY) {
       this.put(i, STITCH);
+      mark('x', this.tapT);
       sfx.stitch();
       this.crossed(i, 320); // a second tap may still turn it into a cat
     } else {

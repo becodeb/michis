@@ -21,6 +21,8 @@
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
 </script>
 <meta name="build" content="%BUILD%">
+<meta name="build-time" content="%BUILD_TIME%">
+<meta name="version" content="%VERSION%">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -52,6 +54,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 <link rel="modulepreload" href="/v/%BUILD%/js/crosses.js">
 <link rel="modulepreload" href="/v/%BUILD%/js/streak.js">
 <link rel="modulepreload" href="/v/%BUILD%/js/perf.js">
+<link rel="modulepreload" href="/v/%BUILD%/js/telemetry.js">
 <link rel="modulepreload" href="/v/%BUILD%/js/sequence.js">
 <link rel="modulepreload" href="/v/%BUILD%/js/sound-sets.js">
 <link rel="modulepreload" href="/v/%BUILD%/js/badges.js">

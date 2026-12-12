@@ -4,6 +4,8 @@
 // player is not touching the board, and a device that never stumbles stops being timed (a rAF loop would cost a frame of
 // main-thread work per vsync, which is what it is meant to save).
 
+import { noteLite } from './telemetry.js';
+
 const KEY = 'michis.lite'; // sessionStorage: a reload in the same tab stays light
 const SLOW_MS = 70; // tap to the end of its first frame: more than four 60 Hz frames
 const SLOW_SCORE = 3; // this many more slow taps than fast ones turn light mode on
@@ -19,6 +21,7 @@ export const lite = () => light;
 export function setLite(on = true) {
   if (light === on) return;
   light = on;
+  noteLite(on);
   if (on) document.documentElement.dataset.lite = '1'; else delete document.documentElement.dataset.lite;
   try { if (on) sessionStorage.setItem(KEY, '1'); else sessionStorage.removeItem(KEY); } catch { /* ignore */ }
 }

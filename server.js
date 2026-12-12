@@ -15,6 +15,13 @@ const RATE_PER_MIN = Number(process.env.RATE_PER_MIN || 60);
 const RATE_BURST = Number(process.env.RATE_BURST || 30);
 
 const MAX_BODY = 4096;
+const MAX_PERF_BODY = 20 * 1024; // field telemetry from the phones (public/js/telemetry.js keeps its reports under 16 KB)
+const PERF_FILE = path.join(DATA_DIR, 'perf.jsonl');
+const PERF_OLD = path.join(DATA_DIR, 'perf.1.jsonl');
+const PERF_ROTATE = Number(process.env.PERF_ROTATE_BYTES || 2 * 1024 * 1024);
+const PERF_LIMIT = Number(process.env.PERF_LIMIT || 30); // reports per IP per PERF_WINDOW_MS
+const PERF_WINDOW_MS = Number(process.env.PERF_WINDOW_MS || 600000);
+const PERF_KEY = process.env.PERF_KEY || '';
 const MAX_FRIENDS = 200;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -127,6 +134,146 @@ const publicPlayer = (p, today) => ({
   id: p.id, name: p.name, catSkin: p.catSkin, levelsDone: p.levelsDone, streak: streakOf(p, today),
 });
 
+// ---------- field telemetry ----------
+// POST /api/perf appends one anonymous report per line to perf.jsonl (rotated to perf.1.jsonl, one old file kept).
+// GET /api/perf (latest N) and /api/perf/summary need the x-perf-key header to equal PERF_KEY; without PERF_KEY they are 404.
+const perfHits = new Map();
+function perfAllow(ip) {
+  const now = Date.now();
+  const hits = (perfHits.get(ip) || []).filter((t) => now - t < PERF_WINDOW_MS);
+  if (hits.length >= PERF_LIMIT) { perfHits.set(ip, hits); return false; }
+  hits.push(now);
+  perfHits.set(ip, hits);
+  return true;
+}
+setInterval(() => {
+  const cutoff = Date.now() - PERF_WINDOW_MS;
+  for (const [ip, hits] of perfHits) if (!hits.length || hits[hits.length - 1] < cutoff) perfHits.delete(ip);
+}, 60000).unref();
+
+const clientIp = (req) => String(req.headers['cf-connecting-ip'] || '').trim() || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
+
+function perfKeyOk(req) {
+  if (!PERF_KEY) throw new HttpError(404, 'not found');
+  const got = String(req.headers['x-perf-key'] || '');
+  const a = crypto.createHash('sha256').update(got).digest();
+  const b = crypto.createHash('sha256').update(PERF_KEY).digest();
+  if (!crypto.timingSafeEqual(a, b)) throw new HttpError(401, 'bad key');
+}
+
+function recordPerf(body, req) {
+  if (body.v !== 1) throw new HttpError(400, 'unsupported report version');
+  if (typeof body.iid !== 'string' || !/^[a-z0-9]{6,40}$/i.test(body.iid)) throw new HttpError(400, 'invalid iid');
+  for (const k of ['device', 'level']) if (!body[k] || typeof body[k] !== 'object' || Array.isArray(body[k])) throw new HttpError(400, `${k} must be an object`);
+  const country = String(req.headers['cf-ipcountry'] || '').slice(0, 2).toUpperCase();
+  const line = JSON.stringify({ ...body, at: Date.now(), country: /^[A-Z]{2}$/.test(country) ? country : undefined }) + '\n';
+  try {
+    if (fs.existsSync(PERF_FILE) && fs.statSync(PERF_FILE).size + line.length > PERF_ROTATE) fs.renameSync(PERF_FILE, PERF_OLD);
+    fs.appendFileSync(PERF_FILE, line);
+  } catch (e) { console.error('perf write failed:', e.message); throw new HttpError(500, 'could not store'); }
+}
+
+function readPerf(limit) {
+  const out = [];
+  for (const f of [PERF_FILE, PERF_OLD]) { // newest first: the current file, then the old one
+    let text = '';
+    try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    const lines = text.split('\n');
+    for (let i = lines.length - 1; i >= 0 && out.length < limit; i--) {
+      if (!lines[i]) continue;
+      try { out.push(JSON.parse(lines[i])); } catch { /* a torn line */ }
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+const quantile = (xs, q) => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : null; };
+function uaFamily(ua = '') {
+  const m = [...(/(SamsungBrowser|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Safari)\/(\d+)/.exec(ua) || [])];
+  if (m[1] === 'Safari') m[2] = /Version\/(\d+)/.exec(ua)?.[1] || m[2]; // Safari's own number is the WebKit build
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '?';
+  return `${m[1] || '?'} ${m[2] || ''} / ${os}`.replace(/\s+/g, ' ');
+}
+const attribution = (s) => `${s.i || '-'} ${s.s || '-'}${s.f ? `:${s.f}` : ''}`;
+
+/** Per device model (or UA family): report counts and median / p95 of the key metrics, the worst frames and their usual suspects. */
+function summarizePerf(reports) {
+  const groups = new Map();
+  for (const r of reports) {
+    const d = r.device || {};
+    const key = d.uad?.model ? `${d.uad.model} (${uaFamily(d.ua)})` : uaFamily(d.ua);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  const metric = (rs, ...path_) => {
+    const get = (r) => path_.reduce((o, k) => (o == null ? o : o[k]), r.m);
+    const items = rs.map(get).filter((x) => x && x.n > 0);
+    return items.length ? {
+      n: items.reduce((s, x) => s + x.n, 0),
+      p50: quantile(items.map((x) => x.p50), 0.5), // median of the reports' medians
+      p95: quantile(items.map((x) => x.p95), 0.95), // p95 of the reports' p95s
+      max: Math.max(...items.map((x) => x.max)),
+    } : null;
+  };
+  const scalar = (rs, k) => { // metrics the client sends as one number per report (level open, win sheet)
+    const xs = rs.map((r) => r.m?.[k]).filter(Number.isFinite);
+    return xs.length ? { n: xs.length, p50: quantile(xs, 0.5), p95: quantile(xs, 0.95), max: Math.max(...xs) } : null;
+  };
+  const out = [];
+  for (const [device, rs] of groups) {
+    const loafs = rs.flatMap((r) => (r.loaf?.top || []).map((l) => ({ ...l, build: r.build })));
+    loafs.sort((a, b) => b.d - a.d);
+    const freq = new Map();
+    for (const l of loafs) for (const s of (l.sc || []).slice(0, 1)) freq.set(attribution(s), (freq.get(attribution(s)) || 0) + 1);
+    const winFrames = rs.map((r) => r.m?.win).filter((w) => w && w.n > 0);
+    out.push({
+      device,
+      reports: rs.length,
+      installs: new Set(rs.map((r) => r.iid)).size,
+      lite: rs.filter((r) => r.device?.lite?.on).length,
+      catVisible: metric(rs, 'cat'),
+      xVisible: metric(rs, 'x'),
+      xDragVisible: metric(rs, 'xd'),
+      levelOpen: scalar(rs, 'open'),
+      winSheet: scalar(rs, 'sheet'),
+      eventDelay: metric(rs, 'ev', 'delay'),
+      eventProcessing: metric(rs, 'ev', 'proc'),
+      eventPresentation: metric(rs, 'ev', 'pres'),
+      win: winFrames.length ? {
+        reports: winFrames.length,
+        p50: quantile(winFrames.map((w) => w.p50), 0.5),
+        p95: quantile(winFrames.map((w) => w.p95), 0.95),
+        max: Math.max(...winFrames.map((w) => w.max)),
+        over50: winFrames.reduce((s, w) => s + (w.over50 || 0), 0),
+      } : null,
+      worstLoaf: loafs.slice(0, 5).map((l) => ({ ms: l.d, blocking: l.b, after: l.k, top: l.sc?.[0] ? attribution(l.sc[0]) : null })),
+      loafAttributions: [...freq].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([what, count]) => ({ what, count })),
+    });
+  }
+  out.sort((a, b) => b.reports - a.reports);
+  return out;
+}
+
+function handlePerf(req, url, body) {
+  const sub = url.pathname.split('/').filter(Boolean).slice(2); // after "api", "perf"
+  if (!sub.length && req.method === 'POST') {
+    if (!perfAllow(clientIp(req))) throw new HttpError(429, 'too many reports');
+    recordPerf(body, req);
+    return { ok: true };
+  }
+  if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+  perfKeyOk(req);
+  const asked = Number(url.searchParams.get('n'));
+  const limit = Number.isInteger(asked) && asked > 0 ? Math.min(asked, 500) : 50;
+  if (!sub.length) return { reports: readPerf(limit) };
+  if (sub.length === 1 && sub[0] === 'summary') {
+    const reports = readPerf(Number.isInteger(asked) && asked > 0 ? Math.min(asked, 5000) : 2000);
+    return { reports: reports.length, devices: summarizePerf(reports) };
+  }
+  throw new HttpError(404, 'not found');
+}
+
 // ---------- API ----------
 function handleApi(method, url, body) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
@@ -228,20 +375,20 @@ function handleApi(method, url, body) {
   throw new HttpError(404, 'not found');
 }
 
-function readBody(req) {
+function readBody(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     if (req.method === 'GET' || req.method === 'HEAD') return resolve({});
     const declared = Number(req.headers['content-length'] || 0);
-    if (declared > MAX_BODY) return reject(new HttpError(413, 'body too large'));
+    if (declared > max) return reject(new HttpError(413, 'body too large'));
     const chunks = [];
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) { reject(new HttpError(413, 'body too large')); return; }
+      if (size > max) { reject(new HttpError(413, 'body too large')); return; }
       chunks.push(chunk);
     });
     req.on('end', () => {
-      if (size > MAX_BODY) return;
+      if (size > max) return;
       if (size === 0) return resolve({});
       try {
         const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -285,19 +432,23 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 // BUILD identifies the shipped files: a hash over every path and content under PUBLIC_DIR.
 // Static URLs live under /v/<BUILD>/ so a CDN can cache them forever and every deploy gets new URLs.
+let newest = 0; // newest mtime under PUBLIC_DIR: Coolify clones on every deploy, so this is when the files were deployed
 function computeBuild() {
   const h = crypto.createHash('sha1');
   const walk = (dir) => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const full = path.join(dir, ent.name);
       if (ent.isDirectory()) walk(full);
-      else if (ent.isFile()) { h.update(path.relative(PUBLIC_DIR, full).split(path.sep).join('/')); h.update('\0'); h.update(fs.readFileSync(full)); h.update('\0'); }
+      else if (ent.isFile()) { newest = Math.max(newest, fs.statSync(full).mtimeMs); h.update(path.relative(PUBLIC_DIR, full).split(path.sep).join('/')); h.update('\0'); h.update(fs.readFileSync(full)); h.update('\0'); }
     }
   };
   try { walk(PUBLIC_DIR); } catch { /* missing public dir: hash of nothing */ }
   return h.digest('hex').slice(0, 10);
 }
 const BUILD = computeBuild();
+let VERSION = '0.0.0'; // package.json is the source of truth; scripts/bump-version.mjs raises it
+try { VERSION = String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || VERSION); } catch { /* keep the default */ }
+const BUILD_TIME = new Date(newest || Date.now()).toISOString();
 const gzCache = new Map();
 
 function sendJson(res, status, obj) {
@@ -336,7 +487,7 @@ function serveStatic(req, res, pathname) {
   const gz = COMPRESSIBLE.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   let body;
   try {
-    const raw = () => (templated ? Buffer.from(fs.readFileSync(file, 'utf8').replaceAll('%BUILD%', BUILD)) : fs.readFileSync(file));
+    const raw = () => (templated ? Buffer.from(fs.readFileSync(file, 'utf8').replaceAll('%BUILD%', BUILD).replaceAll('%BUILD_TIME%', BUILD_TIME).replaceAll('%VERSION%', VERSION)) : fs.readFileSync(file));
     if (gz) {
       const key = `${file}:${st.mtimeMs}:${st.size}`;
       body = gzCache.get(key);
@@ -370,6 +521,10 @@ const server = http.createServer(async (req, res) => {
       if (!allow(req.socket.remoteAddress || '?')) {
         res.setHeader('retry-after', '2');
         return sendJson(res, 429, { error: 'too many requests' });
+      }
+      if (url.pathname === '/api/perf' || url.pathname.startsWith('/api/perf/')) {
+        const body = await readBody(req, MAX_PERF_BODY);
+        return sendJson(res, 200, handlePerf(req, url, body));
       }
       const body = await readBody(req);
       return sendJson(res, 200, handleApi(req.method, url, body));
