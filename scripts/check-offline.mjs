@@ -126,8 +126,8 @@ if (await page.locator('.home').count()) {
     const loaded = await until(() => page.evaluate(() => { const a = window.__michisAudio; return a && a.total && Object.keys(a.loaded).length === a.total ? { n: a.total, files: a.files } : null; }), 12000);
     check(`down: ${ambient}: every sound of the ambient decodes from the cache`, !!loaded, loaded ? `${loaded.n} files` : 'not all loaded');
     if (loaded) {
-      const want = ambient === 'relax' ? ['x/i-1.mp3', 'win/c.mp3', 'ambient/rain.mp3'] : ['x/q-1.mp3', 'win/a.mp3'];
-      check(`down: ${ambient}: the files are the ambient's defaults`, want.every((f) => loaded.files.includes(f)) && loaded.files.includes('ambient/rain.mp3') === (ambient === 'relax'), want.join(' '));
+      const want = ambient === 'relax' ? ['x/i-1.mp3', 'win/c.mp3', 'ambient/rain-a.mp3'] : ['x/q-1.mp3', 'win/a.mp3'];
+      check(`down: ${ambient}: the files are the ambient's defaults`, want.every((f) => loaded.files.includes(f)) && loaded.files.includes('ambient/rain-a.mp3') === (ambient === 'relax'), want.join(' '));
     }
     if (ambient === 'relax') check('down: relax: the rain plays', !!(await until(() => page.evaluate(() => window.__michisAudio.rain.playing), 6000)));
   }

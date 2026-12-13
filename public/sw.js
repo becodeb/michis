@@ -10,7 +10,7 @@ const DEFAULT_SOUNDS = [
   'cat/g-1.mp3', 'cat/g-2.mp3', 'cat/g-3.mp3', 'cat/g-home.mp3',
   'x/q-1.mp3', 'x/q-2.mp3', 'x/q-3.mp3', 'x/q-4.mp3', 'x/q-off.mp3',
   'x/i-1.mp3', 'x/i-2.mp3', 'x/i-3.mp3', 'x/i-4.mp3', 'x/i-off.mp3',
-  'win/a.mp3', 'win/c.mp3', 'ambient/rain.mp3',
+  'win/a.mp3', 'win/c.mp3', 'ambient/rain-a.mp3',
   'streak/mallet.mp3', 'streak/boom.mp3',
 ];
 const SHELL = [

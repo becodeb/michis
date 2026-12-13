@@ -8,10 +8,10 @@ export const AMBIENTS = [
   { id: 'epic', name: 'Épico', note: 'Cada gato más épico que el anterior' },
   { id: 'relax', name: 'Relax', note: 'Sonidos suaves y lluvia de fondo' },
 ];
-/** The cat / cross / win sets each ambient plays unless this device picked its own on /sonidos.html. */
+/** The cat / cross / win / rain sets each ambient plays unless this device picked its own on /sonidos.html. */
 export const AMBIENT_DEFAULTS = {
-  epic: { cat: 'g', x: 'q', win: 'a' },
-  relax: { cat: 'g', x: 'i', win: 'c' },
+  epic: { cat: 'g', x: 'q', win: 'a', rain: 'n' },
+  relax: { cat: 'g', x: 'i', win: 'c', rain: 'a' },
 };
 export const ambientId = () => ((flags.ambient || settings().ambient) === 'relax' ? 'relax' : 'epic');
 export const calm = () => ambientId() === 'relax';
@@ -20,9 +20,17 @@ export const ambientName = (id) => (AMBIENTS.find((a) => a.id === id) || AMBIENT
 /**
  * The rain loop (scripts/build-sounds.sh): one period of exactly `loop` s with `pad` s of its own continuation on both sides, so
  * the game loops [pad, pad + loop] and no decoder padding can reach the seam. It fades in over `fade` s when a level opens.
- * `gain` is on top of the file's own level (14 dB under a cross on the phone model).
+ * `gain` is on top of the file's own level (14 dB under a cross on the phone model). Which file plays is the chosen RAIN_SETS entry.
  */
-export const RAIN = { file: 'ambient/rain.mp3', loop: 30, pad: 0.15, fade: 2, out: 1.2, leave: 0.4, gain: 1 };
+export const RAIN = { loop: 30, pad: 0.15, fade: 2, out: 1.2, leave: 0.4, gain: 1 };
+
+/** The rain backgrounds to choose from on /sonidos.html (all built by scripts/build-sounds.sh); `n` plays none and fetches nothing. */
+export const RAIN_SETS = [
+  { id: 'a', name: 'Lluvia de campo', note: 'Gotas parejas.', file: 'ambient/rain-a.mp3' },
+  { id: 'b', name: 'Lluvia liviana', note: 'Gotas más sueltas.', file: 'ambient/rain-b.mp3' },
+  { id: 'c', name: 'Lluvia suave', note: 'Más llena.', file: 'ambient/rain-c.mp3' },
+  { id: 'n', name: 'Sin fondo', note: 'Solo los sonidos del juego.', file: null },
+];
 
 // ---- Relax ----
 export const RELAX = {

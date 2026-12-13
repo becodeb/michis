@@ -44,7 +44,7 @@ for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets (crosses a-r) return 200 and decode`);
-assert.equal(await page.locator('.set').count(), 4 + 18 + 5);
+assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 4);
 assert.equal(await page.locator('.grid .set[data-kind=x]').count(), 18, 'every cross set (a-r) sits in the one grid');
 assert.ok(['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'].every((l) => expected.includes(`x/${l}-1.mp3`) && expected.includes(`x/${l}-off.mp3`)), 'the new sets are in the list that was fetched');
 assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Con melodía');
@@ -54,7 +54,7 @@ assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(),
   assert.ok(boxes.every((b) => b.l >= 0 && b.r <= 390), 'inside the phone width');
   assert.equal(new Set(boxes.map((b) => b.t)).size, 9, 'two cards per row: 9 rows for 18 sets');
 }
-assert.equal(await page.locator('.set.live').count(), 3);
+assert.equal(await page.locator('.set.live').count(), 4, 'cat, cross, win and the rain (Sin fondo in Épico)');
 assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar A/);
 assert.match(await page.textContent('#summary'), /ambiente Épico/, 'the summary says the ambient');
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
@@ -432,9 +432,9 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   const { n, solution } = await openAmbient(1, { settings: { ambient: 'relax' } });
   const files = await audioFiles();
   assert.equal(files.length, 15, 'relax: 2 ui + 2 streak + 4 cat + 5 x + 1 win + the rain');
-  assert.ok(files.includes('x/i-1.mp3') && files.includes('win/c.mp3') && files.includes('ambient/rain.mp3') && files.includes('cat/g-1.mp3'), files.join());
+  assert.ok(files.includes('x/i-1.mp3') && files.includes('win/c.mp3') && files.includes('ambient/rain-a.mp3') && !files.includes('ambient/rain-b.mp3') && files.includes('cat/g-1.mp3'), files.join());
   assert.ok(!hasFile(files, /^x\/q-|^win\/a/), 'none of the epic defaults');
-  assert.equal(sounds.get('sounds/ambient/rain.mp3'), 200);
+  assert.equal(sounds.get('sounds/ambient/rain-a.mp3'), 200);
   await page.waitForFunction(() => window.__michisAudio.rain.playing, null, { timeout: 5000 });
   const t0 = Date.now();
   const r = await rainState();
@@ -531,7 +531,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
 {
   // the rain file: decodes, and its pad is the loop's own continuation (the end runs into the start)
   const r = await page.evaluate(async () => {
-    const ab = await (await fetch(V('/sounds/ambient/rain.mp3'))).arrayBuffer();
+    const ab = await (await fetch(V('/sounds/ambient/rain-a.mp3'))).arrayBuffer();
     const buf = await new OfflineAudioContext(1, 44100, 44100).decodeAudioData(ab);
     const d = buf.getChannelData(0); const sr = buf.sampleRate;
     const a = Math.round(0.15 * sr); const b = a + 30 * sr; const w = Math.round(0.14 * sr);
@@ -548,6 +548,63 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   assert.ok(r.step < r.typ * 1.5, `no jump at the join: step ${r.step.toFixed(4)}, typical max ${r.typ.toFixed(4)}`);
   assert.ok(r.rms < 0.02, 'very quiet: rms ' + r.rms.toFixed(4));
   ok(`rain file: mono, ${r.dur.toFixed(2)} s, continuation correlation ${r.corr.toFixed(3)}, join step ${r.step.toFixed(4)} vs ${r.typ.toFixed(4)}, rms ${r.rms.toFixed(4)}`);
+}
+{
+  // the rain background (T32): four cards on /sonidos.html, Escuchar toggles a looping preview, the pick is what a Relax level plays
+  await page.goto(BASE + '/');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.v1', JSON.stringify({ settings: { ambient: 'relax' } })); });
+  await page.goto(BASE + '/sonidos.html');
+  await page.waitForSelector('.set');
+  sounds.clear();
+  assert.equal(await page.locator('.set[data-kind=rain]').count(), 4, 'the Fondo section has 4 cards');
+  assert.equal(await page.locator('.set[data-kind=rain][data-set=n] .play').count(), 0, 'Sin fondo has no play button');
+  assert.match(await page.textContent('#summary'), /fondo A/, 'the summary names the rain');
+  await page.mouse.click(200, 30);
+  await page.waitForTimeout(1200);
+  assert.ok(![...sounds.keys()].some((f) => /ambient\/rain-[bc]/.test(f)), 'the other rain files are not fetched before Escuchar (A is the page\'s own Relax default)');
+  const prev = () => page.evaluate(() => window.__michisAudio.rain.preview);
+  const btnB = page.locator('.set[data-kind=rain][data-set=b] .play');
+  await btnB.click();
+  await page.waitForFunction(() => window.__michisAudio.rain.preview, null, { timeout: 8000 });
+  let pv = await prev();
+  assert.equal(pv.file, 'ambient/rain-b.mp3');
+  assert.equal(pv.loop, true, 'the preview loops');
+  assert.ok(Math.abs((pv.loopEnd - pv.loopStart) - 30) < 1e-6 && Math.abs(pv.duration - 30.3) < 0.15, 'a 30 s loop');
+  assert.equal(sounds.get('sounds/ambient/rain-b.mp3'), 200);
+  assert.ok(!sounds.has('sounds/ambient/rain-c.mp3'), 'C was not asked for, so not fetched');
+  assert.equal((await btnB.textContent()).trim(), 'Parar');
+  // another card takes over: one preview at a time
+  await page.locator('.set[data-kind=rain][data-set=a] .play').click();
+  await page.waitForFunction(() => window.__michisAudio.rain.preview && window.__michisAudio.rain.preview.file === 'ambient/rain-a.mp3', null, { timeout: 8000 });
+  assert.equal((await btnB.textContent()).trim(), 'Escuchar', 'B is back to Escuchar');
+  await page.locator('.set[data-kind=rain][data-set=a] .play').click();
+  await page.waitForFunction(() => !window.__michisAudio.rain.preview, null, { timeout: 3000 });
+  assert.equal((await page.locator('.set[data-kind=rain][data-set=a] .play').textContent()).trim(), 'Escuchar');
+  assert.equal((await rainState()).playing, false, 'a preview is not the level\'s rain');
+  ok('Fondo: 4 cards, Escuchar loops that file (B, 30 s loop), only one at a time, again stops it, nothing fetched before');
+  // "Probar en el juego" on C, then a Relax level plays rain-c
+  await page.locator('.set[data-kind=rain][data-set=c] .pick').click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), JSON.stringify({ rain: 'c' }));
+  assert.match(await page.textContent('#summary'), /fondo C/);
+  await page.goto(BASE + '/');
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.progress = { next: 1, best: {} }; localStorage.setItem('michis.v1', JSON.stringify(d)); });
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.waitForSelector('.board');
+  await page.mouse.click(200, 30);
+  await page.waitForFunction(() => window.__michisAudio.rain.playing, null, { timeout: 8000 });
+  assert.equal((await rainState()).file, 'ambient/rain-c.mp3', 'the level plays the chosen rain');
+  assert.ok((await audioFiles()).includes('ambient/rain-c.mp3') && !(await audioFiles()).includes('ambient/rain-a.mp3'));
+  // "Sin fondo": no fetch, no node
+  await page.evaluate(() => localStorage.setItem('michis.sounds', JSON.stringify({ rain: 'n' })));
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.waitForSelector('.board');
+  await page.mouse.click(200, 30);
+  await page.waitForTimeout(1500);
+  assert.equal((await rainState()).playing, false, 'Sin fondo: no rain node');
+  assert.ok(!(await audioFiles()).some((f) => /^ambient\//.test(f)), 'Sin fondo: no rain file');
+  ok('Fondo: "Probar en el juego" on C makes a Relax level play rain-c; "Sin fondo" fetches and plays nothing');
 }
 {
   // an explicit pick on /sonidos.html wins over the ambient's default for that kind; "Volver a los de siempre" gives the ambient's back
@@ -570,7 +627,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.waitForFunction(() => { const a = window.__michisAudio; return a && Object.keys(a.loaded).length === a.total; }, null, { timeout: 8000 });
   let files = await audioFiles();
   assert.ok(files.includes('x/k-1.mp3') && !files.includes('x/i-1.mp3'), 'the picked cross wins');
-  assert.ok(files.includes('win/c.mp3') && files.includes('ambient/rain.mp3'), 'the rest stays the ambient\'s');
+  assert.ok(files.includes('win/c.mp3') && files.includes('ambient/rain-a.mp3'), 'the rest stays the ambient\'s');
   await page.goto(BASE + '/sonidos.html');
   await page.waitForSelector('.set');
   await page.click('#reset');
@@ -597,7 +654,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.waitForFunction(() => window.__michisAudio.rain.log.some((e) => e.what === 'start'), null, { timeout: 6000 });
   const pre = (await plays()).slice(from);
   assert.ok(pre.some((x) => x.file === 'x/i-1.mp3'), 'the preview plays one gota cross');
-  assert.ok((await audioFiles()).includes('ambient/rain.mp3'), 'the rain is fetched when Relax is chosen');
+  assert.ok((await audioFiles()).includes('ambient/rain-a.mp3'), 'the rain is fetched when Relax is chosen');
   await page.waitForFunction(() => window.__michisAudio.rain.log.some((e) => e.what === 'stop'), null, { timeout: 6000 });
   assert.equal((await rainState()).playing, false, 'and fades out again after 2 s');
   ok('Settings: Ambiente switch (Épico / Relax), its line changes, Relax is saved, the preview is one gota and the rain in and out');
@@ -608,7 +665,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   const top = (await plays()).slice(from2).find((x) => /^cat\//.test(x.file));
   assert.ok(Math.abs(semi(top.rate) - 7) < 0.2, 'Épico previews a meow at the top of the streak: ' + semi(top.rate).toFixed(2));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).settings.ambient), 'epic');
-  assert.ok(!(await audioFiles()).includes('ambient/rain.mp3'), 'back to Épico: the rain is not part of the game any more');
+  assert.ok(!(await audioFiles()).some((f) => /^ambient\//.test(f)), 'back to Épico: the rain is not part of the game any more');
   ok('Settings: back to Épico previews a meow at the top of the streak (+7 semitones)');
 }
 

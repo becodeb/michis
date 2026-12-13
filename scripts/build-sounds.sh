@@ -7,7 +7,7 @@
 #   kis/x/Audio/*.ogg                Kenney Interface Sounds      jing/x/OGG/jingles_*/*.ogg  Kenney Music Jingles
 #   rpg/x/RPG Sound Pack/...         Kenney RPG Sound Pack        notes/*.mp3                 single notes for jingles (win section)
 #   xsets/<freesound id>/preview.mp3 HQ CC0 previews from freesound.org for cross sets g-r
-#   rain/<freesound id>/preview.mp3  HQ CC0 preview of the Relax rain loop (T31)
+#   rain/<freesound id>/preview.mp3  HQ CC0 previews of the Relax rain loops (T31, T32)
 set -euo pipefail
 CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
 SRC=${SRC:-$CACHE/src}; FFMPEG=${FFMPEG:-$CACHE/bin/ffmpeg}
@@ -262,7 +262,13 @@ loop() {
   rm -f "$one" "$ext"
   echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
 }
-# rain: "Light Relaxing rain sound" (AdrianoAnjos 626578, CC0), a steady drizzle with no drops, thunder or birds (50 ms RMS never more than
-# 3 dB over its average). 32.9 s from 3 s in; rumble under 120 Hz cut, low-passed steeply at 1.3 kHz: on a phone speaker anything
-# brighter reads as a shrill hiss, not rain (the player said so at 4.5 kHz and -39 dB). -47 dB on the phone model, 22 dB under a cross (-25).
-loop ambient/rain "$SRC/rain/626578/preview.mp3" 3 30 3 0.15 -47 "highpass=f=120:p=2,highpass=f=120:p=2,lowpass=f=1300:p=2,lowpass=f=1300:p=2,lowpass=f=1300:p=2"
+# rain: three CC0 candidates, all with real drops. The earlier one (626578, a steady drizzle without drops) read as waves on a phone.
+# Same chain for all: rumble cut under 150 Hz, low-passed at 3 kHz with a treble shelf so it stays rain and not a hiss, a gentle compressor
+# so a drop never jumps out, -45 dB on the phone model.
+FL="highpass=f=150:p=2,highpass=f=150:p=2,lowpass=f=3000:p=2,treble=g=-4:f=2000,acompressor=threshold=-30dB:ratio=3:attack=5:release=120:makeup=1"
+# a: Freesound 200273 "Rain light 2 (rural)", CC0: even drops on leaves, chosen for its steady drop texture.
+loop ambient/rain-a "$SRC/rain/200273/preview.mp3" 28.5 30 3 0.15 -45 "$FL"
+# b: Freesound 96729 "Light rain.wav", CC0: sparser, more separate drops.
+loop ambient/rain-b "$SRC/rain/96729/preview.mp3" 4 30 3 0.15 -45 "$FL"
+# c: Freesound 416227 "gentle rainfall.wav", CC0: a fuller, gentler fall with drops inside it.
+loop ambient/rain-c "$SRC/rain/416227/preview.mp3" 119.5 30 3 0.15 -45 "$FL"

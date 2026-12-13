@@ -44,7 +44,7 @@ body { -webkit-user-select: auto; user-select: auto; min-height: 100%; }
 .play:active { transform: scale(0.97); }
 .play .tri { width: 34px; height: 34px; border-radius: 50%; background: var(--yarn); color: var(--ink); display: grid; place-items: center; box-shadow: 0 2px 0 var(--yarn-deep); }
 .play .tri svg { width: 16px; height: 16px; margin-left: 2px; }
-.play.busy .tri { background: var(--rose); }
+.play.busy .tri, .play.on .tri { background: var(--rose); }
 .melody { margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
 .strip { margin-top: 10px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .strip .t { aspect-ratio: 1; border-radius: 22%; background: var(--soft); display: grid; place-items: center; }

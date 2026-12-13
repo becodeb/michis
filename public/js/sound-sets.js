@@ -1,10 +1,10 @@
 // The sound proposals as data, shared by the game (audio.js) and the audition page (sonidos.html).
 // Files live under public/sounds/ and are produced by scripts/build-sounds.sh from CC0 recordings (see sounds/CREDITS.md).
-// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, xMelody?}
+// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, rain?, xMelody?}
 // (`xMelody: false` = crosses without the hanging phrase; absent = with it). A kind that was not picked plays the default of the
 // current ambient (js/ambient.js: Épico or Relax); a pick wins over the ambient for that kind.
 
-import { ambientId, AMBIENT_DEFAULTS } from './ambient.js';
+import { ambientId, AMBIENT_DEFAULTS, RAIN_SETS } from './ambient.js';
 
 const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 1}`);
 const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), home: `cat/${set}-home.mp3` });
@@ -56,7 +56,7 @@ export const defaultsOf = (amb = ambientId()) => AMBIENT_DEFAULTS[amb] || AMBIEN
 export const DEFAULTS = AMBIENT_DEFAULTS.epic;
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
-const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS };
+const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS, rain: RAIN_SETS };
 
 /** What this device chose on /sonidos.html (only known ids; missing or unknown ones fall back to the default). */
 export function chosen() {
@@ -95,11 +95,12 @@ export const setOf = (kind, id) => LISTS[kind].find((s) => s.id === id) || LISTS
 export function filesOf(kind, set) {
   if (kind === 'cat') return [...set.takes, set.home];
   if (kind === 'x') return [...set.takes, set.off];
+  if (kind === 'rain') return set.file ? [set.file] : [];
   return [set.file];
 }
 
 /** The sets in use on this device. */
 export function activeSets() {
   const c = chosen();
-  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), melody: c.xMelody };
+  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), rain: setOf('rain', c.rain), melody: c.xMelody };
 }
