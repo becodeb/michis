@@ -84,3 +84,7 @@ A very quiet rain that fades in when a level opens in the "Relax" ambient (js/am
 | rain-c | [gentle rainfall.wav](https://freesound.org/s/416227/) (Freesound 416227) | see source page | Freesound, CC0 1.0 | 30 s period from 119.5 s in |
 
 All three: mono, 150 Hz high-pass and 3 kHz low-pass (two poles each), -4 dB treble shelf, a gentle compressor, equal-power crossfade of the last 3 s into the first 3 s so the 30 s period runs into itself, plus 0.15 s of its own continuation on each side, levelled to -45 dB on the phone model, 64 kbps. They replace the first rain (626578, a steady drizzle without drops), which read as waves on a phone; these have real drops.
+
+## Relax melodies (`ambient/music-a.mp3`, `music-b.mp3`, `music-c.mp3`)
+
+The melodies are original: composed in code by `scripts/music.py` for this project (piano, music box and kalimba voices), 60 s seamless loops. No third-party material.

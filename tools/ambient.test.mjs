@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultsOf, setOf, X_SETS, WIN_SETS, CAT_SETS } from '../public/js/sound-sets.js';
-import { AMBIENTS, AMBIENT_DEFAULTS, RELAX, RAIN, RAIN_SETS, wanderNext, wanderSemis, softHaptic, ambientId, calm } from '../public/js/ambient.js';
+import { AMBIENTS, AMBIENT_DEFAULTS, RELAX, RAIN, RAIN_SETS, MUSIC_SETS, wanderNext, wanderSemis, softHaptic, ambientId, calm } from '../public/js/ambient.js';
 
 test('two ambients, epic first and by default (the stored setting decides, nothing stored = epic)', () => {
   assert.deepEqual(AMBIENTS.map((a) => a.id), ['epic', 'relax']);
@@ -10,8 +10,8 @@ test('two ambients, epic first and by default (the stored setting decides, nothi
 });
 
 test('defaults: epic plays cat G, cross Q (ping-pong) and win A; relax plays cat G, cross I (gota) and win C (music box)', () => {
-  assert.deepEqual(AMBIENT_DEFAULTS.epic, { cat: 'g', x: 'q', win: 'a', rain: 'n' });
-  assert.deepEqual(AMBIENT_DEFAULTS.relax, { cat: 'g', x: 'i', win: 'c', rain: 'a' });
+  assert.deepEqual(AMBIENT_DEFAULTS.epic, { cat: 'g', x: 'q', win: 'a', rain: 'n', music: 'n' });
+  assert.deepEqual(AMBIENT_DEFAULTS.relax, { cat: 'g', x: 'i', win: 'c', rain: 'a', music: 'a' });
 });
 
 test('the calm cat wanders inside +/-2 semitones and never climbs', () => {
@@ -42,7 +42,8 @@ test('relax vibration is one short pulse', () => {
 });
 
 test('the rain loop is 30 s with a pad on both sides and fades in over 2 s', () => {
-  assert.equal(RAIN.loop, 30);
+  assert.equal(RAIN.loop, undefined, 'the loop length belongs to the set');
+  assert.ok(RAIN_SETS.every((s) => s.loop === 30), 'rain loops are 30 s');
   assert.ok(RAIN.pad > 0.1 && RAIN.fade === 2);
   assert.equal(RAIN.file, undefined, 'the file belongs to the chosen set');
 });
@@ -54,6 +55,17 @@ test('RAIN_SETS: three files with drops plus "Sin fondo"; Relax plays A, Épico 
   assert.equal(RAIN_SETS.find((s) => s.id === 'n').file, null);
   assert.equal(AMBIENT_DEFAULTS.relax.rain, 'a');
   assert.equal(AMBIENT_DEFAULTS.epic.rain, 'n');
+});
+
+test('MUSIC_SETS: three 60 s melodies plus "Sin música"; Relax plays A, Épico none', () => {
+  assert.deepEqual(MUSIC_SETS.map((s) => s.id), ['a', 'b', 'c', 'n']);
+  assert.deepEqual(MUSIC_SETS.map((s) => s.name), ['Piano suave', 'Caja de música', 'Kalimba', 'Sin música']);
+  for (const s of MUSIC_SETS) assert.ok(s.note && s.loop === 60 && 'file' in s, s.id);
+  assert.deepEqual(MUSIC_SETS.filter((s) => s.file).map((s) => s.file), ['ambient/music-a.mp3', 'ambient/music-b.mp3', 'ambient/music-c.mp3']);
+  assert.equal(MUSIC_SETS.find((s) => s.id === 'n').file, null);
+  assert.equal(AMBIENT_DEFAULTS.relax.music, 'a');
+  assert.equal(AMBIENT_DEFAULTS.epic.music, 'n');
+  assert.equal(AMBIENTS.find((a) => a.id === 'relax').note, 'Música suave y lluvia de fondo');
 });
 
 test('sound-sets follows the ambient: every default exists, an unknown ambient is epic', () => {

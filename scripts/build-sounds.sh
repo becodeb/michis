@@ -272,3 +272,21 @@ loop ambient/rain-a "$SRC/rain/200273/preview.mp3" 28.5 30 3 0.15 -45 "$FL"
 loop ambient/rain-b "$SRC/rain/96729/preview.mp3" 4 30 3 0.15 -45 "$FL"
 # c: Freesound 416227 "gentle rainfall.wav", CC0: a fuller, gentler fall with drops inside it.
 loop ambient/rain-c "$SRC/rain/416227/preview.mp3" 119.5 30 3 0.15 -45 "$FL"
+
+# ---------- Relax melodies (T33): one 60 s loop each, composed in code (scripts/music.py), a little over the rain ----------
+# mus <out> <style> <target phone dB>: renders the seamless loop (with its 0.15 s pad, see js/ambient.js MUSIC_SETS), levels it
+# like everything else, and encodes mono 64 kbps.
+PY=${PY:-$CACHE/venv/bin/python}
+mus() {
+  local name=$1 style=$2 target=$3 wav gain phone full
+  wav=$(mktemp --suffix=.wav)
+  "$PY" "$(dirname "$0")/music.py" "$style" "$wav" 0.15
+  read -r gain phone full <<<"$(level "$wav" "$target")"
+  mkdir -p "$(dirname "$OUT/$name.mp3")"
+  "$FFMPEG" -v error -y -i "$wav" -af "volume=${gain}dB,alimiter=limit=0.89:attack=1:release=20:level=disabled" -ac 1 -ar 44100 -c:a libmp3lame -b:a 64k "$OUT/$name.mp3"
+  rm -f "$wav"
+  echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
+}
+mus ambient/music-a piano -38    # soft electric piano: chords and the melody
+mus ambient/music-b box -38      # music box: the melody an octave up over a sparse bass
+mus ambient/music-c kalimba -38  # kalimba: the chords as a slow arpeggio and the melody

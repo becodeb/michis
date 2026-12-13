@@ -6,30 +6,38 @@ import { flags } from './flags.js';
 
 export const AMBIENTS = [
   { id: 'epic', name: 'Épico', note: 'Cada gato más épico que el anterior' },
-  { id: 'relax', name: 'Relax', note: 'Sonidos suaves y lluvia de fondo' },
+  { id: 'relax', name: 'Relax', note: 'Música suave y lluvia de fondo' },
 ];
-/** The cat / cross / win / rain sets each ambient plays unless this device picked its own on /sonidos.html. */
+/** The cat / cross / win / rain / music sets each ambient plays unless this device picked its own on /sonidos.html. */
 export const AMBIENT_DEFAULTS = {
-  epic: { cat: 'g', x: 'q', win: 'a', rain: 'n' },
-  relax: { cat: 'g', x: 'i', win: 'c', rain: 'a' },
+  epic: { cat: 'g', x: 'q', win: 'a', rain: 'n', music: 'n' },
+  relax: { cat: 'g', x: 'i', win: 'c', rain: 'a', music: 'a' },
 };
 export const ambientId = () => ((flags.ambient || settings().ambient) === 'relax' ? 'relax' : 'epic');
 export const calm = () => ambientId() === 'relax';
 export const ambientName = (id) => (AMBIENTS.find((a) => a.id === id) || AMBIENTS[0]).name;
 
 /**
- * The rain loop (scripts/build-sounds.sh): one period of exactly `loop` s with `pad` s of its own continuation on both sides, so
+ * The background loops, rain and music (scripts/build-sounds.sh): one period of exactly the set's `loop` s (30 s rain, 60 s music) with `pad` s of its own continuation on both sides, so
  * the game loops [pad, pad + loop] and no decoder padding can reach the seam. It fades in over `fade` s when a level opens.
- * `gain` is on top of the file's own level (14 dB under a cross on the phone model). Which file plays is the chosen RAIN_SETS entry.
+ * `gain` is on top of the file's own level (14 dB under a cross on the phone model). Which file plays is the chosen RAIN_SETS / MUSIC_SETS entry.
  */
-export const RAIN = { loop: 30, pad: 0.15, fade: 2, out: 1.2, leave: 0.4, gain: 1 };
+export const RAIN = { pad: 0.15, fade: 2, out: 1.2, leave: 0.4, gain: 1 };
 
 /** The rain backgrounds to choose from on /sonidos.html (all built by scripts/build-sounds.sh); `n` plays none and fetches nothing. */
 export const RAIN_SETS = [
-  { id: 'a', name: 'Lluvia de campo', note: 'Gotas parejas.', file: 'ambient/rain-a.mp3' },
-  { id: 'b', name: 'Lluvia liviana', note: 'Gotas más sueltas.', file: 'ambient/rain-b.mp3' },
-  { id: 'c', name: 'Lluvia suave', note: 'Más llena.', file: 'ambient/rain-c.mp3' },
-  { id: 'n', name: 'Sin fondo', note: 'Solo los sonidos del juego.', file: null },
+  { id: 'a', name: 'Lluvia de campo', note: 'Gotas parejas.', file: 'ambient/rain-a.mp3', loop: 30 },
+  { id: 'b', name: 'Lluvia liviana', note: 'Gotas más sueltas.', file: 'ambient/rain-b.mp3', loop: 30 },
+  { id: 'c', name: 'Lluvia suave', note: 'Más llena.', file: 'ambient/rain-c.mp3', loop: 30 },
+  { id: 'n', name: 'Sin fondo', note: 'Solo los sonidos del juego.', file: null, loop: 30 },
+];
+
+/** The soft melodies, composed in code (scripts/music.py): 60 s seamless loops, played together with the rain in Relax; `n` plays none. */
+export const MUSIC_SETS = [
+  { id: 'a', name: 'Piano suave', note: 'Un piano lento y tranquilo.', file: 'ambient/music-a.mp3', loop: 60 },
+  { id: 'b', name: 'Caja de música', note: 'Notitas tintineantes, como de cuna.', file: 'ambient/music-b.mp3', loop: 60 },
+  { id: 'c', name: 'Kalimba', note: 'Una kalimba redonda y suave.', file: 'ambient/music-c.mp3', loop: 60 },
+  { id: 'n', name: 'Sin música', note: 'Solo la lluvia y los sonidos del juego.', file: null, loop: 60 },
 ];
 
 // ---- Relax ----

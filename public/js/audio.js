@@ -56,8 +56,8 @@ function decode(f) {
   return decoding.get(f);
 }
 
-// the rain only belongs to Relax: Épico never fetches it (and neither does Relax with the "Sin fondo" set, whose file is null)
-const filesNow = () => [...UI_FILES, ...STREAK_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win), ...(ambientNow === 'relax' && active.rain.file ? [active.rain.file] : [])];
+// the rain and the music only belong to Relax: Épico never fetches them (nor does Relax with a "Sin ..." set, whose file is null)
+const filesNow = () => [...UI_FILES, ...STREAK_FILES, ...filesOf('cat', active.cat), ...filesOf('x', active.x), ...filesOf('win', active.win), ...(ambientNow === 'relax' ? [...filesOf('rain', active.rain), ...filesOf('music', active.music)] : [])];
 let gameFiles = filesNow();
 
 /** The ambient changed (Settings): the sets it plays are fetched and decoded, and the rain stops if it is no longer wanted. */
@@ -310,23 +310,25 @@ export const sfx = {
   meow() { play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
 };
 
-// ---- the rain (Relax) ----
+// ---- the background (Relax): rain and music ----
 // One looping AudioBufferSourceNode behind a gain node: nothing runs per frame. It fades in when a level opens and out on the
 // win, on leaving the level and when the page is hidden; only in Relax and only with the sound on.
-let rain = null; // {src, g}
-let rainPrev = null; // {src, g, file}: the audition on /sonidos.html, never the level's rain
-let rainWanted = false; // a level is open (or the preview runs)
-let rainOwner = 0; // which screen asked for it: a level that is left must not stop the rain of the one that replaced it
-const rainLog = []; // {what: 'start' | 'stop', at, fade}, for the tests
+// Two background layers, rain and music, built the same way and started and stopped together; each plays the file of its active set.
+const layers = { rain: null, music: null }; // kind -> {src, g, file}
+let bgPrev = null; // {src, g, file}: the audition on /sonidos.html (one preview of any background at a time), never a level's layer
+let rainWanted = false; // a level is open
+let rainOwner = 0; // which screen asked for it: a level that is left must not stop the background of the one that replaced it
+const layerLog = { rain: [], music: [] }; // {what: 'start' | 'stop', at, fade}, for the tests
+const KINDS_BG = ['rain', 'music'];
 
-/** One looping source of a rain file (already decoded), fading in; the nodes are the caller's to keep. */
-function loopNodes(buf) {
+/** One looping source of a background file (already decoded), fading in; the nodes are the caller's to keep. */
+function loopNodes(buf, loop) {
   const t = ctx.currentTime;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.loop = true;
   src.loopStart = RAIN.pad; // the file has a pad of its own continuation on each side (scripts/build-sounds.sh)
-  src.loopEnd = RAIN.pad + RAIN.loop;
+  src.loopEnd = RAIN.pad + loop;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(RAIN.gain, t + RAIN.fade);
@@ -346,37 +348,40 @@ function fadeOut(r, fade) {
   return t;
 }
 
-function rainStart() {
-  const file = active.rain.file; // null: "Sin fondo", no fetch and no node
-  if (!file || !rainWanted || rain || !enabled || !ctx || !unlocked || document.hidden || ambientNow !== 'relax') return;
+function layerStart(kind) {
+  const set = active[kind];
+  const file = set.file; // null: "Sin fondo" / "Sin música", no fetch and no node
+  if (!file || !rainWanted || layers[kind] || !enabled || !ctx || !unlocked || document.hidden || ambientNow !== 'relax') return;
   const buf = buffers.get(file);
-  if (!buf) { fetchFiles([file]); decode(file).then((b) => { if (b) rainStart(); }); return; }
+  if (!buf) { fetchFiles([file]); decode(file).then((b) => { if (b) layerStart(kind); }); return; }
   previewStop(0.2); // a level starting takes over from an audition
-  const { src, g, t } = loopNodes(buf);
-  rain = { src, g, file };
-  rainLog.push({ what: 'start', at: t, fade: RAIN.fade });
+  const { src, g, t } = loopNodes(buf, set.loop);
+  layers[kind] = { src, g, file };
+  layerLog[kind].push({ what: 'start', at: t, fade: RAIN.fade });
 }
+const rainStart = () => KINDS_BG.forEach(layerStart);
 
-function rainStop(fade) {
-  const r = rain;
+function layerStop(kind, fade) {
+  const r = layers[kind];
   if (!r) return;
-  rain = null;
-  rainLog.push({ what: 'stop', at: fadeOut(r, fade), fade });
+  layers[kind] = null;
+  layerLog[kind].push({ what: 'stop', at: fadeOut(r, fade), fade });
 }
+const rainStop = (fade) => KINDS_BG.forEach((k) => layerStop(k, fade));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { rainStop(0.5); previewStop(0.5); } else rainStart(); });
 
-/** The audition of a rain set on /sonidos.html: a looping preview that replaces any other one; it never touches a level's rain. */
-function previewStart(file) {
+/** The audition of a rain or music set on /sonidos.html: a looping preview that replaces any other one. */
+function previewStart(set) {
   previewStop(0.2);
-  const buf = buffers.get(file);
-  if (!file || !buf || !enabled || !ctx || !unlocked) return;
-  const { src, g } = loopNodes(buf);
-  rainPrev = { src, g, file };
+  const buf = set && set.file && buffers.get(set.file);
+  if (!buf || !enabled || !ctx || !unlocked) return;
+  const { src, g } = loopNodes(buf, set.loop);
+  bgPrev = { src, g, file: set.file };
 }
 function previewStop(fade = 0.4) {
-  const r = rainPrev;
+  const r = bgPrev;
   if (!r) return;
-  rainPrev = null;
+  bgPrev = null;
   fadeOut(r, fade);
 }
 
@@ -410,10 +415,22 @@ export const audition = {
   win: (set) => winSound(set, false),
   ace: (set) => winSound(set, true),
   /** Starts a looping preview of a rain set (the file must be preloaded); a set without a file only stops the current one. */
-  rain: (set) => { if (set && set.file) previewStart(set.file); else previewStop(); },
+  rain: (set) => previewStart(set),
   rainStop: () => previewStop(),
+  /** The same for a melody; only one background preview of either kind plays at a time. */
+  music: (set) => previewStart(set),
+  musicStop: () => previewStop(),
 };
 
+const layerState = (kind) => {
+  const r = layers[kind]; const f = active[kind].file;
+  return {
+    playing: !!r, gain: r ? r.g.gain.value : null, wanted: rainWanted, loop: r ? r.src.loop : null, loopStart: r ? r.src.loopStart : null, loopEnd: r ? r.src.loopEnd : null,
+    duration: f && buffers.has(f) ? buffers.get(f).duration : null, file: r ? r.file : null,
+    preview: bgPrev ? { file: bgPrev.file, loop: bgPrev.src.loop, loopStart: bgPrev.src.loopStart, loopEnd: bgPrev.src.loopEnd, duration: bgPrev.src.buffer.duration } : null,
+    log: layerLog[kind].slice(),
+  };
+};
 // Debug/test hook: which samples are decoded (name -> ms) and how many the game asked for.
 window.__michisAudio = {
   plays: [], // what was played, newest last: {file, rate, gain, at}
@@ -421,7 +438,8 @@ window.__michisAudio = {
   get total() { return gameFiles.length; },
   get files() { return [...gameFiles]; },
   get ambient() { return ambientNow; },
-  get rain() { return { playing: !!rain, gain: rain ? rain.g.gain.value : null, wanted: rainWanted, loop: rain ? rain.src.loop : null, loopStart: rain ? rain.src.loopStart : null, loopEnd: rain ? rain.src.loopEnd : null, duration: active.rain.file && buffers.has(active.rain.file) ? buffers.get(active.rain.file).duration : null, file: rain ? rain.file : null, preview: rainPrev ? { file: rainPrev.file, loop: rainPrev.src.loop, loopStart: rainPrev.src.loopStart, loopEnd: rainPrev.src.loopEnd, duration: rainPrev.src.buffer.duration } : null, log: rainLog.slice() }; },
+  get rain() { return layerState('rain'); },
+  get music() { return layerState('music'); },
 };
 
 export function haptic(pattern) {
