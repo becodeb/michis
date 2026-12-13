@@ -263,6 +263,6 @@ loop() {
   echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
 }
 # rain: "Light Relaxing rain sound" (AdrianoAnjos 626578, CC0), a steady drizzle with no drops, thunder or birds (50 ms RMS never more than
-# 3 dB over its average). 32.9 s from 3 s in; rumble under 120 Hz cut, low-passed at 4.5 kHz so it never hisses; -39 dB on the phone
-# model, 14 dB under a cross (-25), 
-loop ambient/rain "$SRC/rain/626578/preview.mp3" 3 30 3 0.15 -39 "highpass=f=120:p=2,highpass=f=120:p=2,lowpass=f=4500:p=2,lowpass=f=4500:p=2"
+# 3 dB over its average). 32.9 s from 3 s in; rumble under 120 Hz cut, low-passed steeply at 1.3 kHz: on a phone speaker anything
+# brighter reads as a shrill hiss, not rain (the player said so at 4.5 kHz and -39 dB). -47 dB on the phone model, 22 dB under a cross (-25).
+loop ambient/rain "$SRC/rain/626578/preview.mp3" 3 30 3 0.15 -47 "highpass=f=120:p=2,highpass=f=120:p=2,lowpass=f=1300:p=2,lowpass=f=1300:p=2,lowpass=f=1300:p=2"
