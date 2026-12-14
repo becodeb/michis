@@ -266,8 +266,6 @@ input { font: inherit; }
 @keyframes tilt-r { 25% { transform: rotate(4deg) scale(1.02, 0.98); } 55% { transform: rotate(-2.5deg); } 80% { transform: rotate(1deg); } }
 .cat.hop { animation: hop 0.5s ease-out; will-change: transform; }
 @keyframes hop { 0% { transform: none; } 35% { transform: translateY(-22%) scale(0.95, 1.06); } 65% { transform: translateY(0) scale(1.07, 0.93); } 100% { transform: none; } }
-.cat.hop.soft { animation: hop-soft 0.7s ease-in-out; } /* Relax: the same hop, gentler */
-@keyframes hop-soft { 0% { transform: none; } 40% { transform: translateY(-9%) scale(0.98, 1.03); } 70% { transform: translateY(0) scale(1.03, 0.97); } 100% { transform: none; } }
 .board .cat { inset: 10%; }
 .cat.bad::after { content: ''; position: absolute; right: 2%; top: 2%; width: 20%; height: 20%; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }

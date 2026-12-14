@@ -112,26 +112,12 @@ if (await page.locator('.home').count()) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.progress.next = 900; localStorage.setItem('michis.v1', JSON.stringify(d)); });
   await open('#/play/900'); await page.waitForSelector('.board .cell', { timeout: 8000 }).catch(() => {});
   check('down: level 900 is playable', (await page.locator('.board .cell').count()) >= 81);
-  // both ambients must work with the server gone: every default of Épico (cat G, cross Q, win A) and of Relax (cross I, win C, the rain, the melody) is precached
-  // (the open page would write its own copy back when it closes, so a start-up script applies the ambient to the saved game of each new page)
-  await context.addInitScript(() => {
-    const a = localStorage.getItem('test.ambient');
-    if (!a) return;
-    try { const d = JSON.parse(localStorage.getItem('michis.v1')) || {}; d.settings = { ...(d.settings || {}), ambient: a }; localStorage.setItem('michis.v1', JSON.stringify(d)); } catch { /* ignore */ }
-  });
-  for (const ambient of ['epic', 'relax']) {
-    await page.evaluate((a) => localStorage.setItem('test.ambient', a), ambient);
-    await open('#/play/900'); await page.waitForSelector('.board .cell', { timeout: 8000 }).catch(() => {});
-    await page.mouse.click(200, 30);
-    const loaded = await until(() => page.evaluate(() => { const a = window.__michisAudio; return a && a.total && Object.keys(a.loaded).length === a.total ? { n: a.total, files: a.files } : null; }), 12000);
-    check(`down: ${ambient}: every sound of the ambient decodes from the cache`, !!loaded, loaded ? `${loaded.n} files` : 'not all loaded');
-    if (loaded) {
-      const want = ambient === 'relax' ? ['x/i-1.mp3', 'win/c.mp3', 'ambient/rain-a.mp3', 'ambient/music-a.mp3'] : ['x/q-1.mp3', 'win/a.mp3'];
-      check(`down: ${ambient}: the files are the ambient's defaults`, want.every((f) => loaded.files.includes(f)) && loaded.files.includes('ambient/rain-a.mp3') === (ambient === 'relax') && loaded.files.includes('ambient/music-a.mp3') === (ambient === 'relax'), want.join(' '));
-    }
-    if (ambient === 'relax') check('down: relax: the rain plays', !!(await until(() => page.evaluate(() => window.__michisAudio.rain.playing), 6000)));
-    if (ambient === 'relax') check('down: relax: the music plays', !!(await until(() => page.evaluate(() => window.__michisAudio.music.playing), 6000)));
-  }
+  // every default sound (cat G, cross Q, win A) is precached: the level plays with the server gone
+  await open('#/play/900'); await page.waitForSelector('.board .cell', { timeout: 8000 }).catch(() => {});
+  await page.mouse.click(200, 30);
+  const loaded = await until(() => page.evaluate(() => { const a = window.__michisAudio; return a && a.total && Object.keys(a.loaded).length === a.total ? { n: a.total, files: a.files } : null; }), 12000);
+  check('down: every sound decodes from the cache', !!loaded, loaded ? `${loaded.n} files` : 'not all loaded');
+  if (loaded) check('down: the files are the defaults', ['x/q-1.mp3', 'win/a.mp3'].every((f) => loaded.files.includes(f)) && !loaded.files.some((f) => /^ambient\//.test(f)), loaded.files.join(' '));
   await open('#/daily'); await page.waitForSelector('.board .cell', { timeout: 8000 }); await settled(page);
   await page.waitForTimeout(1200); // the server rejects times under one second
   await solve(await levels('(m) => m.dailyLevel()'));

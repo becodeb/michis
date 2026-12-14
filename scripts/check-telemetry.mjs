@@ -55,7 +55,6 @@ check('win sheet time', win.m.sheet > 0, String(win.m.sheet));
 check('long animation frames with attribution', win.loaf.api && win.loaf.n > 0 && win.loaf.top.length > 0 && win.loaf.top.every((l) => l.d >= 50) && win.loaf.top.some((l) => l.sc.length && (l.sc[0].s || l.sc[0].i)), `${win.loaf.n} frames, worst ${win.loaf.top[0]?.d} ms ${JSON.stringify(win.loaf.top[0]?.sc?.[0])}`);
 check('event timing recorded', win.m.ev.n > 0 && win.m.ev.delay.n > 0, JSON.stringify(win.m.ev.delay));
 check('X drag -> visible numbers', win.m.xd.n >= 1 && win.m.xd.p50 > 0, JSON.stringify(win.m.xd));
-check('the report says which ambient was playing', win.device.ambient === 'epic', String(win.device.ambient));
 check('the report says how often the effects tier changed and why (none here)', win.device.lite.tier === 0 && win.device.lite.n === 0 && Array.isArray(win.device.lite.log) && win.device.lite.on === false, JSON.stringify(win.device.lite));
 const text = JSON.stringify(win);
 check('report under 16 KB', text.length <= 16200, `${text.length} chars as stored`);
@@ -72,10 +71,6 @@ await page.evaluate(async () => { const m = await import(V('/js/screens/settings
 await page.waitForSelector('.sheet');
 const copyBtn = page.locator('.sheet .btn', { hasText: 'Copiar diagnóstico' });
 check('"Copiar diagnóstico" is at the bottom of the settings sheet', (await page.evaluate(() => [...document.querySelectorAll('.sheet .field')].pop()?.textContent || '')).includes('Diagnóstico'));
-check('the settings sheet has the Ambiente switch with Épico on', (await page.locator('.sheet .seg[aria-label=Ambiente] button.on').textContent()) === 'Épico');
-// the ambient travels with the device info and with the copied diagnostic
-await page.evaluate(async () => { (await import(V('/js/storage.js'))).setSetting('ambient', 'relax'); });
-check('device info says relax after the switch', (await page.evaluate(async () => (await import(V('/js/telemetry.js'))).deviceInfo().ambient)) === 'relax');
 await copyBtn.tap();
 await page.waitForFunction(() => document.querySelector('.sheet .btn span[class], .sheet')?.textContent.includes('Copiado'), null, { timeout: 3000 }).catch(() => {});
 const label = await page.evaluate(() => [...document.querySelectorAll('.sheet .btn')].pop().textContent);
@@ -83,7 +78,6 @@ check('button says Copiado', label === 'Copiado', label);
 const clip = await page.evaluate(() => navigator.clipboard.readText());
 let parsed = null; try { parsed = JSON.parse(clip); } catch { /* reported below */ }
 check('clipboard holds valid JSON with the last report', parsed && parsed.v === 1 && parsed.device?.ua && parsed.m?.cat?.n > 0, `${clip.length} chars`);
-check('the copied diagnostic carries the ambient', parsed && ['epic', 'relax'].includes(parsed.device?.ambient), String(parsed?.device?.ambient));
 await page.waitForTimeout(2300);
 check('label goes back after 2 s', (await page.evaluate(() => [...document.querySelectorAll('.sheet .btn')].pop().textContent)) === 'Copiar diagnóstico');
 check('no page errors', errors.length === 0, errors.join(' | '));

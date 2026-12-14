@@ -4,7 +4,6 @@
 import { unlock, preload, audition, setEnabled } from './audio.js';
 import { STREAK_FILES } from './streak.js';
 import { CAT_SETS, X_SETS, WIN_SETS, DEFAULTS, chosen, saved, choose, clearChoice, filesOf, setOf } from './sound-sets.js';
-import { ambientId, ambientName, AMBIENT_DEFAULTS, RAIN_SETS, MUSIC_SETS } from './ambient.js';
 
 setEnabled(true);
 const LEVEL = 6; // cats in the level the audition steps through
@@ -13,8 +12,6 @@ const KINDS = [
   { kind: 'cat', title: 'Gatos', sub: 'Cada michi suena más agudo y épico que el anterior; tocá Escuchar seis veces y el último es el que gana el nivel.', sets: CAT_SETS, word: 'gatos' },
   { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira de cada una; la última cruz cierra la línea. Con melodía, cada cruz es la próxima nota de una frase suave; sin melodía, todas son la misma nota.', sets: X_SETS, word: 'cruces' },
   { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
-  { kind: 'music', title: 'Música (Relax)', sub: 'Una melodía muy suave que suena de fondo mientras jugás en Relax. Tocá Escuchar para probarla y otra vez para pararla.', sets: MUSIC_SETS, word: 'música' },
-  { kind: 'rain', title: 'Fondo (Relax)', sub: 'Suena despacito de fondo mientras jugás en Relax. Tocá Escuchar para probarla y otra vez para pararla.', sets: RAIN_SETS, word: 'fondo' },
 ];
 
 function el(tag, attrs = {}, ...kids) {
@@ -32,8 +29,7 @@ const xmark = () => svg('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" st
 const tick = () => svg('<path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>');
 
 let gesture = false;
-// the rain and music files (~250 KB+ each) are fetched only when Escuchar is pressed on their card
-const everyFile = [...STREAK_FILES, ...KINDS.filter((k) => k.kind !== 'rain' && k.kind !== 'music').flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)))];
+const everyFile = [...STREAK_FILES, ...KINDS.flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)))];
 /** First touch anywhere: start audio and fetch every sample in the background. */
 function onGesture() {
   if (gesture) return;
@@ -63,9 +59,9 @@ function refresh() {
     c.pick.setAttribute('aria-pressed', String(picked));
     c.pick.replaceChildren(...(picked ? [tick(), 'Elegido en este celular'] : ['Probar en el juego']));
   }
-  const parts = KINDS.map((k) => (k.kind === 'rain' && now.rain === 'n' ? 'sin fondo' : k.kind === 'music' && now.music === 'n' ? 'sin música' : `${k.word} ${now[k.kind].toUpperCase()}${k.kind === 'x' && !melody ? ' sin melodía' : ''}`));
+  const parts = KINDS.map((k) => `${k.word} ${now[k.kind].toUpperCase()}${k.kind === 'x' && !melody ? ' sin melodía' : ''}`);
   const summary = document.getElementById('summary');
-  summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')), el('span', { class: 'amb' }, ` · ambiente ${ambientName(ambientId())}`));
+  summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')));
 }
 
 function playBtn(label, onPress) {
@@ -106,22 +102,6 @@ function xStrip(set) {
   return strip;
 }
 
-// a rain or music audition loops until it is stopped: one card at a time (of either section) shows "Parar"
-let rainOn = null; // the button that is playing
-const rainLabel = (b, playing) => { b.querySelector('span:last-child').textContent = playing ? 'Parar' : 'Escuchar'; b.classList.toggle('on', playing); b.setAttribute('aria-pressed', String(playing)); };
-function bgBtn(kind, set) {
-  const b = playBtn('Escuchar', async () => {
-    if (rainOn === b) { audition[kind + 'Stop'](); rainLabel(b, false); rainOn = null; return; }
-    await ready(filesOf(kind, set));
-    audition[kind](set); // one preview of any background at a time: it replaces the other card's, whichever kind
-    if (rainOn) rainLabel(rainOn, false);
-    rainOn = b;
-    rainLabel(b, true);
-  });
-  b.setAttribute('aria-pressed', 'false');
-  return b;
-}
-
 function card(kind, set) {
   const chip = el('span', { class: 'chip', hidden: true }, 'En el juego');
   const pick = el('button', { class: 'pick', type: 'button', 'aria-pressed': 'false' });
@@ -141,8 +121,6 @@ function card(kind, set) {
     }));
   } else if (kind === 'x') {
     root.append(playBtn('Una cruz', async () => { await ready([...filesOf('x', set), ...STREAK_FILES]); audition.x(set, melody); }), xStrip(set));
-  } else if (kind === 'rain' || kind === 'music') {
-    if (set.file) root.append(bgBtn(kind, set));
   } else {
     root.append(playBtn('Escuchar', async () => { await ready(filesOf('win', set)); audition.win(set); }),
       el('p', { class: 'melody' }, `Notas: ${set.notes.split('-').join(' → ')}`));
@@ -170,4 +148,4 @@ for (const { kind, title, sub, sets } of KINDS) {
 document.getElementById('reset').addEventListener('click', () => { clearChoice(); melody = true; refresh(); });
 refresh();
 // handy for tests: the defaults are known to the page
-window.__sonidos = { DEFAULTS, AMBIENT_DEFAULTS };
+window.__sonidos = { DEFAULTS };

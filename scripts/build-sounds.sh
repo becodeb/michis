@@ -7,7 +7,6 @@
 #   kis/x/Audio/*.ogg                Kenney Interface Sounds      jing/x/OGG/jingles_*/*.ogg  Kenney Music Jingles
 #   rpg/x/RPG Sound Pack/...         Kenney RPG Sound Pack        notes/*.mp3                 single notes for jingles (win section)
 #   xsets/<freesound id>/preview.mp3 HQ CC0 previews from freesound.org for cross sets g-r
-#   rain/<freesound id>/preview.mp3  HQ CC0 previews of the Relax rain loops (T31, T32)
 set -euo pipefail
 CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
 SRC=${SRC:-$CACHE/src}; FFMPEG=${FFMPEG:-$CACHE/bin/ffmpeg}
@@ -239,54 +238,3 @@ LP=3500 j win/e "$SRC/win/693357/preview.mp3" $WT 250 -24:0:1:260 -20:110:1:260 
 b streak/mallet "$SRC/win/373586/preview.mp3" 0 0.75 1.0 2 350 -24 "lowpass=f=6000"
 # boom: a soft low thud (Kenney drop_001 slowed down); the mid band keeps it audible on a phone speaker.
 b streak/boom "$KI/drop_001.ogg" 0 0.2 0.55 2 140 -24 "lowpass=f=1800"
-
-# ---------- Relax ambience (T31): one seamless rain loop, much quieter than any game sound ----------
-# loop <out> <input> <src start s> <loop s> <crossfade s> <pad s> <target phone dB> <filters>
-# Takes <loop>+<crossfade> seconds of steady material, filters it, and builds ONE period of exactly <loop> s whose tail is the
-# source's tail faded out against its head faded in (equal power: rain is uncorrelated noise), so the end runs into the start
-# with no seam. The file is that period with <pad> s of its own continuation on both sides, so a decoder that trims or adds a few
-# ms of mp3 padding cannot reach the loop points: the game loops [pad, pad+loop] (js/ambient.js RAIN). Mono, 64 kbps.
-loop() {
-  local name=$1 in=$2 start=$3 len=$4 xf=$5 pad=$6 target=$7 filt=$8 one ext
-  one=$(mktemp --suffix=.wav); ext=$(mktemp --suffix=.wav)
-  local fc="[0:a]atrim=start=$start:duration=$(awk -v l="$len" -v x="$xf" 'BEGIN{print l+x}'),asetpts=PTS-STARTPTS,${filt},asplit=2[a][b];"
-  fc+="[a]atrim=start=$xf,asetpts=PTS-STARTPTS,afade=t=out:st=$(awk -v l="$len" -v x="$xf" 'BEGIN{print l-x}'):d=$xf:curve=qsin[body];"
-  fc+="[b]atrim=duration=$xf,asetpts=PTS-STARTPTS,afade=t=in:d=$xf:curve=qsin,adelay=$(awk -v l="$len" -v x="$xf" 'BEGIN{printf "%d", (l-x)*1000}'):all=1[head];"
-  fc+="[body][head]amix=inputs=2:normalize=0:duration=longest,atrim=duration=$len"
-  "$FFMPEG" -v error -y -i "$in" -filter_complex "$fc" -ac 1 -ar 44100 "$one"
-  local gain phone full; read -r gain phone full <<<"$(level "$one" "$target")"
-  # three periods back to back, cut from <pad> s before the second to <pad> s after it
-  "$FFMPEG" -v error -y -stream_loop 2 -i "$one" -af "volume=${gain}dB" -ss "$(awk -v l="$len" -v p="$pad" 'BEGIN{print l-p}')" -t "$(awk -v l="$len" -v p="$pad" 'BEGIN{print l+2*p}')" -ac 1 -ar 44100 "$ext"
-  mkdir -p "$(dirname "$OUT/$name.mp3")"
-  "$FFMPEG" -v error -y -i "$ext" -af "alimiter=limit=0.89:attack=1:release=20:level=disabled" -ac 1 -ar 44100 -c:a libmp3lame -b:a 64k "$OUT/$name.mp3"
-  rm -f "$one" "$ext"
-  echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
-}
-# rain: three CC0 candidates, all with real drops. The earlier one (626578, a steady drizzle without drops) read as waves on a phone.
-# Same chain for all: rumble cut under 150 Hz, low-passed at 3 kHz with a treble shelf so it stays rain and not a hiss, a gentle compressor
-# so a drop never jumps out, -45 dB on the phone model.
-FL="highpass=f=150:p=2,highpass=f=150:p=2,lowpass=f=3000:p=2,treble=g=-4:f=2000,acompressor=threshold=-30dB:ratio=3:attack=5:release=120:makeup=1"
-# a: Freesound 200273 "Rain light 2 (rural)", CC0: even drops on leaves, chosen for its steady drop texture.
-loop ambient/rain-a "$SRC/rain/200273/preview.mp3" 28.5 30 3 0.15 -45 "$FL"
-# b: Freesound 96729 "Light rain.wav", CC0: sparser, more separate drops.
-loop ambient/rain-b "$SRC/rain/96729/preview.mp3" 4 30 3 0.15 -45 "$FL"
-# c: Freesound 416227 "gentle rainfall.wav", CC0: a fuller, gentler fall with drops inside it.
-loop ambient/rain-c "$SRC/rain/416227/preview.mp3" 119.5 30 3 0.15 -45 "$FL"
-
-# ---------- Relax melodies (T33): one 60 s loop each, composed in code (scripts/music.py), a little over the rain ----------
-# mus <out> <style> <target phone dB>: renders the seamless loop (with its 0.15 s pad, see js/ambient.js MUSIC_SETS), levels it
-# like everything else, and encodes mono 64 kbps.
-PY=${PY:-$CACHE/venv/bin/python}
-mus() {
-  local name=$1 style=$2 target=$3 wav gain phone full
-  wav=$(mktemp --suffix=.wav)
-  "$PY" "$(dirname "$0")/music.py" "$style" "$wav" 0.15
-  read -r gain phone full <<<"$(level "$wav" "$target")"
-  mkdir -p "$(dirname "$OUT/$name.mp3")"
-  "$FFMPEG" -v error -y -i "$wav" -af "volume=${gain}dB,alimiter=limit=0.89:attack=1:release=20:level=disabled" -ac 1 -ar 44100 -c:a libmp3lame -b:a 64k "$OUT/$name.mp3"
-  rm -f "$wav"
-  echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
-}
-mus ambient/music-a piano -38    # soft electric piano: chords and the melody
-mus ambient/music-b box -38      # music box: the melody an octave up over a sparse bass
-mus ambient/music-c kalimba -38  # kalimba: the chords as a slow arpeggio and the melody

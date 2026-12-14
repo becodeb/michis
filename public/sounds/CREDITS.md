@@ -72,19 +72,3 @@ Every cat of a level adds layers to its meow (js/streak.js); the game re-pitches
 | --- | --- | --- | --- | --- |
 | mallet | [Marimba - F#5 (VSCO 2 one-shot)](https://freesound.org/people/sgossner/sounds/373586/) | sgossner (Versilian Studios) | Freesound (CC0) | the same recorded note the win jingle "a" uses, one soft strike (0.75 s), low-pass 6 kHz |
 | boom | `drop_001.ogg` | Kenney | Interface Sounds, https://opengameart.org/content/interface-sounds | slowed to rate 0.55 (a soft thud), low-pass 1.8 kHz |
-
-## Relax ambience (`ambient/rain-a.mp3`, `rain-b.mp3`, `rain-c.mp3`)
-
-A very quiet rain that fades in when a level opens in the "Relax" ambient (js/ambient.js RAIN_SETS, js/audio.js); the player picks one on /sonidos.html ("Fondo (Relax)"), or none. Not used in "Épico".
-
-| File | Material | Author | Source | Processing |
-| --- | --- | --- | --- | --- |
-| rain-a | [Rain light 2 (rural)](https://freesound.org/s/200273/) (Freesound 200273) | see source page | Freesound, CC0 1.0 | 30 s period from 28.5 s in |
-| rain-b | [Light rain.wav](https://freesound.org/s/96729/) (Freesound 96729) | see source page | Freesound, CC0 1.0 | 30 s period from 4 s in |
-| rain-c | [gentle rainfall.wav](https://freesound.org/s/416227/) (Freesound 416227) | see source page | Freesound, CC0 1.0 | 30 s period from 119.5 s in |
-
-All three: mono, 150 Hz high-pass and 3 kHz low-pass (two poles each), -4 dB treble shelf, a gentle compressor, equal-power crossfade of the last 3 s into the first 3 s so the 30 s period runs into itself, plus 0.15 s of its own continuation on each side, levelled to -45 dB on the phone model, 64 kbps. They replace the first rain (626578, a steady drizzle without drops), which read as waves on a phone; these have real drops.
-
-## Relax melodies (`ambient/music-a.mp3`, `music-b.mp3`, `music-c.mp3`)
-
-The melodies are original: composed in code by `scripts/music.py` for this project (piano, music box and kalimba voices), 60 s seamless loops. No third-party material.

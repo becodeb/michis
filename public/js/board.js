@@ -2,7 +2,6 @@
 import { parseLevel, violations, relatedCells, clashCells } from './rules.js';
 import { catEl, setExpr, warmFaces, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
-import { calm, RELAX } from './ambient.js';
 import { puff, burst, reduced, ring, sparkles, thump, flash, glow, lightCells, fadeLights } from './fx.js';
 import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
 import { progress, sparkleCount, hapticFor, ACE_SPARKLES } from './streak.js';
@@ -639,11 +638,10 @@ export class Board {
     this.mover = i;
     if (v.bad.has(i)) { sfx.cat(1, n, true); return; }
     const k = v.cats.filter((c) => !v.bad.has(c)).length;
-    const soft = calm(); // Relax has no kill streak: every cat is sounded and drawn like the first, with one short pulse
-    const p = soft ? 0 : progress(k, n);
+    const p = progress(k, n);
     this.aceCell = i;
     sfx.cat(k, n);
-    haptic(soft ? RELAX.catHaptic : hapticFor(p));
+    haptic(hapticFor(p));
     if (reduced() || lite()) return;
     const r = this.cellRect(i);
     const x = r.left + r.width / 2;
@@ -705,7 +703,6 @@ export class Board {
     const color = this.regionColor(i);
     glow(this.wrap.getBoundingClientRect());
     if (lite()) return;
-    if (calm()) { ring(x, y, r.width, color, { grow: 3, dur: 900, width: 3 }); return; } // Relax: one soft ring, no sparkles, no flash
     ring(x, y, r.width, color, { grow: 4.2, dur: 760, width: 5 });
     ring(x, y, r.width, '#ffc94a', { grow: 5.6, dur: 900, delay: 110, width: 3 });
     sparkles(x, y, ACE_SPARKLES, 130);
@@ -718,7 +715,6 @@ export class Board {
     const { n, reg } = this.level;
     const cats = [...this.catEls.entries()].sort((a, b) => a[0] - b[0]);
     const anim = !reduced();
-    const soft = calm();
     sfx.win();
     this.aceFx();
     haptic([25, 40, 25, 40, 90]);
@@ -727,10 +723,9 @@ export class Board {
         setExpr(el, 'happy');
         el.classList.remove('bad', 'drop');
         if (anim) {
-          if (el.classList.contains('hop')) { el.classList.remove('hop', RELAX.hop); void el.offsetWidth; }
+          if (el.classList.contains('hop')) { el.classList.remove('hop'); void el.offsetWidth; }
           el.classList.add('hop');
-          if (soft) el.classList.add(RELAX.hop); // Relax: the same hop, gentler
-          el.addEventListener('animationend', () => el.classList.remove('hop', RELAX.hop), { once: true });
+          el.addEventListener('animationend', () => el.classList.remove('hop'), { once: true });
         }
       }, k * 70);
     });

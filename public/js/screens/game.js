@@ -9,8 +9,7 @@ import * as api from '../api.js';
 import { fmtTime, longDate, shortDate, todayStr } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
 import { burst } from '../fx.js';
-import { sfx, ambience } from '../audio.js';
-import { RAIN } from '../ambient.js';
+import { sfx } from '../audio.js';
 import { go, back } from '../nav.js';
 import * as tele from '../telemetry.js';
 
@@ -73,7 +72,6 @@ export function gameScreen(opts) {
     onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
   });
   const hintView = new HintView(board, stage, { onShown: () => save(true) });
-  const rain = ambience.start(); // Relax: the rain fades in; nothing in Épico
   const saved = alreadySolved ? null : store.getBoard(key);
   if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0); }
 
@@ -156,7 +154,6 @@ export function gameScreen(opts) {
       res = recordSolve(num, ms, hints);
     }
     api.syncProfile();
-    ambience.stop(RAIN.out, rain);
     await board.celebrate();
     showWin({ ms, hints, ...res });
   }
@@ -244,7 +241,6 @@ export function gameScreen(opts) {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', flush);
       tele.end('leave', teleLevel);
-      ambience.stop(RAIN.leave, rain);
       if (!finished) flush();
       clearTimeout(saveTimer);
       document.querySelectorAll('.popover, .sheet-back').forEach((n) => n.remove());

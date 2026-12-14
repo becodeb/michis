@@ -1,8 +1,7 @@
 // Settings bottom sheet.
 import { h, openSheet, toggleRow, toast, btn } from '../ui.js';
 import * as store from '../storage.js';
-import { setEnabled, sfx, previewAmbient } from '../audio.js';
-import { AMBIENTS, ambientId } from '../ambient.js';
+import { setEnabled, sfx } from '../audio.js';
 import * as api from '../api.js';
 import { applyTheme } from '../theme.js';
 import { diagnostic } from '../telemetry.js';
@@ -41,20 +40,6 @@ export function openSettings() {
     toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v)),
     toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v)),
   );
-
-  // Ambiente: Épico (every cat more epic than the last) or Relax (soft sounds, rain in the background). Switching plays a short preview.
-  const ambSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Ambiente' });
-  const ambNote = h('p', { class: 'ambient-note', style: 'margin:2px 2px 0;font-size:13px;color:var(--muted)' });
-  const drawAmb = () => {
-    const now = ambientId();
-    ambSeg.replaceChildren(...AMBIENTS.map((a) => h('button', {
-      type: 'button', class: now === a.id ? 'on' : '', 'aria-pressed': String(now === a.id), 'data-ambient': a.id,
-      onclick: () => { if (ambientId() === a.id) return; sfx.button(); store.setSetting('ambient', a.id); drawAmb(); previewAmbient(); },
-    }, a.name)));
-    ambNote.textContent = AMBIENTS.find((a) => a.id === now).note;
-  };
-  drawAmb();
-  root.append(h('div', { class: 'field' }, 'Ambiente', ambSeg, ambNote));
 
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tema' });
   const drawSeg = () => {

@@ -1,10 +1,7 @@
 // The sound proposals as data, shared by the game (audio.js) and the audition page (sonidos.html).
 // Files live under public/sounds/ and are produced by scripts/build-sounds.sh from CC0 recordings (see sounds/CREDITS.md).
-// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, rain?, music?, xMelody?}
-// (`xMelody: false` = crosses without the hanging phrase; absent = with it). A kind that was not picked plays the default of the
-// current ambient (js/ambient.js: Épico or Relax); a pick wins over the ambient for that kind.
-
-import { ambientId, AMBIENT_DEFAULTS, RAIN_SETS, MUSIC_SETS } from './ambient.js';
+// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, xMelody?}
+// (`xMelody: false` = crosses without the hanging phrase; absent = with it). A kind that was not picked plays its default (DEFAULTS).
 
 const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 1}`);
 const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), home: `cat/${set}-home.mp3` });
@@ -51,19 +48,18 @@ export const WIN_SETS = [
   { id: 'e', name: 'Glockenspiel', note: 'Campanitas que suben.', notes: 'sol-si-re-sol', file: 'win/e.mp3', gain: 1 },
 ];
 
-/** The defaults of the current ambient (or of `amb`). */
-export const defaultsOf = (amb = ambientId()) => AMBIENT_DEFAULTS[amb] || AMBIENT_DEFAULTS.epic;
-export const DEFAULTS = AMBIENT_DEFAULTS.epic;
+/** What the game plays unless this device picked its own set on /sonidos.html. */
+export const DEFAULTS = { cat: 'g', x: 'q', win: 'a' };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
-const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS, rain: RAIN_SETS, music: MUSIC_SETS };
+const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS };
 
 /** What this device chose on /sonidos.html (only known ids; missing or unknown ones fall back to the default). */
 export function chosen() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { /* no storage or bad json */ }
   const out = {};
-  const def = defaultsOf();
+  const def = DEFAULTS;
   for (const kind of Object.keys(LISTS)) out[kind] = LISTS[kind].some((s) => s.id === saved[kind]) ? saved[kind] : def[kind];
   out.xMelody = saved.xMelody !== false;
   return out;
@@ -89,18 +85,17 @@ export function choose(kind, id, melody = true) {
 
 export function clearChoice() { try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ } }
 
-export const setOf = (kind, id) => LISTS[kind].find((s) => s.id === id) || LISTS[kind].find((s) => s.id === defaultsOf()[kind]);
+export const setOf = (kind, id) => LISTS[kind].find((s) => s.id === id) || LISTS[kind].find((s) => s.id === DEFAULTS[kind]);
 
 /** Every file a set needs. */
 export function filesOf(kind, set) {
   if (kind === 'cat') return [...set.takes, set.home];
   if (kind === 'x') return [...set.takes, set.off];
-  if (kind === 'rain' || kind === 'music') return set.file ? [set.file] : [];
   return [set.file];
 }
 
 /** The sets in use on this device. */
 export function activeSets() {
   const c = chosen();
-  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), rain: setOf('rain', c.rain), music: setOf('music', c.music), melody: c.xMelody };
+  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), melody: c.xMelody };
 }

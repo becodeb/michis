@@ -4,7 +4,6 @@
 // opacity (the thump scales one cell, never anything bigger) so nothing big is ever re-rastered at a new scale.
 import { flags } from './flags.js';
 import { eased } from './perf.js';
-import { calm, RELAX } from './ambient.js';
 
 export const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -182,16 +181,13 @@ function scaleCount(lowK) { return flags.particles * (eased() ? 0.5 : lowRes ? l
 /** Burst of paws, hearts and yarn-coloured confetti from a rect. */
 export function burst(rect, count = 60) {
   if (reduced()) return;
-  const soft = calm(); // Relax: a third of the pieces, drifting up less and for longer
-  count = Math.round(count * scaleCount(0.65) * (soft ? RELAX.particles : 1));
+  count = Math.round(count * scaleCount(0.65));
   window.__michisFx.lastBurst = count;
-  const T = soft ? RELAX.floatTime : 1;
-  const R = soft ? RELAX.floatRise : 1;
   for (let i = 0; i < count; i++) {
     const kind = i % 5 === 0 ? 'paw' : i % 5 === 1 ? 'heart' : 'conf';
     fly(kind, COLORS[(Math.random() * COLORS.length) | 0], rand(18, 28), rand(7, 11), rand(11, 16),
       rect.left + rect.width * rand(0.15, 0.85), rect.top + rect.height * rand(0.45, 0.9),
-      rand(-90, 90) * R, rand(150, 340) * R, rand(40, 140) * R, rand(-260, 260) * (soft ? 0.4 : 1), rand(0, 350), rand(1100, 1700) * T);
+      rand(-90, 90), rand(150, 340), rand(40, 140), rand(-260, 260), rand(0, 350), rand(1100, 1700));
   }
 }
 
