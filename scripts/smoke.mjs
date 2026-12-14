@@ -117,10 +117,12 @@ try {
     return { out, svgInBoard };
   });
   check('no filter, backdrop-filter, clip-path or mask on screen while playing, and no SVG inside the board', heavy.out.length === 0 && heavy.svgInBoard === 0, JSON.stringify(heavy));
+  await page.waitForFunction(() => document.querySelector('.timer').textContent !== '0:00', null, { timeout: 5000 });
   await page.click('button[aria-label="Borrar"]');
   await page.click('.popover .btn.primary');
   await page.waitForTimeout(300);
   check('clear (with confirm) empties the board', (await page.locator('.cell .cat:not(.leaving), .cell .st:not(.leaving)').count()) === 0);
+  check('clear starts the clock over at 0:00', (await page.textContent('.timer')).trim() === '0:00', await page.textContent('.timer'));
 
   // play the solution
   for (let r = 0; r < n; r++) { const i = r * n + level.solution[r]; await doubleTap(page, i); }

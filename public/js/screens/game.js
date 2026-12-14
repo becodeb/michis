@@ -40,7 +40,18 @@ export function gameScreen(opts) {
   const hintBtn = tool('hint', 'Pista', () => { if (hintView.press()) hintBtn.blur(); });
   const clearBtn = tool('trash', 'Borrar', () => {
     if (board.isEmpty) return;
-    ask('¿Borrar todo el tablero?', 'Borrar', () => { hintView.dismiss(); board.clear(); updateUi(); }, toolbar);
+    // Borrar starts the level over, clock included: the time saved and shown goes back to 0:00
+    ask('¿Borrar todo el tablero?', 'Borrar', () => {
+      hintView.dismiss();
+      elapsed = 0;
+      last = performance.now();
+      board.clear();
+      updateUi();
+      clearTimeout(timer);
+      shown = '';
+      tick();
+      save(true);
+    }, toolbar);
   });
   const toolbar = h('div', { class: 'toolbar' }, undoBtn, hintBtn, clearBtn);
 
