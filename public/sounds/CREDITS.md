@@ -72,3 +72,16 @@ Every cat of a level adds layers to its meow (js/streak.js); the game re-pitches
 | --- | --- | --- | --- | --- |
 | mallet | [Marimba - F#5 (VSCO 2 one-shot)](https://freesound.org/people/sgossner/sounds/373586/) | sgossner (Versilian Studios) | Freesound (CC0) | the same recorded note the win jingle "a" uses, one soft strike (0.75 s), low-pass 6 kHz |
 | boom | `drop_001.ogg` | Kenney | Interface Sounds, https://opengameart.org/content/interface-sounds | slowed to rate 0.55 (a soft thud), low-pass 1.8 kHz |
+
+## Background music (`music/a.mp3` ... `f.mp3`)
+
+Optional background music ("Música de fondo" in Settings, off by default). All six are CC0 from OpenGameArt. Each is one seamless loop, mono, 56 kbps, levelled to -41.5 LUFS (scripts/build-sounds.sh `track`), with 0.15 s of its own continuation on each side.
+
+| File | Title | Author | Source | Processing |
+| --- | --- | --- | --- | --- |
+| a | Cozy Puzzle (in-game) | MintoDog | https://opengameart.org/node/185146 (CC0) | `cozy_puzzle_in-game_2_bpm90_0.ogg`, trimmed to its 128 s loop (loops by design) |
+| b | Cozy Puzzle (title) | MintoDog | https://opengameart.org/node/183286 (CC0) | `cozy_puzzle_title_bpm95_0.ogg`, trimmed to its 60.63 s loop (loops by design) |
+| c | Apple Cider | Zane Little | https://opengameart.org/node/157225 (CC0) | `apple_cider.ogg`, 190 s loop made with a 4 s crossfade of its end into its start |
+| d | Calm Track | pmiller | https://opengameart.org/content/calm-track (CC0) | `calm_track-loop.ogg`, trimmed to its 249.2 s loop (loops by design) |
+| e | Menu music loop (tiggo) | qubodup | https://opengameart.org/node/174263 (CC0) | `menumusicloop-tiggo.ogg`, trimmed to its 51.6 s loop (loops by design) |
+| f | Level music loop (tigrun) | qubodup | https://opengameart.org/node/174263 (CC0) | `levelmusicloop-tigrun.ogg`, trimmed to its 41.28 s loop (loops by design) |

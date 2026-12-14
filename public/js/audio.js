@@ -33,6 +33,7 @@ function peakOf(buf) {
 
 export function setEnabled(v) {
   enabled = !!v;
+  if (!enabled) { musicStop(0.4); previewStop(0.2); } else musicStart();
 }
 
 /** Starts fetching files (no gesture needed); decoding waits for the AudioContext. */
@@ -102,6 +103,7 @@ export function unlock() {
   unlocked = true;
   warmup();
   if (ctx.state === 'suspended') ctx.resume();
+  musicStart(); // the toggle was already on at load: it starts on the first touch
 }
 
 /**
@@ -246,6 +248,7 @@ function winSound(set, ace = false) {
   for (const m of meows) if (m.endsAt > now + start) m.g.gain.setTargetAtTime(0, now + start, 0.05);
   meows = [];
   play(set.file, 'win', { gain: set.gain, jitter: 0, gainJitter: 0.08, when: start });
+  duckMusic(start);
 }
 
 function aceSound() {
@@ -289,6 +292,9 @@ export const audition = {
   xOff,
   win: (set) => winSound(set, false),
   ace: (set) => winSound(set, true),
+  /** Starts a looping preview of a music set (the file must be preloaded); one preview at a time, never the game's own music. */
+  music: (set) => previewStart(set),
+  musicStop: () => previewStop(),
 };
 
 // Debug/test hook: which samples are decoded (name -> ms) and how many the game asked for.
@@ -297,7 +303,92 @@ window.__michisAudio = {
   get loaded() { return Object.fromEntries([...buffers].map(([k, b]) => [k, Math.round(b.duration * 1000)])); },
   get total() { return gameFiles.length; },
   get files() { return [...gameFiles]; },
+  get music() {
+    return {
+      file: music ? music.file : null, playing: !!music, loopStart: music ? music.src.loopStart : null, loopEnd: music ? music.src.loopEnd : null, gain: music ? music.g.gain.value : null,
+      preview: prev ? { file: prev.file, loop: prev.src.loop, loopStart: prev.src.loopStart, loopEnd: prev.src.loopEnd, duration: prev.src.buffer.duration } : null,
+    };
+  },
 };
+
+// ---- the background music (Settings: "Música de fondo", off by default) ----
+// One looping AudioBufferSourceNode behind a gain (no per-frame work), fading in over MUSIC.fade s. It plays across screens, is
+// faded out while the page is hidden and stops with Sonido or the toggle. With the toggle off its file is never fetched.
+// Each file is one period of exactly the set's `loop` s with MUSIC.pad s of its own continuation on both sides (scripts/build-sounds.sh).
+const MUSIC = { pad: 0.15, fade: 2, hidden: 0.5, duck: 0.5, duckIn: 0.15, duckHold: 2 };
+let musicOn = settings().music === true;
+let music = null; // {src, g, duck, file}: the game's music
+let prev = null; // {src, g, file}: the audition on /sonidos.html
+
+/** One looping source of a music file (already decoded), fading in; the nodes are the caller's to keep. */
+function loopNodes(buf, loop) {
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.loopStart = MUSIC.pad;
+  src.loopEnd = MUSIC.pad + loop;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(1, t + MUSIC.fade);
+  const duck = ctx.createGain(); // a light dip under the win jingle, apart from the fade
+  src.connect(g);
+  g.connect(duck);
+  duck.connect(master);
+  src.start(t, MUSIC.pad);
+  return { src, g, duck };
+}
+function fadeOut(r, fade) {
+  const t = ctx.currentTime;
+  r.g.gain.cancelScheduledValues(t);
+  r.g.gain.setValueAtTime(r.g.gain.value, t);
+  r.g.gain.linearRampToValueAtTime(0, t + fade);
+  r.src.stop(t + fade + 0.05);
+  r.src.onended = () => { r.src.disconnect(); r.g.disconnect(); if (r.duck) r.duck.disconnect(); };
+}
+
+function musicStart() {
+  const set = active.music;
+  if (!musicOn || music || !set.file || !enabled || !ctx || !unlocked || document.hidden || prev) return;
+  const buf = buffers.get(set.file);
+  if (!buf) { fetchFiles([set.file]); decode(set.file).then((b) => { if (b) musicStart(); }); return; }
+  music = { ...loopNodes(buf, set.loop), file: set.file };
+}
+function musicStop(fade = 0.5) {
+  const r = music;
+  if (!r) return;
+  music = null;
+  fadeOut(r, fade);
+}
+/** The Settings toggle (and the saved value at load). */
+export function setMusic(v) {
+  musicOn = !!v;
+  if (musicOn) musicStart(); else musicStop(0.5);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { musicStop(MUSIC.hidden); previewStop(MUSIC.hidden); } else musicStart(); });
+/** The win jingle starts `when` s from now: the music dips about 6 dB under it for a couple of seconds. */
+function duckMusic(when) {
+  if (!music) return;
+  const p = music.duck.gain; const t = ctx.currentTime + when;
+  p.cancelScheduledValues(ctx.currentTime);
+  p.setValueAtTime(p.value, t);
+  p.linearRampToValueAtTime(MUSIC.duck, t + MUSIC.duckIn);
+  p.setValueAtTime(MUSIC.duck, t + MUSIC.duckHold);
+  p.linearRampToValueAtTime(1, t + MUSIC.duckHold + 1);
+}
+
+function previewStart(set) {
+  previewStop(0.2);
+  const buf = set && set.file && buffers.get(set.file);
+  if (!buf || !enabled || !ctx || !unlocked) return;
+  prev = { ...loopNodes(buf, set.loop), file: set.file };
+}
+function previewStop(fade = 0.4) {
+  const r = prev;
+  if (!r) return;
+  prev = null;
+  fadeOut(r, fade);
+}
 
 export function haptic(pattern) {
   if (flags.haptics && settings().haptics && navigator.vibrate) try { navigator.vibrate(pattern); } catch { /* ignore */ }

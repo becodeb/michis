@@ -238,3 +238,34 @@ LP=3500 j win/e "$SRC/win/693357/preview.mp3" $WT 250 -24:0:1:260 -20:110:1:260 
 b streak/mallet "$SRC/win/373586/preview.mp3" 0 0.75 1.0 2 350 -24 "lowpass=f=6000"
 # boom: a soft low thud (Kenney drop_001 slowed down); the mid band keeps it audible on a phone speaker.
 b streak/boom "$KI/drop_001.ogg" 0 0.2 0.55 2 140 -24 "lowpass=f=1800"
+
+# ---------- background music (T35): six CC0 tracks from OpenGameArt as seamless loops, levelled by LUFS ----------
+# track <out> <in> <start s> <loop s> <crossfade s, 0 = the source already loops> <pad s> <target phone dB>
+track() {
+  local name=$1 in=$2 start=$3 len=$4 xf=$5 pad=$6 target=$7 one ext
+  one=$(mktemp --suffix=.wav); ext=$(mktemp --suffix=.wav)
+  if [ "$xf" = 0 ]; then
+    "$FFMPEG" -v error -y -i "$in" -af "atrim=start=$start:duration=$len,asetpts=PTS-STARTPTS" -ac 1 -ar 44100 "$one"
+  else
+    local fc="[0:a]atrim=start=$start:duration=$(awk -v l="$len" -v x="$xf" 'BEGIN{print l+x}'),asetpts=PTS-STARTPTS,asplit=2[a][b];"
+    fc+="[a]atrim=start=$xf,asetpts=PTS-STARTPTS,afade=t=out:st=$(awk -v l="$len" -v x="$xf" 'BEGIN{print l-x}'):d=$xf:curve=tri[body];"
+    fc+="[b]atrim=duration=$xf,asetpts=PTS-STARTPTS,afade=t=in:d=$xf:curve=tri,adelay=$(awk -v l="$len" -v x="$xf" 'BEGIN{printf "%d", (l-x)*1000}'):all=1[head];"
+    fc+="[body][head]amix=inputs=2:normalize=0:duration=longest,atrim=duration=$len"
+    "$FFMPEG" -v error -y -i "$in" -filter_complex "$fc" -ac 1 -ar 44100 "$one"
+  fi
+  # music is levelled by integrated loudness (LUFS): a whole track, not a one-shot
+  local lufs gain; lufs=$("$FFMPEG" -nostats -i "$one" -af ebur128 -f null - 2>&1 | awk '/I:/{v=$2} END{print v}')
+  gain=$(awk -v t="$target" -v i="$lufs" 'BEGIN{printf "%.2f", t-i}')
+  "$FFMPEG" -v error -y -stream_loop 2 -i "$one" -af "volume=${gain}dB" -ss "$(awk -v l="$len" -v p="$pad" 'BEGIN{print l-p}')" -t "$(awk -v l="$len" -v p="$pad" 'BEGIN{print l+2*p}')" -ac 1 -ar 44100 "$ext"
+  mkdir -p "$(dirname "$OUT/$name.mp3")"
+  "$FFMPEG" -v error -y -i "$ext" -af "alimiter=limit=0.89:attack=1:release=20:level=disabled" -ac 1 -ar 44100 -c:a libmp3lame -b:a 56k "$OUT/$name.mp3"
+  rm -f "$one" "$ext"
+  echo "$name: ${lufs} LUFS, gain ${gain} dB"
+}
+# track music/<id> <src under $SRC/music> <start> <loop s> <crossfade s> <pad> <target LUFS>; the game loops [pad, pad + loop]
+track music/a "$SRC/music/cozy_puzzle_in-game_2_bpm90_0.ogg" 0 128 0 0.15 -41     # MintoDog, loops by design
+track music/b "$SRC/music/cozy_puzzle_title_bpm95_0.ogg" 0 60.63 0 0.15 -41       # MintoDog, loops by design
+track music/c "$SRC/music/apple_cider.ogg" 0 190 4 0.15 -41                        # Zane Little, 4 s crossfade
+track music/d "$SRC/music/calm_track-loop.ogg" 0 249.2 0 0.15 -41                  # pmiller, loops by design
+track music/e "$SRC/music/menumusicloop-tiggo.ogg" 0 51.6 0 0.15 -41               # qubodup (tiggo), loops by design
+track music/f "$SRC/music/levelmusicloop-tigrun.ogg" 0 41.28 0 0.15 -41            # qubodup (tigrun), loops by design

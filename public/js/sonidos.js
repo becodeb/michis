@@ -3,7 +3,7 @@
 
 import { unlock, preload, audition, setEnabled } from './audio.js';
 import { STREAK_FILES } from './streak.js';
-import { CAT_SETS, X_SETS, WIN_SETS, DEFAULTS, chosen, saved, choose, clearChoice, filesOf, setOf } from './sound-sets.js';
+import { CAT_SETS, X_SETS, WIN_SETS, MUSIC_SETS, DEFAULTS, chosen, saved, choose, clearChoice, filesOf, setOf } from './sound-sets.js';
 
 setEnabled(true);
 const LEVEL = 6; // cats in the level the audition steps through
@@ -12,6 +12,7 @@ const KINDS = [
   { kind: 'cat', title: 'Gatos', sub: 'Cada michi suena más agudo y épico que el anterior; tocá Escuchar seis veces y el último es el que gana el nivel.', sets: CAT_SETS, word: 'gatos' },
   { kind: 'x', title: 'Cruces', sub: 'Suena muchas veces por nivel. Deslizá el dedo por la tira de cada una; la última cruz cierra la línea. Con melodía, cada cruz es la próxima nota de una frase suave; sin melodía, todas son la misma nota.', sets: X_SETS, word: 'cruces' },
   { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
+  { kind: 'music', title: 'Música de fondo', sub: 'Suena despacito si prendés Música de fondo en Ajustes. Tocá Escuchar para probarla y otra vez para pararla.', sets: MUSIC_SETS, word: 'música' },
 ];
 
 function el(tag, attrs = {}, ...kids) {
@@ -29,7 +30,8 @@ const xmark = () => svg('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" st
 const tick = () => svg('<path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>');
 
 let gesture = false;
-const everyFile = [...STREAK_FILES, ...KINDS.flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)))];
+// the music files (up to 1.7 MB) are fetched only when Escuchar is pressed on their card
+const everyFile = [...STREAK_FILES, ...KINDS.filter((k) => k.kind !== 'music').flatMap(({ kind, sets }) => sets.flatMap((s) => filesOf(kind, s)))];
 /** First touch anywhere: start audio and fetch every sample in the background. */
 function onGesture() {
   if (gesture) return;
@@ -102,6 +104,22 @@ function xStrip(set) {
   return strip;
 }
 
+// a music audition loops until it is stopped: one card at a time shows "Parar"
+let musicOn = null; // the button that is playing
+const musicLabel = (b, playing) => { b.querySelector('span:last-child').textContent = playing ? 'Parar' : 'Escuchar'; b.classList.toggle('on', playing); b.setAttribute('aria-pressed', String(playing)); };
+function musicBtn(set) {
+  const b = playBtn('Escuchar', async () => {
+    if (musicOn === b) { audition.musicStop(); musicLabel(b, false); musicOn = null; return; }
+    await ready(filesOf('music', set));
+    audition.music(set);
+    if (musicOn) musicLabel(musicOn, false);
+    musicOn = b;
+    musicLabel(b, true);
+  });
+  b.setAttribute('aria-pressed', 'false');
+  return b;
+}
+
 function card(kind, set) {
   const chip = el('span', { class: 'chip', hidden: true }, 'En el juego');
   const pick = el('button', { class: 'pick', type: 'button', 'aria-pressed': 'false' });
@@ -121,6 +139,8 @@ function card(kind, set) {
     }));
   } else if (kind === 'x') {
     root.append(playBtn('Una cruz', async () => { await ready([...filesOf('x', set), ...STREAK_FILES]); audition.x(set, melody); }), xStrip(set));
+  } else if (kind === 'music') {
+    root.append(musicBtn(set));
   } else {
     root.append(playBtn('Escuchar', async () => { await ready(filesOf('win', set)); audition.win(set); }),
       el('p', { class: 'melody' }, `Notas: ${set.notes.split('-').join(' → ')}`));

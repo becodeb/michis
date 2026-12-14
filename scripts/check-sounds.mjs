@@ -12,8 +12,9 @@ page.on('response', (r) => { const u = new URL(r.url()); if (/\.mp3$/.test(u.pat
 await page.addInitScript(() => {
   window.V = (p) => `/v/${document.querySelector('meta[name="build"]').content}${p}`;
   window.__starts = 0;
+  window.__longStarts = []; // buffer durations of every started source (a music loop is minutes long)
   const orig = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (...a) { window.__starts++; return orig.apply(this, a); };
+  AudioBufferSourceNode.prototype.start = function (...a) { window.__starts++; if (this.buffer && this.buffer.duration > 20) window.__longStarts.push(this.buffer.duration); return orig.apply(this, a); };
 });
 const ok = (name) => console.log('ok  ', name);
 
@@ -44,7 +45,7 @@ for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets (crosses a-r) return 200 and decode`);
-assert.equal(await page.locator('.set').count(), 4 + 18 + 5);
+assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6);
 assert.equal(await page.locator('.grid .set[data-kind=x]').count(), 18, 'every cross set (a-r) sits in the one grid');
 assert.ok(['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'].every((l) => expected.includes(`x/${l}-1.mp3`) && expected.includes(`x/${l}-off.mp3`)), 'the new sets are in the list that was fetched');
 assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Con melodía');
@@ -54,7 +55,7 @@ assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(),
   assert.ok(boxes.every((b) => b.l >= 0 && b.r <= 390), 'inside the phone width');
   assert.equal(new Set(boxes.map((b) => b.t)).size, 9, 'two cards per row: 9 rows for 18 sets');
 }
-assert.equal(await page.locator('.set.live').count(), 3);
+assert.equal(await page.locator('.set.live').count(), 4, 'cat, cross, win and music A');
 assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar A/);
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
 
@@ -433,7 +434,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/q-1.mp3') && files.includes('win/a.mp3'), files.join());
   assert.equal(hasFile(files, /ambient\//), false, 'nothing under ambient/ is fetched');
   assert.ok(![...sounds.keys()].some((f) => /ambient\//.test(f)), 'and no such request was made');
-  assert.equal(await page.evaluate(() => 'rain' in window.__michisAudio || 'music' in window.__michisAudio), false, 'no background hooks');
+  assert.equal(await page.evaluate(() => 'rain' in window.__michisAudio || window.__michisAudio.music.playing), false, 'no rain hook, no music');
   ok('a stored ambient "relax" is ignored: the level plays the Épico sets and fetches nothing under ambient/');
 }
 {
@@ -451,12 +452,12 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
 {
   // an explicit pick on /sonidos.html wins over the default; "Volver a los de siempre" gives the defaults back
   await page.goto(BASE + '/');
-  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.sounds', JSON.stringify({ rain: 'c', music: 'b', x: 'k' })); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.sounds', JSON.stringify({ rain: 'c', x: 'k' })); });
   await page.goto(BASE + '/sonidos.html');
   await page.waitForSelector('.set');
-  assert.equal(await page.locator('.set').count(), 4 + 18 + 5, 'only cat, cross and win sections');
-  assert.equal(await page.locator('.set[data-kind=rain], .set[data-kind=music]').count(), 0, 'no Fondo or Música section');
-  assert.match(await page.textContent('#summary'), /gatos G, cruces K, ganar A/, 'old rain/music fields are ignored');
+  assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6, 'cat, cross, win and music sections');
+  assert.equal(await page.locator('.set[data-kind=rain]').count(), 0, 'no Fondo section');
+  assert.match(await page.textContent('#summary'), /gatos G, cruces K, ganar A/, 'old rain fields are ignored');
   assert.ok(!(await page.textContent('#summary')).includes('ambiente'), 'the summary has no ambient');
   await page.click('#reset');
   assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), null);
@@ -470,6 +471,100 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   ok('a /sonidos.html pick wins over the default; reset returns to cat G, cross Q, win A; no Fondo/Música sections');
 }
 
+{
+  // the background music (T35): off by default, a toggle in Settings, one loop across screens, previews on /sonidos.html
+  const music = () => page.evaluate(() => window.__michisAudio.music);
+  const longStarts = () => page.evaluate(() => window.__longStarts.slice());
+  const musicToggle = () => page.locator('.sheet label.toggle', { hasText: 'Música de fondo' }).locator('input');
+  const openHome = async (settings) => {
+    await page.goto(BASE + '/');
+    await page.evaluate((st) => { const keep = localStorage.getItem('michis.sounds'); localStorage.clear(); if (keep) localStorage.setItem('michis.sounds', keep); localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: 1, best: {} }, settings: st })); }, settings);
+    await page.reload();
+    await page.waitForSelector('.home');
+  };
+  // toggle off (the default): no music file is fetched, in a level either
+  sounds.clear();
+  await openWith(1);
+  await page.waitForTimeout(800);
+  assert.equal((await music()).playing, false);
+  assert.ok(![...sounds.keys()].some((f) => /^sounds\/music\//.test(f)), 'no file under music/ with the toggle off');
+  assert.equal(hasFile(await audioFiles(), /^music\//), false);
+  ok('Música de fondo off: nothing under music/ is fetched');
+
+  // on from Settings: it starts right away, looping [0.15, 128.15]; off stops it
+  await openHome({});
+  await page.click('.gear');
+  await page.waitForSelector('.sheet label.toggle');
+  assert.equal(await musicToggle().isChecked(), false, 'off by default');
+  await musicToggle().evaluate((el) => el.click());
+  await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
+  let m = await music();
+  assert.equal(m.file, 'music/a.mp3');
+  assert.ok(Math.abs(m.loopStart - 0.15) < 1e-6 && Math.abs(m.loopEnd - 128.15) < 1e-6, `loops [0.15, 128.15]: ${m.loopStart}-${m.loopEnd}`);
+  assert.equal(sounds.get('sounds/music/a.mp3'), 200);
+  await musicToggle().evaluate((el) => el.click());
+  await page.waitForFunction(() => !window.__michisAudio.music.playing, null, { timeout: 3000 });
+  ok('Settings: the toggle starts music/a.mp3 looping [0.15, 128.15] and stops it');
+
+  // on, then a level: the same source keeps playing (not restarted)
+  await musicToggle().evaluate((el) => el.click());
+  await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
+  const before = (await longStarts()).length;
+  await page.mouse.click(200, 60); await page.waitForTimeout(500);
+  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.waitForSelector('.board');
+  await page.waitForTimeout(800);
+  assert.equal((await music()).playing, true, 'still playing in the level');
+  assert.equal((await longStarts()).length, before, 'no new music source was started by the navigation');
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForSelector('.home');
+  assert.equal((await longStarts()).length, before, 'nor when going back home');
+  ok('the music keeps playing (same source) from home into a level and back');
+
+  // Sonido off stops it
+  await page.evaluate(async () => (await import(V('/js/storage.js'))).setSetting('sound', false));
+  await page.waitForFunction(() => !window.__michisAudio.music.playing, null, { timeout: 3000 });
+  ok('Sonido off stops the music');
+
+  // after a reload with the toggle on it starts on the first touch
+  await openHome({ music: true });
+  assert.equal((await music()).playing, false, 'nothing before the first touch');
+  await page.mouse.click(200, 400);
+  await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
+  ok('with the toggle saved on, the music starts on the first touch');
+
+  // /sonidos.html: Escuchar on C previews music/c.mp3, again stops it; the pick E plus the toggle plays music/e.mp3 in the game
+  await page.goto(BASE + '/');
+  await page.evaluate(() => { localStorage.clear(); });
+  await page.goto(BASE + '/sonidos.html');
+  await page.waitForSelector('.set');
+  sounds.clear();
+  assert.equal(await page.locator('.set[data-kind=music]').count(), 6, 'six music cards');
+  assert.match(await page.textContent('#summary'), /música A/);
+  await page.mouse.click(200, 30);
+  await page.waitForTimeout(1500);
+  assert.ok(![...sounds.keys()].some((f) => /music\//.test(f)), 'no music file is fetched before Escuchar');
+  const btnC = page.locator('.set[data-kind=music][data-set=c] .play');
+  await btnC.click();
+  await page.waitForFunction(() => window.__michisAudio.music.preview, null, { timeout: 20000 });
+  const pv = (await music()).preview;
+  assert.equal(pv.file, 'music/c.mp3');
+  assert.ok(pv.loop && Math.abs(pv.loopStart - 0.15) < 1e-6 && Math.abs(pv.loopEnd - 190.15) < 1e-6, 'loops [0.15, 190.15]');
+  assert.equal((await btnC.textContent()).trim(), 'Parar');
+  assert.equal((await music()).playing, false, 'a preview is not the game\'s music');
+  await btnC.click();
+  await page.waitForFunction(() => !window.__michisAudio.music.preview, null, { timeout: 3000 });
+  assert.equal((await btnC.textContent()).trim(), 'Escuchar');
+  ok('sonidos: Escuchar on C plays music/c.mp3 looping, a second press stops it, nothing fetched before');
+  await page.locator('.set[data-kind=music][data-set=e] .pick').click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('michis.sounds')).music), 'e');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1') || '{}').settings?.music ?? false), false, 'choosing a set does not turn the music on');
+  await openHome({ music: true });
+  await page.mouse.click(200, 400);
+  await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
+  assert.equal((await music()).file, 'music/e.mp3');
+  ok('"Probar en el juego" on E plus the toggle plays music/e.mp3');
+}
 assert.deepEqual(errors, [], 'console errors');
 assert.deepEqual(bad, [], 'failed requests');
 console.log('all good');

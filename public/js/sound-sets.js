@@ -1,6 +1,6 @@
 // The sound proposals as data, shared by the game (audio.js) and the audition page (sonidos.html).
 // Files live under public/sounds/ and are produced by scripts/build-sounds.sh from CC0 recordings (see sounds/CREDITS.md).
-// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, xMelody?}
+// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, music, xMelody?}
 // (`xMelody: false` = crosses without the hanging phrase; absent = with it). A kind that was not picked plays its default (DEFAULTS).
 
 const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 1}`);
@@ -48,11 +48,23 @@ export const WIN_SETS = [
   { id: 'e', name: 'Glockenspiel', note: 'Campanitas que suben.', notes: 'sol-si-re-sol', file: 'win/e.mp3', gain: 1 },
 ];
 
+// The background music (Settings: "Música de fondo", off by default). Every file is one seamless period of exactly `loop` s with
+// 0.15 s of its own continuation on each side (scripts/build-sounds.sh `track`), so the game loops [0.15, 0.15 + loop].
+// All CC0 from OpenGameArt (see sounds/CREDITS.md). Choosing one on /sonidos.html does not turn the music on.
+export const MUSIC_SETS = [
+  { id: 'a', name: 'Cozy Puzzle (juego)', note: 'Tranquila, de piano y vientos.', file: 'music/a.mp3', loop: 128 },
+  { id: 'b', name: 'Cozy Puzzle (título)', note: 'Cálida y un poco más animada.', file: 'music/b.mp3', loop: 60.63 },
+  { id: 'c', name: 'Apple Cider', note: 'Suave y acogedora, de ritmo lento.', file: 'music/c.mp3', loop: 190 },
+  { id: 'd', name: 'Calm Track', note: 'Calma y larga, para no cansarse.', file: 'music/d.mp3', loop: 249.2 },
+  { id: 'e', name: 'Menú tierno', note: 'Tierna, estilo videojuego de pueblo.', file: 'music/e.mp3', loop: 51.6 },
+  { id: 'f', name: 'Loop simple', note: 'Cortita y simple, de fondo.', file: 'music/f.mp3', loop: 41.28 },
+];
+
 /** What the game plays unless this device picked its own set on /sonidos.html. */
-export const DEFAULTS = { cat: 'g', x: 'q', win: 'a' };
+export const DEFAULTS = { cat: 'g', x: 'q', win: 'a', music: 'a' };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
-const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS };
+const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS, music: MUSIC_SETS };
 
 /** What this device chose on /sonidos.html (only known ids; missing or unknown ones fall back to the default). */
 export function chosen() {
@@ -97,5 +109,5 @@ export function filesOf(kind, set) {
 /** The sets in use on this device. */
 export function activeSets() {
   const c = chosen();
-  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), melody: c.xMelody };
+  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), music: setOf('music', c.music), melody: c.xMelody };
 }

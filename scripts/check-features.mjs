@@ -34,6 +34,19 @@ try {
   await page.click('.gear'); await page.waitForSelector('.seg');
   await page.click('.seg >> text=Automático');
   check('back to Automático returns to light', (await themeOf()) === 'light');
+
+  // background music: a toggle after Vibración, off by default, saved
+  const musicIn = () => page.locator('.sheet label.toggle', { hasText: 'Música de fondo' }).locator('input');
+  const labels0 = await page.locator('.sheet label.toggle > span:first-child').allTextContents();
+  check('Música de fondo comes right after Vibración', labels0.indexOf('Música de fondo') === labels0.indexOf('Vibración') + 1, labels0.join(','));
+  check('Música de fondo is off by default', !(await musicIn().isChecked()));
+  await musicIn().evaluate((el) => el.click());
+  check('turning it on is saved', (await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).settings.music)) === true);
+  await page.reload(); await page.waitForSelector('.home');
+  await page.click('.gear'); await page.waitForSelector('.seg');
+  check('Música de fondo persists after reload', await musicIn().isChecked());
+  await musicIn().evaluate((el) => el.click());
+  check('turning it off is saved', (await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).settings.music)) === false);
   await page.mouse.click(200, 60); await page.waitForTimeout(400);
 
   // teaching hint: overlay + bubble + ghost move; "Hacerlo" is one undo step; doing the move resolves it

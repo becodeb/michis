@@ -1,7 +1,7 @@
 // Settings bottom sheet.
 import { h, openSheet, toggleRow, toast, btn } from '../ui.js';
 import * as store from '../storage.js';
-import { setEnabled, sfx } from '../audio.js';
+import { setEnabled, sfx, unlock } from '../audio.js';
 import * as api from '../api.js';
 import { applyTheme } from '../theme.js';
 import { diagnostic } from '../telemetry.js';
@@ -37,6 +37,7 @@ export function openSettings() {
   root.append(
     toggleRow('Sonido', s.sound, (v) => { store.setSetting('sound', v); setEnabled(v); if (v) sfx.cat(); }),
     toggleRow('Vibración', s.haptics, (v) => store.setSetting('haptics', v)),
+    toggleRow('Música de fondo', s.music === true, (v) => { unlock(); store.setSetting('music', v); }), // the tap is a gesture: it may start right away
     toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v)),
     toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v)),
   );

@@ -4,7 +4,7 @@ import { initTheme } from './theme.js';
 import { startIdleLife, warmCrosses } from './board.js';
 import * as store from './storage.js';
 import { loadLevels, levelByNumber, dailyLevel, todayStr, fmtTime, campaignCount } from './levels.js';
-import { setEnabled, unlock, warmup, soundsSettled } from './audio.js';
+import { setEnabled, setMusic, unlock, warmup, soundsSettled } from './audio.js';
 import { h, openSheet, btn } from './ui.js';
 import { go, pending } from './nav.js';
 import * as api from './api.js';
@@ -21,8 +21,9 @@ let current = null;
 
 // settings drive audio and haptics globally
 setEnabled(store.settings().sound);
+setMusic(store.settings().music);
 initTheme();
-store.subscribe((d) => setEnabled(d.settings.sound));
+store.subscribe((d) => { setEnabled(d.settings.sound); setMusic(d.settings.music); });
 
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { once: false, passive: true });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
