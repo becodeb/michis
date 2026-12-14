@@ -125,13 +125,17 @@ test('/diag serves diag.html, templated and never cached', async () => {
   assert.equal(r.headers['cache-control'], 'no-cache');
 });
 
-test('/v/<key>/ serves current files as immutable, whatever the key', async () => {
-  const a = await rawGet(S.port, '/v/xyz/app.js');
+test('/v/<BUILD>/ serves current files as immutable; another key still serves them but never cached', async () => {
+  const b = (await rawGet(S.port, '/api/build')).body.match(/"build":"([^"]+)"/)[1];
+  const a = await rawGet(S.port, `/v/${b}/app.js`);
   assert.equal(a.status, 200); assert.match(a.headers['content-type'], /javascript/);
   assert.equal(a.headers['cache-control'], 'public, max-age=31536000, immutable');
   assert.ok(a.body.startsWith('console.log(1);'));
-  const j = await rawGet(S.port, '/v/old123/levels/x.json');
+  const j = await rawGet(S.port, `/v/${b}/levels/x.json`);
   assert.equal(j.status, 200); assert.equal(j.headers['cache-control'], 'public, max-age=31536000, immutable');
+  // during a deploy the old container answers for the new build: a CDN must not keep those bytes
+  const f = await rawGet(S.port, '/v/old123/app.js');
+  assert.equal(f.status, 200); assert.equal(f.headers['cache-control'], 'no-store');
   assert.equal((await rawGet(S.port, '/v/xyz/nope.js')).status, 404);
   const t = await rawGet(S.port, '/v/xyz/../../secret.txt');
   assert.ok(!t.body.includes('TOPSECRET'));

@@ -436,11 +436,15 @@ const NO_CACHE = new Set(['index.html', 'sonidos.html', 'diag.html', 'sw.js', 'm
 const TEMPLATED = new Set(['index.html', 'sonidos.html', 'diag.html', 'sw.js']); // %BUILD% is replaced in these
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
+let VERSION = '0.0.0'; // package.json is the source of truth; scripts/bump-version.mjs raises it
+try { VERSION = String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || VERSION); } catch { /* keep the default */ }
 // BUILD identifies the shipped files: a hash over every path and content under PUBLIC_DIR.
+// The version is in it too, so a version bump always gets new URLs (a URL a CDN cached wrongly is left behind with it).
 // Static URLs live under /v/<BUILD>/ so a CDN can cache them forever and every deploy gets new URLs.
 let newest = 0; // newest mtime under PUBLIC_DIR: Coolify clones on every deploy, so this is when the files were deployed
 function computeBuild() {
   const h = crypto.createHash('sha1');
+  h.update(`version:${VERSION}\0`);
   const walk = (dir) => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const full = path.join(dir, ent.name);
@@ -452,8 +456,6 @@ function computeBuild() {
   return h.digest('hex').slice(0, 10);
 }
 const BUILD = computeBuild();
-let VERSION = '0.0.0'; // package.json is the source of truth; scripts/bump-version.mjs raises it
-try { VERSION = String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || VERSION); } catch { /* keep the default */ }
 const BUILD_TIME = new Date(newest || Date.now()).toISOString();
 const gzCache = new Map();
 
@@ -470,8 +472,11 @@ function serveStatic(req, res, pathname) {
   if (rel === '/diag') rel = '/diag.html'; // the on-device benchmark (not linked from the game)
   // /v/<anything>/<path> serves the current PUBLIC_DIR/<path>; the segment is only a cache key
   let versioned = false;
-  const vm = /^\/v\/[^/]+\/(.+)$/.exec(rel);
-  if (vm) { versioned = true; rel = vm[1]; }
+  // A URL of another build is still served (a tab open across a deploy keeps loading), but never cached: while Coolify swaps
+  // containers the old one answers requests for the new build, and a CDN must not keep its old files under the new URLs.
+  let foreign = false;
+  const vm = /^\/v\/([^/]+)\/(.+)$/.exec(rel);
+  if (vm) { versioned = true; foreign = vm[1] !== BUILD; rel = vm[2]; }
   let file = path.resolve(PUBLIC_DIR, '.' + path.sep + rel);
   if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) return sendJson(res, 403, { error: 'forbidden' });
   let st = null;
@@ -491,6 +496,7 @@ function serveStatic(req, res, pathname) {
   };
   const templated = TEMPLATED.has(base);
   if (versioned && templated) headers['cache-control'] = IMMUTABLE;
+  if (foreign) headers['cache-control'] = 'no-store';
   const gz = COMPRESSIBLE.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   let body;
   try {
