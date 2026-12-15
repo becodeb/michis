@@ -382,6 +382,27 @@ html[data-theme='dark'] .skin .new-tag { color: var(--ink); }
 .member .name small { display: block; font-size: 13px; color: var(--muted); }
 .member .val { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 18px; text-align: right; }
 .member .val small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); }
+/* today's ranking among friends (js/daily-rank-view.js): the win sheet block, the friends screen and the home line */
+.rank-block { margin-top: 14px; min-height: 176px; }
+.rank-title { margin: 0 0 4px; text-align: center; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.rank-head { margin: 0 0 8px; text-align: center; font-size: 18px; font-weight: 600; line-height: 1.25; }
+.rank-wait { margin: 18px 0; text-align: center; color: var(--muted); font-size: 16px; }
+.rank-crown { width: 22px; height: 22px; color: #f0b429; vertical-align: -4px; margin-left: 6px; }
+.rank-list .member { padding: 4px 10px; gap: 10px; border-radius: 14px; }
+.rank-list .member + .member { margin-top: 4px; }
+.rank-list .avatar { width: 32px; height: 32px; border-radius: 10px; }
+.rank-list .name { font-size: 16px; }
+.rank-list .val { font-size: 16px; }
+.rank-list .rank { width: 24px; display: grid; place-items: center; font-weight: 600; }
+.rank-list .rank .rank-crown { width: 20px; height: 20px; margin: 0; vertical-align: 0; }
+.rank-beat { margin: 8px 0 0; font-size: 17px; }
+.rank-friends { margin-bottom: 16px; }
+.rank-friends .rank-head { font-size: 16px; color: var(--muted); font-weight: 500; }
+.daily-line { display: block; width: 100%; font-size: 14px; font-weight: 500; color: var(--muted); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.daily-line.invite { color: var(--plum); font-weight: 600; }
+.btn.sec.has-line { flex-wrap: wrap; row-gap: 0; padding-top: 8px; padding-bottom: 8px; }
+.btn.sec.has-line .daily-line { order: 3; margin-top: -2px; }
+.btn.sec.has-invite { box-shadow: inset 0 0 0 2px rgba(255, 201, 74, 0.9), var(--btn-shadow); background: var(--hl); }
 .row-between { display: flex; gap: 10px; }
 .row-between > * { flex: 1; }
 

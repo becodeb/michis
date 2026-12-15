@@ -1,0 +1,42 @@
+// Render of today's ranking (logic in js/daily-rank.js): the compact list of the win sheet and the friends screen.
+import { h } from './ui.js';
+import { catEl, iconEl, SKINS } from './art.js';
+import { visibleRows, mss, headline } from './daily-rank.js';
+
+const avatar = (m) => h('div', { class: 'avatar' }, catEl(SKINS.some((s) => s.id === m.catSkin) ? m.catSkin : 'naranja', 'normal'));
+
+/** Up to three rows (plus mine when further down): position, small cat, name, time. */
+export function rankList(rows, max = 3) {
+  const list = h('div', { class: 'rank-list' });
+  for (const r of visibleRows(rows, max)) {
+    list.append(h('div', { class: `member rank-row${r.isMe ? ' me' : ''}` },
+      h('span', { class: 'rank' }, r.pos === 1 ? iconEl('crown', 'rank-crown') : r.pos),
+      avatar(r),
+      h('div', { class: 'name' }, r.name + (r.isMe ? ' (vos)' : '')),
+      h('div', { class: 'val' }, mss(r.ms))));
+  }
+  return list;
+}
+
+/**
+ * The "Hoy entre amigos" block of the daily win sheet. It reserves its height up front, so the update that follows the
+ * network never moves what is below it much. `show({ rows, beaten })` fills it in place; `placeholder()` is the neutral line.
+ */
+export function dailyBlock() {
+  const body = h('div', { class: 'rank-body' });
+  const el = h('div', { class: 'rank-block' }, h('p', { class: 'rank-title' }, 'Hoy entre amigos'), body);
+  return {
+    el,
+    placeholder() { body.replaceChildren(h('p', { class: 'rank-wait' }, 'Mirando cómo les fue a tus amigos…')); },
+    show({ rows, beaten = null }) {
+      const me = rows.find((r) => r.isMe);
+      const text = headline(rows);
+      if (!text) { body.replaceChildren(); return; }
+      body.replaceChildren(
+        h('p', { class: 'rank-head' }, text, me && me.pos === 1 && rows.length > 1 ? iconEl('crown', 'rank-crown') : null),
+        rankList(rows),
+        beaten ? h('p', { class: 'who rank-beat' }, `¡Le ganaste a ${beaten}!`) : null);
+    },
+    remove() { el.remove(); },
+  };
+}

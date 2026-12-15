@@ -12,6 +12,8 @@ import { burst } from '../fx.js';
 import { sfx } from '../audio.js';
 import { go, back } from '../nav.js';
 import * as tele from '../telemetry.js';
+import { rankToday, beatenBy, cacheFor } from '../daily-rank.js';
+import { dailyBlock } from '../daily-rank-view.js';
 
 const SAVE_MS = 400;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -145,20 +147,21 @@ export function gameScreen(opts) {
     const hints = board.hints;
     store.dropBoard(key);
     let res;
+    let posted = null; // the daily time on its way to the server (the friends block waits for it, never the sheet)
     if (daily) {
       const prev = store.get().daily[opts.date] || null;
       store.recordDaily(opts.date, ms, hints);
-      if (store.get().player) api.postDaily(opts.date, ms, hints).catch(() => {});
+      if (store.get().player) posted = api.postDaily(opts.date, ms, hints).catch(() => {});
       res = { prev, advanced: false, newSkin: null, milestone: null, streak: store.touchStreak(todayStr()) };
     } else {
       res = recordSolve(num, ms, hints);
     }
     api.syncProfile();
     await board.celebrate();
-    showWin({ ms, hints, ...res });
+    showWin({ ms, hints, posted, ...res });
   }
 
-  function showWin({ ms, hints, prev, advanced, newSkin, milestone, streak }) {
+  function showWin({ ms, hints, posted, prev, advanced, newSkin, milestone, streak }) {
     const best = prev ? Math.min(prev.ms, ms) : ms;
     const root = h('div', null,
       h('h2', null, '¡Resuelto!', hints === 0 ? iconEl('crown', 'crown-big') : null));
@@ -211,6 +214,8 @@ export function gameScreen(opts) {
           h('span', { class: 'meter' }, h('i', { style: `width:${Math.max(4, Math.round(t.ratio * 100))}%` })))));
     }
 
+    if (daily && store.get().player) attachDailyBlock(root, prev, posted);
+
     const actions = h('div', { class: 'actions' });
     if (daily) {
       actions.append(btn('Compartir resultado', 'primary', () => {
@@ -231,6 +236,39 @@ export function gameScreen(opts) {
     const sheet = openSheet(root, { dismissible: false });
     tele.winSheet();
     if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);
+  }
+
+  /**
+   * "Hoy entre amigos" in the daily win sheet. It renders at once from the cached friends merged with my fresh local time (or a
+   * neutral line without a cache); the network only updates it in place afterwards, and a slow answer (4 s) keeps the cached view.
+   */
+  function attachDailyBlock(root, prev, posted) {
+    const date = opts.date;
+    const player = store.get().player;
+    const cached = cacheFor(store.get().friends, date);
+    if (cached && !cached.friends.length) return;
+    const build = (data) => {
+      const me = { id: player.id, name: player.name, catSkin: store.get().skin, daily: null };
+      const after = rankToday(me, data.friends, store.get().daily[date]);
+      return { rows: after, beaten: beatenBy(rankToday(me, data.friends, prev), after) };
+    };
+    const block = dailyBlock();
+    root.append(block.el);
+    if (cached) block.show(build(cached)); else block.placeholder();
+    (async () => {
+      let data = null;
+      try {
+        data = await Promise.race([
+          Promise.resolve(posted).then(() => api.getFriends(date)),
+          new Promise((r) => setTimeout(() => r(null), 4000)),
+        ]);
+      } catch { /* offline: keep the cached view */ }
+      if (!block.el.isConnected) return;
+      if (data) {
+        store.setFriends({ ...data, date });
+        if (data.friends.length) block.show(build(data)); else block.remove();
+      } else if (!cached) block.remove();
+    })();
   }
 
   return {

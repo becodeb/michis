@@ -11,6 +11,7 @@ import { go } from '../nav.js';
 import { burst } from '../fx.js';
 import { openSettings } from './settings.js';
 import { installPill, maybeAutoOpen } from '../install.js';
+import { rankToday, homeLine, cacheFor } from '../daily-rank.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -87,13 +88,28 @@ export function homeScreen() {
     if (n.passed) burst(nudge.getBoundingClientRect(), 24);
   };
   showNudge(store.get().nudge);
-  computeNudge().then(showNudge).catch(() => {});
+
+  // the second line of the daily button comes from the cached friends at once; the fetch the nudge already makes updates it in place
+  const dailyLine = h('span', { class: 'daily-line', hidden: true });
+  const paintDaily = () => {
+    const d = store.get();
+    const c = d.player ? cacheFor(d.friends, today) : null;
+    const me = d.player ? { id: d.player.id, name: d.player.name, catSkin: d.skin, daily: null } : null;
+    const line = c && c.friends.length ? homeLine(rankToday(me, c.friends, d.daily[today])) : null;
+    dailyLine.hidden = !line;
+    dailyLine.textContent = line ? line.text : '';
+    dailyLine.classList.toggle('invite', !!(line && line.invite));
+    dailyBtn.classList.toggle('has-line', !!line);
+    dailyBtn.classList.toggle('has-invite', !!(line && line.invite));
+  };
+  computeNudge().then((n) => { showNudge(n); if (!dead) paintDaily(); }).catch(() => {});
 
   const dailyBtn = h('button', { class: 'btn sec', type: 'button', onclick: () => { sfx.button(); go('#/daily'); } },
-    h('span', null, 'Desafío del día'), doneToday ? h('span', { class: 'badge done' }, iconEl('check')) : null);
+    h('span', null, 'Desafío del día'), doneToday ? h('span', { class: 'badge done' }, iconEl('check')) : null, dailyLine);
   const friendsBtn = h('button', { class: 'btn sec', type: 'button', onclick: () => { sfx.button(); go('#/friends'); } },
     h('span', null, 'Amigos'), iconEl('friends'));
 
+  paintDaily();
   const el = h('main', { class: 'screen home' },
     installPill(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
@@ -121,7 +137,7 @@ async function computeNudge() {
   const d = store.get();
   if (!d.player) return null;
   let data;
-  try { data = await api.getFriends(todayStr()); store.setFriends(data); } catch { return d.nudge; }
+  try { data = await api.getFriends(todayStr()); store.setFriends({ ...data, date: todayStr() }); } catch { return d.nudge; }
   const mine = Math.max(store.levelsDone(), data.me.levelsDone);
   const friends = data.friends;
   const better = friends.filter((f) => f.levelsDone > mine).sort((a, b) => a.levelsDone - b.levelsDone)[0];

@@ -7,6 +7,8 @@ import * as api from '../api.js';
 import { todayStr, fmtTime } from '../levels.js';
 import { sfx } from '../audio.js';
 import { go, back, pending } from '../nav.js';
+import { rankToday, cacheFor } from '../daily-rank.js';
+import { rankList } from '../daily-rank-view.js';
 
 const topbar = (title, backTo, sub) => h('header', { class: 'topbar' },
   h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => back(backTo) }, iconEl('back')),
@@ -81,8 +83,9 @@ export function friendsScreen() {
       if (mine) await api.postDaily(today, mine.ms, mine.hints).catch(() => {});
       const data = await api.getFriends(today);
       if (dead) return;
-      store.setFriends(data);
-      draw(data, false);
+      const fresh = { ...data, date: today };
+      store.setFriends(fresh);
+      draw(fresh, false);
     } catch (e) {
       if (dead) return;
       const cached = store.get().friends;
@@ -102,6 +105,11 @@ export function friendsScreen() {
       body.append(h('div', { class: 'empty' }, catEl(store.get().skin, 'normal', 'live'),
         h('p', null, 'Todavía no tenés amigos. Mandales tu link para jugar juntos.')));
     } else {
+      // today's ranking, same component and order as the daily win sheet; only when somebody has a time today
+      const today = todayStr();
+      const c = cacheFor(data, today);
+      const ranked = c ? rankToday({ id: meId, name: data.me.name, catSkin: store.get().skin, daily: null }, c.friends, store.get().daily[today]) : [];
+      if (ranked.length) body.append(h('div', { class: 'rank-friends' }, h('p', { class: 'rank-title' }, 'Hoy'), rankList(ranked)));
       const rows = h('div', { class: 'friend-list' });
       for (const m of all) rows.append(row(m, m.id === meId));
       body.append(rows);
