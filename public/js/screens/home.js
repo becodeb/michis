@@ -61,7 +61,11 @@ export function homeScreen() {
   const size = h('p', { class: 'board-hint' }, ' ');
   const setSize = () => { const n = sizeHint(num); size.textContent = n ? `Tablero ${n}×${n}` : ' '; };
   setSize();
-  levelByNumber(num).then((lv) => { if (!dead) size.textContent = `Tablero ${lv.n}×${lv.n}`; }).catch(() => {});
+  levelByNumber(num).then((lv) => {
+    if (dead) return;
+    size.textContent = `Tablero ${lv.n}×${lv.n}`;
+    if (lv.hard) size.append(' · ', h('span', { class: `hard-tag h${lv.hard}` }, 'Próximo: ', lv.hard === 2 ? 'Muy difícil' : 'Difícil'));
+  }).catch(() => {});
 
   const streakRow = streak.cur > 0
     ? h('div', { class: 'streak' },

@@ -128,3 +128,38 @@ test('every level of every pack is structurally valid and unique across packs', 
 test('every level is unique-solution and logic-solvable', () => {
   for (const l of [...campaign, ...endless, ...daily]) checkLogic(l);
 });
+
+// ---- T37: the endless curve ----
+test('the campaign file is exactly what the players already have (progress lives in those boards)', async () => {
+  const { createHash } = await import('node:crypto');
+  const sum = createHash('sha256').update(readFileSync(join(dir, 'campaign.json'))).digest('hex');
+  assert.equal(sum, '8fd4faa7187b87ec411e314bded83cf5cc0df97401e8d329c11c1669212bf2fe');
+});
+
+test('endless curve: every 5th level is hard, every 25th very hard, no other level is marked', () => {
+  endless.forEach((l, i) => {
+    const num = i + 1;
+    const want = num % 25 === 0 ? 2 : num % 5 === 0 ? 1 : undefined;
+    assert.equal(l.hard, want, `${l.id} hard flag`);
+  });
+  assert.equal(endless.filter((l) => l.hard === 1).length, Math.floor(endless.length / 5) - Math.floor(endless.length / 25));
+  assert.equal(endless.filter((l) => l.hard === 2).length, Math.floor(endless.length / 25));
+  for (const l of [...campaign, ...daily]) assert.equal(l.hard, undefined, `${l.id} is not an endless level`);
+});
+
+test('endless curve: no valley after the campaign (band medians >= 6, hard ones harder than the rest)', () => {
+  const median = (a) => { const d = a.map((l) => l.difficulty).sort((x, y) => x - y); return d[d.length >> 1]; };
+  for (const [lo, hi] of [[61, 100], [101, 200], [201, 400], [401, 700], [701, 100000]]) {
+    const band = endless.slice(Math.max(0, lo - 61), hi - 60);
+    if (band.length) assert.ok(median(band) >= 6, `levels ${lo}-${hi} median ${median(band)}`);
+  }
+  assert.ok(median(endless.slice(0, 20)) >= 6.5 - 0.6, 'starts where the campaign ends');
+  const hard = endless.filter((l) => l.hard);
+  const rest = endless.filter((l) => !l.hard);
+  assert.ok(Math.min(...hard.map((l) => l.difficulty)) >= 8, 'hard levels are hard');
+  assert.ok(median(hard) > median(rest) + 1, 'and clearly above the rest');
+  const very = endless.filter((l) => l.hard === 2);
+  assert.ok(median(very) >= median(endless.filter((l) => l.hard === 1)), 'very hard is at least as hard as hard');
+  // the breather of each block of five is never under 5.5
+  endless.forEach((l, i) => { if (i % 5 === 3) assert.ok(l.difficulty >= 5.5, `${l.id} breather ${l.difficulty}`); });
+});

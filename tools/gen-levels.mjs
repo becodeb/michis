@@ -1,7 +1,9 @@
 // Deterministic level generator.
-// node tools/gen-levels.mjs [--seed 1] [--endless 2000] [--jobs N] [--pools DIR]  (generate shards + build)
+// node tools/gen-levels.mjs [--seed 1] [--endless 1000] [--jobs N] [--pools DIR]  (generate shards + build)
 // node tools/gen-levels.mjs build --pools DIR   (rebuild from existing shards)
-// daily.json is not regenerated; it is only read to avoid duplicates.
+// daily.json is not regenerated; it is only read to avoid duplicates. campaign.json is not rewritten either (its boards are
+// kept and never reused by the endless levels) unless --new-campaign is given: the player's progress lives in those boards.
+// The endless levels follow a difficulty curve in blocks of 5 (see pickEndless); the hard ones carry `hard: 1` (`2` = very hard).
 import { writeFileSync, readFileSync, readdirSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { cpus, tmpdir } from 'node:os';
@@ -198,24 +200,28 @@ const CAMPAIGN = [
 ];
 
 /** Shard plan for a run: [{n, count, seed}], sized from the endless length. */
-export function shardPlan(seed, endless) {
+export function shardPlan(seed, endless, { campaign = false } = {}) {
   const need9 = Math.round(endless * 0.4);
   const need10 = endless - need9;
   const plan = [];
   const add = (n, total, per) => {
     for (let s = 0, left = total; left > 0; s++, left -= per) plan.push({ n, count: Math.min(per, left), seed: seed * 100003 + n * 1009 + s });
   };
-  add(5, 80, 80);
-  add(6, 600, 300);
-  add(7, 800, 400);
-  add(8, 800, 400);
-  add(9, Math.ceil(need9 * 1.9) + 60, 150);
-  add(10, Math.ceil(need10 * 1.9), 110);
+  if (campaign) {
+    add(5, 80, 80);
+    add(6, 600, 300);
+    add(7, 800, 400);
+    add(8, 800, 400);
+  }
+  // The hard levels come from the top 8% (very hard: top 2%) of each size's pool, so the pools are big: about 3.7 candidates
+  // per 9x9 level and 3.7 per 10x10 level leave the tail a 1.5x headroom over what the curve asks for.
+  add(9, Math.ceil(need9 * 3.8), 150);
+  add(10, Math.ceil(need10 * 3.7), 110);
   return plan;
 }
 
 const round2 = (x) => Math.round(x * 100) / 100;
-const toLevel = (id, l) => ({ id, n: l.n, regions: l.regions, solution: l.solution, difficulty: round2(l.difficulty) });
+const toLevel = (id, l, hard = 0) => ({ id, n: l.n, regions: l.regions, solution: l.solution, difficulty: round2(l.difficulty), ...(hard ? { hard } : {}) });
 const gz = (file) => gzipSync(readFileSync(file)).length;
 
 function writeJson(file, levels) {
@@ -235,7 +241,29 @@ function pickTier(sorted, hi, k, taken) {
   return out;
 }
 
-function pickEndless(pools, E, seed, taken) {
+/** Index of the first item with difficulty >= x. */
+function lowerBound(arr, x) {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid].difficulty < x) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * The endless curve. It targets difficulty VALUES, not pool quantiles (the 9x9 / 10x10 pools are mostly easy, so quantiles made
+ * a long valley after the campaign). Blocks of 5 levels (the level number is 60 + i + 1, so the 5th is a multiple of 5):
+ *   3 medium levels, rising; 1 breather (about 1.2 under the base, never under 5.5); 1 hard level from the top 8% of the pool
+ *   for its size. Every 25th level is very hard (the top 2%) instead.
+ * The base rises from 6.5 (the end of the campaign) to BASE_TOP at endless level 540 (level 600) and then stays up with noise.
+ * Sizes: 40% 9x9, no three of one size in a row. Deterministic from the seed.
+ */
+export const BASE_START = 6.5;
+export const BASE_TOP = 8.3;
+const BREATHER_MIN = 5.5;
+export function pickEndless(pools, E, seed, taken) {
   const rnd = mulberry32(seed * 31337 + 7);
   const sizes = [];
   for (let i = 0; i < E; i++) {
@@ -246,34 +274,70 @@ function pickEndless(pools, E, seed, taken) {
   }
   const used = { 9: new Uint8Array(pools[9].length), 10: new Uint8Array(pools[10].length) };
   for (const n of [9, 10]) pools[n].forEach((l, i) => taken.has(l) && (used[n][i] = 1));
-  const out = [];
-  let prevHard = false;
-  for (let i = 0; i < E; i++) {
-    const t = i / (E - 1);
-    let noise = (rnd() - 0.45) * (0.45 + 0.2 * t);
-    if (prevHard) noise = -(0.08 + rnd() * 0.17);
-    prevHard = noise > 0.1;
-    const q = Math.min(0.995, Math.max(0.03, 0.3 + 0.5 * t + noise));
-    const n = sizes[i];
+  const at = (n, q) => pools[n][Math.min(pools[n].length - 1, Math.floor(q * pools[n].length))].difficulty;
+  const hardMin = { 9: at(9, 0.92), 10: at(10, 0.92) };
+  const vhMin = { 9: at(9, 0.98), 10: at(10, 0.98) };
+  const top = { 9: pools[9][pools[9].length - 1].difficulty, 10: pools[10][pools[10].length - 1].difficulty };
+
+  /** The unused level of size n nearest to `target` with lo <= difficulty < hi. */
+  const nearest = (n, target, lo, hi) => {
     const arr = pools[n];
-    const target = Math.round(q * (arr.length - 1));
-    let pick = -1;
-    for (let d = 0; d < arr.length && pick < 0; d++) {
-      if (target - d >= 0 && !used[n][target - d]) pick = target - d;
-      else if (target + d < arr.length && !used[n][target + d]) pick = target + d;
+    const start = lowerBound(arr, target);
+    let l = start - 1;
+    while (l >= 0 && arr[l].difficulty >= lo && used[n][l]) l--;
+    if (l >= 0 && arr[l].difficulty < lo) l = -1;
+    let r = start;
+    while (r < arr.length && arr[r].difficulty < hi && used[n][r]) r++;
+    if (r < arr.length && arr[r].difficulty >= hi) r = arr.length;
+    const dl = l >= 0 ? target - arr[l].difficulty : Infinity;
+    const dr = r < arr.length ? arr[r].difficulty - target : Infinity;
+    if (dl === Infinity && dr === Infinity) return -1;
+    return dl <= dr ? l : r;
+  };
+  const take = (n, target, lo, hi) => {
+    target = Math.max(lo, hi === Infinity ? target : Math.min(target, hi - 1e-9));
+    let j = nearest(n, target, lo, hi);
+    if (j < 0) j = nearest(n, target, BREATHER_MIN, Infinity); // the band is used up: widen it rather than fail
+    if (j < 0) throw new Error(`endless pool for ${n}x${n} exhausted`);
+    used[n][j] = 1;
+    return pools[n][j];
+  };
+
+  const out = [];
+  for (let i = 0; i < E; i++) {
+    const n = sizes[i];
+    const t = Math.min(1, i / 540);
+    const base = BASE_START + (BASE_TOP - BASE_START) * t;
+    const slot = i % 5;
+    const veryHard = (i + 1) % 25 === 0;
+    let lvl;
+    let hard = 0;
+    if (slot === 4) {
+      const wobble = (rnd() - 0.5) * 0.3;
+      if (veryHard) {
+        hard = 2;
+        lvl = take(n, vhMin[n] + (top[n] - vhMin[n]) * Math.min(1, Math.max(0, 0.25 + 0.6 * t + wobble)), vhMin[n], Infinity);
+      } else {
+        hard = 1;
+        lvl = take(n, hardMin[n] + (top[n] - hardMin[n]) * Math.min(1, Math.max(0, 0.15 + 0.5 * t + wobble)), hardMin[n], vhMin[n]);
+      }
+    } else if (slot === 3) {
+      lvl = take(n, Math.max(BREATHER_MIN, base - 1.2 + (rnd() - 0.5) * 0.4), BREATHER_MIN, hardMin[n]);
+    } else {
+      lvl = take(n, base + slot * 0.3 + (rnd() - 0.5) * 0.4, BREATHER_MIN, hardMin[n]);
     }
-    if (pick < 0) throw new Error(`endless pool for ${n}x${n} exhausted`);
-    used[n][pick] = 1;
-    out.push(arr[pick]);
+    out.push({ lvl, hard });
   }
   return out;
 }
 
-function build(dir, seed, endless) {
+function build(dir, seed, endless, keepCampaign) {
   const pools = {};
   const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
   const dailyRegions = new Set(JSON.parse(readFileSync(join(OUT_DIR, 'daily.json'), 'utf8')).levels.map((l) => l.regions));
   const seen = new Set(dailyRegions);
+  const kept = keepCampaign ? JSON.parse(readFileSync(join(OUT_DIR, 'campaign.json'), 'utf8')).levels : [];
+  for (const l of kept) seen.add(l.regions); // the campaign boards are never reused as endless levels
   for (const f of files) {
     for (const l of JSON.parse(readFileSync(join(dir, f), 'utf8'))) {
       if (seen.has(l.regions)) continue;
@@ -284,29 +348,32 @@ function build(dir, seed, endless) {
   for (const n of Object.keys(pools)) pools[n].sort((a, b) => a.difficulty - b.difficulty || (a.regions < b.regions ? -1 : 1));
 
   const taken = new Set();
-  const campaign = [];
   const ladders = [];
-  CAMPAIGN.forEach((ch, idx) => {
-    const tiers = Object.keys(ch.techs).map(Number).sort();
-    let picked = [];
-    tiers.forEach((tech, ti) => {
-      const tierPool = pools[ch.n].filter((l) => l.maxTechnique === tech);
-      const hi = ti === tiers.length - 1 ? 0.9 : 0.5;
-      picked.push(...pickTier(tierPool, hi, ch.techs[tech], taken));
+  if (!keepCampaign) {
+    const campaign = [];
+    CAMPAIGN.forEach((ch, idx) => {
+      const tiers = Object.keys(ch.techs).map(Number).sort();
+      let picked = [];
+      tiers.forEach((tech, ti) => {
+        const tierPool = pools[ch.n].filter((l) => l.maxTechnique === tech);
+        const hi = ti === tiers.length - 1 ? 0.9 : 0.5;
+        picked.push(...pickTier(tierPool, hi, ch.techs[tech], taken));
+      });
+      picked.sort((a, b) => a.difficulty - b.difficulty);
+      ladders.push(picked);
+      campaign.push(...picked);
     });
-    picked.sort((a, b) => a.difficulty - b.difficulty);
-    ladders.push(picked);
-    campaign.push(...picked);
-  });
-  if (campaign[0].maxTechnique > 2 || campaign[1].maxTechnique > 2) throw new Error('c001/c002 must be T1/T2');
-  const levels = campaign.map((l, i) => toLevel(`c${String(i + 1).padStart(3, '0')}`, l));
-  writeJson(join(OUT_DIR, 'campaign.json'), levels);
+    if (campaign[0].maxTechnique > 2 || campaign[1].maxTechnique > 2) throw new Error('c001/c002 must be T1/T2');
+    const levels = campaign.map((l, i) => toLevel(`c${String(i + 1).padStart(3, '0')}`, l));
+    writeJson(join(OUT_DIR, 'campaign.json'), levels);
+  }
 
-  const ends = pickEndless(pools, endless, seed, taken);
+  const picked = pickEndless(pools, endless, seed, taken);
+  const ends = picked.map((p) => p.lvl);
   const chunk = 250;
   const chunks = Math.ceil(endless / chunk);
   for (let c = 0; c < chunks; c++) {
-    const part = ends.slice(c * chunk, (c + 1) * chunk).map((l, j) => toLevel(`e${String(c * chunk + j + 1).padStart(4, '0')}`, l));
+    const part = picked.slice(c * chunk, (c + 1) * chunk).map((p, j) => toLevel(`e${String(c * chunk + j + 1).padStart(4, '0')}`, p.lvl, p.hard));
     writeJson(join(OUT_DIR, `endless-${c}.json`), part);
   }
   writeFileSync(
@@ -331,6 +398,13 @@ function build(dir, seed, endless) {
     const part = ends.slice(c * chunk, (c + 1) * chunk);
     console.log(` chunk ${c}: ${stat(part)}  9x9 ${part.filter((l) => l.n === 9).length}`);
   }
+  const median = (a) => { const d = a.map((l) => l.difficulty).sort((x, y) => x - y); return d.length ? d[d.length >> 1] : NaN; };
+  console.log('\nEndless median difficulty by level number (campaign ends at 60):');
+  for (const [lo, hi] of [[61, 100], [101, 200], [201, 400], [401, 700], [701, 100000]]) {
+    const band = ends.slice(Math.max(0, lo - 61), hi - 60);
+    if (band.length) console.log(` ${lo}-${Math.min(hi, 60 + ends.length)}: median ${median(band).toFixed(2)} over ${band.length}`);
+  }
+  console.log(` hard ${picked.filter((p) => p.hard === 1).length}, very hard ${picked.filter((p) => p.hard === 2).length} (hard levels: avg ${(picked.filter((p) => p.hard).reduce((a, p) => a + p.lvl.difficulty, 0) / Math.max(1, picked.filter((p) => p.hard).length)).toFixed(2)})`);
   console.log(` endless first 100: avg ${(ends.slice(0, 100).reduce((a, l) => a + l.difficulty, 0) / 100).toFixed(2)}`);
   console.log('\nEndless sizes: ' + stat(ends.filter((l) => l.n === 9)).split('  ')[0] + ' @9x9, ' + stat(ends.filter((l) => l.n === 10)).split('  ')[0] + ' @10x10');
   console.log('\nFile sizes (raw / gzip):');
@@ -349,7 +423,7 @@ const arg = (name, def) => {
 async function main() {
   const cmd = process.argv[2];
   const seed = Number(arg('seed', 1));
-  const endless = Number(arg('endless', 2000));
+  const endless = Number(arg('endless', 1000));
   if (cmd === 'pool') {
     const pool = generatePool(Number(arg('n')), Number(arg('count')), Number(arg('seed')));
     writeFileSync(arg('out'), JSON.stringify(pool));
@@ -362,7 +436,7 @@ async function main() {
     dir = dir || mkdtempSync(join(tmpdir(), 'michis-pools-'));
     mkdirSync(dir, { recursive: true });
     const jobs = Number(arg('jobs', cpus().length));
-    const queue = shardPlan(seed, endless).map((s, i) => ({ ...s, out: join(dir, `${String(i).padStart(3, '0')}-n${s.n}.json`) }));
+    const queue = shardPlan(seed, endless, { campaign: process.argv.includes('--new-campaign') }).map((s, i) => ({ ...s, out: join(dir, `${String(i).padStart(3, '0')}-n${s.n}.json`) }));
     const here = fileURLToPath(import.meta.url);
     let running = 0;
     await new Promise((resolve, reject) => {
@@ -383,7 +457,7 @@ async function main() {
       next();
     });
   }
-  build(dir, seed, endless);
+  build(dir, seed, endless, !process.argv.includes('--new-campaign'));
   console.log(`\ntotal runtime ${((Date.now() - t0) / 1000).toFixed(1)}s (${cpus().length} cores)`);
 }
 

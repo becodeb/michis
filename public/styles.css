@@ -281,6 +281,14 @@ input { font: inherit; }
 .sheet h2 { font-size: 28px; font-weight: 700; text-align: center; }
 .sheet .lead { text-align: center; color: var(--muted); margin: 6px 0 16px; font-size: 17px; line-height: 1.35; }
 .sheet .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+/* hard endless levels (T37): a small warm chip in the title, a celebratory line in the win sheet, a subtle tag on home */
+.hard-chip { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 9px 1px 5px; border-radius: 999px; background: var(--hl); color: #a1510e; font-size: 13px; font-weight: 600; vertical-align: 2px; box-shadow: inset 0 0 0 1.5px rgba(240, 150, 40, 0.7); }
+.hard-chip.h2 { background: #ffe1c2; color: #a02c0a; box-shadow: inset 0 0 0 1.5px rgba(224, 90, 40, 0.85); }
+.hard-chip .flame { width: 16px; height: 16px; }
+.hard-win { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 19px; color: #a1510e; }
+.hard-win .flame { width: 28px; height: 28px; animation: flame-bump 0.6s 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.hard-tag { color: #b8610f; font-weight: 600; }
+.hard-tag.h2 { color: #b03a14; }
 .win-stats { display: flex; justify-content: center; align-items: center; gap: 28px; margin: 14px 0 4px; font-variant-numeric: tabular-nums; }
 .win-stats div { text-align: center; }
 .win-stats b { display: block; font-size: 32px; font-weight: 600; line-height: 1.1; }
@@ -399,6 +407,7 @@ html[data-theme='dark'] .skin .new-tag { color: var(--ink); }
 .rank-friends { margin-bottom: 16px; }
 .rank-friends .rank-head { font-size: 16px; color: var(--muted); font-weight: 500; }
 .daily-line { display: block; width: 100%; font-size: 14px; font-weight: 500; color: var(--muted); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.daily-line[hidden] { display: none; }
 .daily-line.invite { color: var(--plum); font-weight: 600; }
 .btn.sec.has-line { flex-wrap: wrap; row-gap: 0; padding-top: 8px; padding-bottom: 8px; }
 .btn.sec.has-line .daily-line { order: 3; margin-top: -2px; }

@@ -43,6 +43,15 @@ export async function loadLevels() {
   if (!counts.campaign || counts.campaign > campaign.length) counts = { ...counts, campaign: campaign.length, endless: counts.endless || 0 };
 }
 
+/** A short signature of a board (its id and a hash of its regions): a saved game is only loaded for the board it was played on. */
+export function boardSig(level) {
+  let x = 2166136261;
+  for (let i = 0; i < level.regions.length; i++) x = Math.imul(x ^ level.regions.charCodeAt(i), 16777619);
+  return `${level.id || ''}:${(x >>> 0).toString(36)}`;
+}
+/** Endless boards were regenerated once (T37): a saved game of one without a signature belongs to an older board. */
+export const isEndless = (level) => /^e\d/.test(level.id || '');
+
 export const campaignCount = () => counts.campaign;
 export const dailyLevels = () => daily;
 

@@ -6,7 +6,7 @@ import { catEl, iconEl } from '../art.js';
 import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
-import { fmtTime, longDate, shortDate, todayStr } from '../levels.js';
+import { fmtTime, longDate, shortDate, todayStr, boardSig, isEndless } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
 import { burst } from '../fx.js';
 import { sfx } from '../audio.js';
@@ -59,7 +59,7 @@ export function gameScreen(opts) {
   const el = h('main', { class: 'screen game' },
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => { sfx.button(); back(); } }, iconEl('back')),
-      h('div', { class: 'mid' }, h('h2', null, title), h('p', { class: 'sub' }, sub)),
+      h('div', { class: 'mid' }, h('h2', null, title, hardChip(level.hard)), h('p', { class: 'sub' }, sub)),
       timerEl),
     stage, toolbar);
 
@@ -74,7 +74,10 @@ export function gameScreen(opts) {
     onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
   });
   const hintView = new HintView(board, stage, { onShown: () => save(true) });
-  const saved = alreadySolved ? null : store.getBoard(key);
+  // a saved game is only loaded for the board it was played on (endless boards were regenerated once; a changed board drops it)
+  const sig = boardSig(level);
+  let saved = alreadySolved ? null : store.getBoard(key);
+  if (saved && (saved.sig ? saved.sig !== sig : isEndless(level))) { store.dropBoard(key); saved = null; }
   if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0); }
 
   // The board is written to localStorage (the whole store, as JSON) at most once per burst of marks, never on every one: a
@@ -90,7 +93,7 @@ export function gameScreen(opts) {
     saveTimer = 0;
     if (finished) return;
     sync();
-    store.putBoard(key, { marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints });
+    store.putBoard(key, { sig, marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints });
   }
   function updateUi() {
     undoBtn.disabled = !board.canUndo;
@@ -171,6 +174,7 @@ export function gameScreen(opts) {
       root.append(h('div', { class: 'lvl-count' }, h('span', null, 'Nivel'), count));
       setTimeout(() => { count.textContent = num + 1; count.classList.add('bump'); sfx.button(); }, 650);
     }
+    if (!daily && level.hard) root.append(h('div', { class: 'hard-win' }, flameEl(), h('b', null, level.hard === 2 ? '¡Superaste un nivel muy difícil!' : '¡Superaste un nivel difícil!')));
     if (milestone === 'tenth') root.append(h('div', { class: 'tenth' }, `¡Nivel ${num}!`));
     if (milestone === 'medal') root.append(h('div', { class: 'medal-card' }, medalEl(num), h('div', null, h('b', null, `Medalla: nivel ${num}`), h('span', null, 'Quedó guardada en tu colección'))));
     root.append(
@@ -235,6 +239,7 @@ export function gameScreen(opts) {
     root.append(actions);
     const sheet = openSheet(root, { dismissible: false });
     tele.winSheet();
+    if (!daily && level.hard) burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, level.hard === 2 ? 110 : 70);
     if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);
   }
 
@@ -284,6 +289,12 @@ export function gameScreen(opts) {
       document.querySelectorAll('.popover, .sheet-back').forEach((n) => n.remove());
     },
   };
+}
+
+/** The small "Difícil" / "Muy difícil" chip next to a hard endless level's title (null for the others). */
+function hardChip(hard) {
+  if (!hard) return null;
+  return h('span', { class: `hard-chip h${hard}` }, flameEl(), hard === 2 ? 'Muy difícil' : 'Difícil');
 }
 
 function tool(icon, label, onclick) {
