@@ -4,6 +4,9 @@
 import { chromium, BASE, doubleTap, settled, quietInstall } from './lib.mjs';
 import fs from 'node:fs';
 
+// It creates real players (Yo, Ana, Beto) through the API: only ever against a local server, never production.
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) { console.error(`check-daily creates players: run it against a local server, not ${BASE}`); process.exit(2); }
+
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
 const SHOTS = process.env.SHOTS || '/tmp/pw/shots';
