@@ -81,9 +81,11 @@ test('a cat in conflict is a plain low meow without layers', () => {
 });
 
 test('the ace chord is the tonic major chord and its meow stack stays warm', () => {
+  assert.ok(MEOW_HIGH <= 4, 'the last cat is at most +4 semitones (+7 sounded shrill)');
   assert.deepEqual(ACE.chord, [0, 4, 7, 12]);
   for (const c of ACE.stack) {
-    assert.ok(MEOW_HIGH + c.semis <= 9);
+    assert.ok(c.semis < 0, 'the ace stack only adds copies below the last meow');
+    assert.ok(MEOW_HIGH + c.semis <= MEOW_HIGH);
     assert.ok(c.gain < 1);
     assert.ok(c.delay >= 0.02 && c.delay <= 0.04);
   }

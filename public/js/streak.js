@@ -11,7 +11,7 @@ const db = (x) => 10 ** (x / 20);
 export const progress = (k, n) => (n > 1 ? clamp01((k - 1) / (n - 1)) : 1);
 
 export const MEOW_LOW = -6;
-export const MEOW_HIGH = 7;
+export const MEOW_HIGH = 4; // was +7: the last cat sounded too shrill on a phone (player feedback); -6..+4 still climbs clearly
 /** Meow pitch in semitones: rises linearly, so every cat is higher than the one before. */
 export const meowSemis = (p) => lerp(MEOW_LOW, MEOW_HIGH, p);
 /** Meow loudness: +0 dB for the first cat, +2 dB for the last. */
@@ -56,8 +56,8 @@ export const ACE = {
   chordGain: 0.5,
   boom: 1.6,
   reverb: 0.95,
-  // two quieter copies of the last meow, in semitones from the meow itself; the top one stays under +9 in total
-  stack: [{ semis: -3, gain: 0.55, delay: 0.022 }, { semis: 2, gain: 0.4, delay: 0.04 }],
+  // two quieter copies of the last meow, BELOW it (a fourth and an octave down): the ace sounds fuller, never higher
+  stack: [{ semis: -5, gain: 0.55, delay: 0.022 }, { semis: -12, gain: 0.4, delay: 0.04 }],
   jingleDelay: 0.3,
 };
 
