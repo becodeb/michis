@@ -1,10 +1,11 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
 import { parseLevel, violations, relatedCells, clashCells } from './rules.js';
 import { catEl, setExpr, warmFaces, FABRICS } from './art.js';
-import { sfx, haptic } from './audio.js';
+import { sfx, haptic, hapticPatterns } from './audio.js';
+import { UI_HAPTICS } from './haptic-sets.js';
 import { puff, burst, reduced, ring, sparkles, thump, flash, glow, lightCells, fadeLights } from './fx.js';
-import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC, CROSS_HAPTIC, CROSS_HAPTIC_GAP_MS } from './crosses.js';
-import { progress, sparkleCount, hapticFor, ACE_SPARKLES, WIN_HAPTIC, CLASH_HAPTIC } from './streak.js';
+import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC, CROSS_HAPTIC_GAP_MS } from './crosses.js';
+import { progress, sparkleCount, hapticFor, ACE_SPARKLES, CLASH_HAPTIC } from './streak.js';
 import { lite, watchFrames } from './perf.js';
 import { mark } from './telemetry.js';
 import { flags } from './flags.js';
@@ -428,7 +429,7 @@ export class Board {
       } else this.put(i, EMPTY);
     }
     this.fast = false;
-    if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); this.tick(); } else sfx.remove();
+    if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); this.tick(); } else { sfx.remove(); haptic(UI_HAPTICS.remove); }
     this.commit();
     return true;
   }
@@ -535,6 +536,7 @@ export class Board {
       } else if (drag.mode === 'erase' && (cur === STITCH || cur === AUTO)) {
         this.put(i, EMPTY);
         sfx.untick(drag.count++);
+        this.tick(UI_HAPTICS.remove); // an erasing drag is a row of taps too
       }
     };
     board.addEventListener('pointerdown', (e) => {
@@ -624,6 +626,7 @@ export class Board {
     } else {
       this.put(i, EMPTY);
       sfx.remove();
+      haptic(UI_HAPTICS.remove);
     }
     this.lastTap = { i, t: now, orig, step: this.step };
   }
@@ -641,7 +644,7 @@ export class Board {
     const p = progress(k, n);
     this.aceCell = i;
     sfx.cat(k, n);
-    haptic(hapticFor(p));
+    haptic(hapticFor(p, hapticPatterns().cat));
     if (reduced() || lite()) return;
     const r = this.cellRect(i);
     const x = r.left + r.width / 2;
@@ -659,11 +662,11 @@ export class Board {
   }
 
   /** The tick of a cross, at most one per CROSS_HAPTIC_GAP_MS (a drag over many cells is a row of taps, not a buzz). */
-  tick() {
+  tick(pattern = hapticPatterns().cross) {
     const now = performance.now();
     if (this.lastTick != null && now - this.lastTick < CROSS_HAPTIC_GAP_MS) return;
     this.lastTick = now;
-    haptic(CROSS_HAPTIC);
+    haptic(pattern);
   }
 
   release(i) {
@@ -725,7 +728,7 @@ export class Board {
     const anim = !reduced();
     sfx.win();
     this.aceFx();
-    haptic(WIN_HAPTIC);
+    haptic(hapticPatterns().win);
     cats.forEach(([i, el], k) => {
       setTimeout(() => {
         setExpr(el, 'happy');

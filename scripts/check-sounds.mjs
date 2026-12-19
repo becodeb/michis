@@ -45,17 +45,17 @@ for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets (crosses a-r) return 200 and decode`);
-assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6);
+assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6 + 15);
 assert.equal(await page.locator('.grid .set[data-kind=x]').count(), 18, 'every cross set (a-r) sits in the one grid');
 assert.ok(['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'].every((l) => expected.includes(`x/${l}-1.mp3`) && expected.includes(`x/${l}-off.mp3`)), 'the new sets are in the list that was fetched');
 assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Con melodía');
 {
   // the grid is compact: two cards per row, all fully inside a 390 px phone
-  const boxes = await page.locator('.grid .set').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: Math.round(r.top + scrollY) }; }));
+  const boxes = await page.locator('.grid .set[data-kind=x]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: Math.round(r.top + scrollY) }; }));
   assert.ok(boxes.every((b) => b.l >= 0 && b.r <= 390), 'inside the phone width');
   assert.equal(new Set(boxes.map((b) => b.t)).size, 9, 'two cards per row: 9 rows for 18 sets');
 }
-assert.equal(await page.locator('.set.live').count(), 4, 'cat, cross, win and music A');
+assert.equal(await page.locator('.set.live').count(), 7, 'cat, cross, win and music A, plus the vibrations C, A, A');
 assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar A/);
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
 
@@ -224,11 +224,11 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
   assert.ok(oh.filter((x) => x.rate > 1).every((x) => x.gain < Math.max(...low.map((l) => l.gain))), 'the octave is softer');
   assert.ok(!seg.some((x) => x.file === 'violate.mp3'), 'it replaces the boop');
   const vibs = await page.evaluate(() => window.__vib.slice());
-  assert.deepEqual(vibs.slice(vibBefore).filter((p) => Array.isArray(p)), [[34, 60, 34]], 'vibrates two firm knocks [34, 60, 34]');
+  assert.deepEqual(vibs.slice(vibBefore).filter((p) => Array.isArray(p)), [[45, 60, 45]], 'vibrates two firm knocks [45, 60, 45]');
   // the good cats before it: a double knock that firms up (taps, never a pulse over 40 ms)
   const good = vibs.slice(0, vibBefore).filter((p) => Array.isArray(p));
-  assert.ok(good.length >= n - 1 && good.every((p) => p.filter((_, k) => k % 2 === 0).every((d) => d >= 12 && d <= 40)), 'good cats knock: ' + JSON.stringify(good));
-  assert.deepEqual(good[0], [18, 36, 22], 'the first cat is a double knock');
+  assert.ok(good.length >= n - 1 && good.every((p) => p.filter((_, k) => k % 2 === 0).every((d) => d >= 12 && d <= 55)), 'good cats knock: ' + JSON.stringify(good));
+  assert.deepEqual(good[0], [28, 40, 34], 'the first cat is a double knock');
   const marked = await page.evaluate(() => [...document.querySelectorAll('.cell')].map((c, i) => c.querySelector('.clash') ? i : -1).filter((i) => i >= 0));
   const expected = [];
   for (let r = 0; r < n; r++) expected.push(r * n + solution[0]);
@@ -459,7 +459,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.sounds', JSON.stringify({ rain: 'c', x: 'k' })); });
   await page.goto(BASE + '/sonidos.html');
   await page.waitForSelector('.set');
-  assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6, 'cat, cross, win and music sections');
+  assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6 + 15, 'cat, cross, win, music and vibration sections');
   assert.equal(await page.locator('.set[data-kind=rain]').count(), 0, 'no Fondo section');
   assert.match(await page.textContent('#summary'), /gatos G, cruces K, ganar A/, 'old rain fields are ignored');
   assert.ok(!(await page.textContent('#summary')).includes('ambiente'), 'the summary has no ambient');
@@ -568,6 +568,92 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
   assert.equal((await music()).file, 'music/e.mp3');
   ok('"Probar en el juego" on E plus the toggle plays music/e.mp3');
+}
+// ---- vibration choice (T38) ----
+{
+  await page.goto(BASE + '/sonidos.html');
+  await page.waitForSelector('.set');
+  await page.evaluate(() => { localStorage.removeItem('michis.sounds'); window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); (window.__vt ||= []).push(performance.now()); return true; } }); });
+  await page.reload();
+  await page.waitForSelector('.set');
+  await page.evaluate(() => { window.__vib = []; window.__vt = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); window.__vt.push(performance.now()); return true; } }); });
+  assert.equal(await page.locator('#vibracion .set').count(), 15, 'the Vibración section has 15 cards (5 cruz, 6 gato, 4 ganar)');
+  assert.deepEqual([await page.locator('.set[data-kind=hcross]').count(), await page.locator('.set[data-kind=hcat]').count(), await page.locator('.set[data-kind=hwin]').count()], [5, 6, 4]);
+  assert.equal(await page.locator('.set.live[data-kind^=h]').count(), 3, 'the current ones are in the game');
+  assert.equal(await page.locator('#vibracion .novib').count(), 0, 'no "does not vibrate" note where it can');
+  assert.match(await page.textContent('#summary'), /vibración C\/A\/A/);
+  await page.locator('.set[data-kind=hcat][data-set=e] .play').first().click();
+  assert.deepEqual(await page.evaluate(() => window.__vib), [[18, 26, 18, 26, 18]], 'Sentir on gato E vibrates the trill');
+  await page.locator('.set[data-kind=hwin][data-set=d] .play').first().click();
+  assert.deepEqual(await page.evaluate(() => window.__vib.at(-1)), [14, 60, 22, 60, 32, 60, 45]);
+  // the streak: 5 cats 450 ms apart, firmer and with an extra knock at the end (gato A)
+  await page.evaluate(() => { window.__vib = []; });
+  await page.locator('.set[data-kind=hcat][data-set=a] .play').nth(1).click();
+  await page.waitForTimeout(450 * 4 + 400);
+  assert.deepEqual(await page.evaluate(() => window.__vib), [[28, 40, 34], [28, 40, 34], [33, 40, 39], [33, 40, 39, 30, 39], [33, 40, 39, 30, 39]], 'Sentir racha: p 0, .25, .5, .75, 1');
+  // the drag strip ticks per tile with the game throttle: a fast drag is fewer than 8 taps, a slow one has 8
+  await page.evaluate(() => { window.__vib = []; window.__vt = []; });
+  const hs = page.locator('.set[data-kind=hcross][data-set=d] .strip');
+  await hs.scrollIntoViewIfNeeded();
+  const hb = await hs.boundingBox();
+  await page.mouse.move(hb.x + 3, hb.y + hb.height / 2);
+  await page.mouse.down();
+  for (let step = 0; step <= 40; step++) await page.mouse.move(hb.x + 3 + (hb.width - 6) * (step / 40), hb.y + hb.height / 2);
+  await page.mouse.up();
+  const fast = await page.evaluate(() => window.__vib.slice());
+  assert.ok(fast.length >= 1 && fast.every((v) => v === 24), 'the drag ticks 24 (cruz D): ' + JSON.stringify(fast));
+  const gaps = await page.evaluate(() => window.__vt.slice(1).map((t, k) => t - window.__vt[k]));
+  assert.ok(gaps.every((g) => g >= 50), 'the drag keeps the game throttle (55 ms): ' + JSON.stringify(gaps));
+  assert.equal(await page.locator('.set[data-kind=hcross][data-set=d] .t.on').count(), 8, 'every tile lights up');
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => { window.__vib = []; });
+  for (let i = 0; i < 8; i++) { await page.mouse.move(hb.x + 3 + (hb.width - 6) * ((i + 0.5) / 8), hb.y + hb.height / 2); if (i === 0) await page.mouse.down(); await page.waitForTimeout(70); }
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(() => window.__vib.slice()), Array(8).fill(24), 'a slow drag ticks once per tile');
+  // choose cruz D and gato C for the game
+  await page.locator('.set[data-kind=hcross][data-set=d] .pick').click();
+  await page.locator('.set[data-kind=hcat][data-set=c] .pick').click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), JSON.stringify({ hcross: 'd', hcat: 'c' }));
+  assert.match(await page.textContent('#summary'), /vibración D\/C\/A/);
+  assert.equal(await page.locator('.set.live[data-kind=hcross][data-set=d]').count(), 1);
+  ok('sonidos: 15 vibration cards, Sentir, Sentir racha, the throttled drag strip, the choice and the summary');
+  // in the game: a cross vibrates 24 and the first good cat [16, 32, 40]
+  const { n, solution } = await openLevel(1, true);
+  await page.evaluate(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
+  const cell = await page.evaluate((i) => { const r = document.querySelectorAll('.cell')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, solution[0] === 0 ? 1 : 0);
+  await page.mouse.click(cell.x, cell.y);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await page.evaluate(() => window.__vib.slice()), [24], 'placing a cross vibrates 24 (cruz D)');
+  await page.evaluate(() => { window.__vib = []; });
+  await place(solution[0]);
+  const first = await page.evaluate(() => window.__vib.filter((p) => Array.isArray(p)));
+  assert.deepEqual(first[0], [16, 32, 40], 'the first good cat knocks as gato C');
+  ok('game: cruz D vibrates 24 and the first cat with gato C vibrates [16, 32, 40]');
+  await page.evaluate(() => localStorage.removeItem('michis.sounds'));
+  // removing a mark: a tap of its own, [8, 20, 8]
+  await openLevel(1);
+  await page.evaluate(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
+  const c0 = await page.evaluate((i) => { const r = document.querySelectorAll('.cell')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, solution[0] === 0 ? 1 : 0);
+  await page.mouse.click(c0.x, c0.y); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__vib = []; });
+  await page.mouse.click(c0.x, c0.y); await page.waitForTimeout(400);
+  assert.deepEqual(await page.evaluate(() => window.__vib.slice()), [[8, 20, 8]], 'removing a mark vibrates [8, 20, 8]');
+  ok('game: removing a mark vibrates [8, 20, 8]');
+  // with Sonido off the vibration still plays (Vibración is the only switch)
+  await page.goto(BASE + '/');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.v1', JSON.stringify({ progress: { next: 1, best: {} }, settings: { sound: false, haptics: true } })); });
+  await page.reload();
+  await page.waitForSelector('.home');
+  await page.evaluate(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
+  await page.locator('button:has-text("Amigos")').first().click();
+  assert.deepEqual(await page.evaluate(() => window.__vib.slice(0, 1)), [12], 'pressing a home button vibrates 12, with Sonido off');
+  await page.goto(BASE + '/');
+  await page.evaluate(() => { location.hash = '#/play/1'; });
+  await page.waitForSelector('.board .cell');
+  await page.evaluate(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
+  await place(solution[0]);
+  assert.ok((await page.evaluate(() => window.__vib.filter((p) => Array.isArray(p)))).length >= 1, 'a cat still vibrates with Sonido off');
+  ok('Sonido off, Vibración on: home buttons (12) and cats still vibrate');
 }
 assert.deepEqual(errors, [], 'console errors');
 assert.deepEqual(bad, [], 'failed requests');

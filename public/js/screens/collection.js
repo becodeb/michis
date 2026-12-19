@@ -4,7 +4,7 @@ import { SKINS, catEl, setExpr, iconEl } from '../art.js';
 import { medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
-import { sfx } from '../audio.js';
+import { sfx, haptic, hapticPatterns } from '../audio.js';
 import { skinUnlocked, unlockedSkins, SKIN_AT, nextMedalAfter, solvedCount } from '../progress.js';
 import { back } from '../nav.js';
 
@@ -32,6 +32,7 @@ export function collectionScreen() {
       }
       if (store.get().skin !== s.id) { store.setSkin(s.id); api.syncProfile(); }
       sfx.cat();
+      haptic(hapticPatterns().cat);
       if (tag) { tag.remove(); tag = null; }
       paint();
       cat.classList.remove('hop'); void cat.offsetWidth; cat.classList.add('hop');

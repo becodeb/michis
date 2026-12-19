@@ -5,6 +5,7 @@
 
 import { settings } from './storage.js';
 import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
+import { UI_HAPTICS } from './haptic-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
 import { lite } from './perf.js';
@@ -277,11 +278,12 @@ export const sfx = {
   // A cat in the wrong place: a comic "oh-oh", two low mallet notes going down.
   // Each note carries a softer octave above it: the low one alone has almost nothing over 500 Hz, which a phone speaker drops.
   oops() { OOPS.forEach((s, k) => [[s, 1], [s + 12, OOPS_OCTAVE]].forEach(([st, g]) => play('streak/mallet.mp3', 'cat', { rate: semitones(st), gain: OOPS_GAIN * g, jitter: 0, gainJitter: 0, when: k * 0.11 }))); },
-  button() { play('button.mp3', 'ui'); },
+  // every sound with a tap of its own (UI_HAPTICS): the vibration setting is the only switch, so it also works with Sonido off
+  button(tap = UI_HAPTICS.button) { haptic(tap); play('button.mp3', 'ui'); },
   // The ace: the board is solved.
   win() { winSound(active.win, true); },
   // Soft low meow: the sleeping cat on the home screen.
-  meow() { play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
+  meow() { haptic(UI_HAPTICS.button); play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
 };
 
 /** The same sounds for any set, used by the audition page (/sonidos.html). */
@@ -390,6 +392,10 @@ function previewStop(fade = 0.4) {
   fadeOut(r, fade);
 }
 
+/** The vibration patterns chosen on this device: {cross, cat, win}. */
+export const hapticPatterns = () => active.haptic;
+
 export function haptic(pattern) {
-  if (flags.haptics && settings().haptics && navigator.vibrate) try { navigator.vibrate(pattern); } catch { /* ignore */ }
+  // Chrome refuses (and logs) a vibration before the first touch: a sheet that opens by itself must not try
+  if (flags.haptics && settings().haptics && navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate(pattern); } catch { /* ignore */ }
 }

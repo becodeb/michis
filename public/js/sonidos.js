@@ -1,8 +1,10 @@
 // Audition page: every cat / cross / win proposal from sound-sets.js, playable as in the game,
 // and a button per set that saves the choice for this device (read by audio.js on the next load).
 
-import { unlock, preload, audition, setEnabled } from './audio.js';
-import { STREAK_FILES } from './streak.js';
+import { unlock, preload, audition, setEnabled, haptic } from './audio.js';
+import { HAPTIC_SETS } from './haptic-sets.js';
+import { CROSS_HAPTIC_GAP_MS } from './crosses.js';
+import { STREAK_FILES, hapticFor } from './streak.js';
 import { CAT_SETS, X_SETS, WIN_SETS, MUSIC_SETS, DEFAULTS, chosen, saved, choose, clearChoice, filesOf, setOf } from './sound-sets.js';
 
 setEnabled(true);
@@ -14,6 +16,13 @@ const KINDS = [
   { kind: 'win', title: 'Ganar', sub: 'Suena al terminar un nivel.', sets: WIN_SETS, word: 'ganar' },
   { kind: 'music', title: 'Música de fondo', sub: 'Suena despacito si prendés Música de fondo en Ajustes. Tocá Escuchar para probarla y otra vez para pararla.', sets: MUSIC_SETS, word: 'música' },
 ];
+// the vibrations, after the music: three groups of cards with the same look
+const HAPTIC_KINDS = [
+  { kind: 'hcross', title: 'Cruz', sub: 'Una cruz. Deslizá el dedo por la tira para sentir cómo se siente al arrastrar.', sets: HAPTIC_SETS.cross },
+  { kind: 'hcat', title: 'Gato', sub: 'Un michi bien puesto. Con la racha se vuelve un poco más firme y al final suma un golpe más: probalo con Sentir racha.', sets: HAPTIC_SETS.cat },
+  { kind: 'hwin', title: 'Ganar', sub: 'Al terminar un nivel.', sets: HAPTIC_SETS.win },
+];
+const CAN_VIBRATE = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -63,6 +72,7 @@ function refresh() {
   }
   const parts = KINDS.map((k) => `${k.word} ${now[k.kind].toUpperCase()}${k.kind === 'x' && !melody ? ' sin melodía' : ''}`);
   const summary = document.getElementById('summary');
+  parts.push(`vibración ${now.hcross.toUpperCase()}/${now.hcat.toUpperCase()}/${now.hwin.toUpperCase()}`);
   summary.replaceChildren('Decime las letras que más te gustan, por ejemplo: ', el('b', {}, parts.join(', ')));
 }
 
@@ -72,9 +82,10 @@ function playBtn(label, onPress) {
   return b;
 }
 
-function xStrip(set) {
+/** A strip of 8 tiles to drag a finger over: `onTile(i)` runs once per tile per drag (after `prepare()`), the last tile included. */
+function makeStrip(label, prepare, onTile) {
   const tiles = Array.from({ length: 8 }, () => el('div', { class: 't' }, xmark()));
-  const strip = el('div', { class: 'strip', role: 'group', 'aria-label': `Tira de prueba, ${set.name}` }, ...tiles);
+  const strip = el('div', { class: 'strip', role: 'group', 'aria-label': label }, ...tiles);
   let drag = null; let clearT = 0;
   const idxAt = (e) => {
     const r = strip.getBoundingClientRect();
@@ -85,14 +96,13 @@ function xStrip(set) {
     if (i < 0 || drag.seen.has(i)) return;
     drag.seen.add(i);
     tiles[i].classList.add('on');
-    audition.x(set, melody);
-    if (i === 7) audition.release('r0'); // the last tile closes the line: the small resolving sound
+    onTile(i);
   };
   strip.addEventListener('pointerdown', async (e) => {
     e.preventDefault();
     clearTimeout(clearT);
     tiles.forEach((t) => t.classList.remove('on'));
-    await ready([...filesOf('x', set), ...STREAK_FILES]);
+    await prepare();
     strip.setPointerCapture(e.pointerId);
     drag = { seen: new Set(), count: 0 };
     paint(idxAt(e));
@@ -102,6 +112,24 @@ function xStrip(set) {
   strip.addEventListener('pointerup', end);
   strip.addEventListener('pointercancel', end);
   return strip;
+}
+
+function xStrip(set) {
+  return makeStrip(`Tira de prueba, ${set.name}`, () => ready([...filesOf('x', set), ...STREAK_FILES]), (i) => {
+    audition.x(set, melody);
+    if (i === 7) audition.release('r0'); // the last tile closes the line: the small resolving sound
+  });
+}
+
+/** The same tick as the game: one per CROSS_HAPTIC_GAP_MS at most, so a fast drag is a row of taps and not a buzz. */
+function hStrip(set) {
+  let last = -Infinity;
+  return makeStrip(`Tira de prueba, ${set.name}`, async () => { last = -Infinity; }, () => {
+    const now = performance.now();
+    if (now - last < CROSS_HAPTIC_GAP_MS) return;
+    last = now;
+    haptic(set.pattern);
+  });
 }
 
 // a music audition loops until it is stopped: one card at a time shows "Parar"
@@ -129,7 +157,16 @@ function card(kind, set) {
       el('div', { class: 'letter', 'aria-hidden': 'true' }, set.id.toUpperCase()),
       el('div', { class: 'set-name' }, el('b', {}, set.name), el('span', {}, set.note)),
       chip));
-  if (kind === 'cat') {
+  if (kind.startsWith('h')) {
+    const first = kind === 'hcross';
+    root.append(playBtn('Sentir', async () => { haptic(set.pattern); }));
+    if (first) root.append(hStrip(set));
+    if (kind === 'hcat') {
+      root.append(playBtn('Sentir racha', async () => {
+        [0, 0.25, 0.5, 0.75, 1].forEach((p, k) => setTimeout(() => haptic(hapticFor(p, set.pattern)), k * 450));
+      }));
+    }
+  } else if (kind === 'cat') {
     let k = 0; // each press is the next cat of a level of LEVEL cats; the last one is the ace, with the win jingle
     root.append(playBtn('Escuchar', async () => {
       await ready([...filesOf('cat', set), ...STREAK_FILES, ...filesOf('win', setOf('win', chosen().win))]);
@@ -165,6 +202,11 @@ for (const { kind, title, sub, sets } of KINDS) {
   const list = sets.map((s) => card(kind, s));
   host.append(el('section', { 'aria-label': title }, el('h2', {}, title), el('p', { class: 'sub' }, sub), ...(kind === 'x' ? [melodySwitch(), el('div', { class: 'grid' }, ...list)] : list)));
 }
+host.append(el('section', { 'aria-label': 'Vibración', id: 'vibracion' },
+  el('h2', {}, 'Vibración'),
+  el('p', { class: 'sub' }, 'Tocá cada uno para sentirlo (con Vibración prendida en Ajustes y el celu sin modo silencio total). Elegí el que se sienta como un golpecito lindo, no como una notificación.'),
+  ...(CAN_VIBRATE ? [] : [el('p', { class: 'novib' }, 'Este navegador no vibra (en iPhone no se puede desde la web).')]),
+  ...HAPTIC_KINDS.flatMap(({ kind, title, sub, sets }) => [el('h3', {}, title), el('p', { class: 'sub' }, sub), el('div', { class: 'grid' }, ...sets.map((s) => card(kind, s)))])));
 document.getElementById('reset').addEventListener('click', () => { clearChoice(); melody = true; refresh(); });
 refresh();
 // handy for tests: the defaults are known to the page

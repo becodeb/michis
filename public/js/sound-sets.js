@@ -1,7 +1,9 @@
 // The sound proposals as data, shared by the game (audio.js) and the audition page (sonidos.html).
 // Files live under public/sounds/ and are produced by scripts/build-sounds.sh from CC0 recordings (see sounds/CREDITS.md).
-// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, music, xMelody?}
+// A device can pick its own set from /sonidos.html; the choice is kept in localStorage as {cat, x, win, music, hcross, hcat, hwin, xMelody?}
 // (`xMelody: false` = crosses without the hanging phrase; absent = with it). A kind that was not picked plays its default (DEFAULTS).
+
+import { HAPTIC_SETS, HAPTIC_DEFAULTS } from './haptic-sets.js';
 
 const n = (set, count) => Array.from({ length: count }, (_, i) => `${set}-${i + 1}`);
 const catFiles = (set, count) => ({ takes: n(set, count).map((f) => `cat/${f}.mp3`), home: `cat/${set}-home.mp3` });
@@ -61,10 +63,11 @@ export const MUSIC_SETS = [
 ];
 
 /** What the game plays unless this device picked its own set on /sonidos.html. */
-export const DEFAULTS = { cat: 'g', x: 'q', win: 'a', music: 'a' };
+export const DEFAULTS = { cat: 'g', x: 'q', win: 'a', music: 'a', hcross: HAPTIC_DEFAULTS.cross, hcat: HAPTIC_DEFAULTS.cat, hwin: HAPTIC_DEFAULTS.win };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
-const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS, music: MUSIC_SETS };
+// hcross / hcat / hwin are the vibrations (js/haptic-sets.js), picked the same way as the sounds
+const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS, music: MUSIC_SETS, hcross: HAPTIC_SETS.cross, hcat: HAPTIC_SETS.cat, hwin: HAPTIC_SETS.win };
 
 /** What this device chose on /sonidos.html (only known ids; missing or unknown ones fall back to the default). */
 export function chosen() {
@@ -109,5 +112,6 @@ export function filesOf(kind, set) {
 /** The sets in use on this device. */
 export function activeSets() {
   const c = chosen();
-  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), music: setOf('music', c.music), melody: c.xMelody };
+  return { cat: setOf('cat', c.cat), x: setOf('x', c.x), win: setOf('win', c.win), music: setOf('music', c.music), melody: c.xMelody,
+    haptic: { cross: setOf('hcross', c.hcross).pattern, cat: setOf('hcat', c.hcat).pattern, win: setOf('hwin', c.hwin).pattern } };
 }

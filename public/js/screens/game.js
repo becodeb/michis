@@ -9,7 +9,8 @@ import * as api from '../api.js';
 import { fmtTime, longDate, shortDate, todayStr, boardSig, isEndless } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
 import { burst } from '../fx.js';
-import { sfx } from '../audio.js';
+import { sfx, haptic, hapticPatterns } from '../audio.js';
+import { UI_HAPTICS } from '../haptic-sets.js';
 import { go, back } from '../nav.js';
 import * as tele from '../telemetry.js';
 import { rankToday, beatenBy, cacheFor } from '../daily-rank.js';
@@ -37,8 +38,8 @@ export function gameScreen(opts) {
   if (!store.settings().showTimer) timerEl.style.visibility = 'hidden';
   const stage = h('div', { class: 'stage' });
 
-  const undoBtn = tool('undo', 'Deshacer', () => { hintView.dismiss(); if (board.undo()) updateUi(); });
-  const hintBtn = tool('hint', 'Pista', () => { if (hintView.press()) hintBtn.blur(); });
+  const undoBtn = tool('undo', 'Deshacer', () => { hintView.dismiss(); if (board.undo()) updateUi(); }, UI_HAPTICS.undo);
+  const hintBtn = tool('hint', 'Pista', () => { if (hintView.press()) hintBtn.blur(); }, UI_HAPTICS.hint);
   const clearBtn = tool('trash', 'Borrar', () => {
     if (board.isEmpty) return;
     // Borrar starts the level over, clock included: the time saved and shown goes back to 0:00
@@ -52,7 +53,7 @@ export function gameScreen(opts) {
       shown = '';
       tick();
       save(true);
-    }, toolbar);
+    }, toolbar, UI_HAPTICS.clear);
   });
   const toolbar = h('div', { class: 'toolbar' }, undoBtn, hintBtn, clearBtn);
 
@@ -204,7 +205,7 @@ export function gameScreen(opts) {
       paint(store.get().skin === newSkin.id);
       use.addEventListener('click', () => {
         if (use.classList.contains('on')) return;
-        store.setSkin(newSkin.id); api.syncProfile(); sfx.cat(); paint(true);
+        store.setSkin(newSkin.id); api.syncProfile(); sfx.cat(); haptic(hapticPatterns().cat); paint(true);
         c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop');
       });
       root.append(h('div', { class: 'unlock' }, c,
@@ -297,8 +298,8 @@ function hardChip(hard) {
   return h('span', { class: `hard-chip h${hard}` }, flameEl(), hard === 2 ? 'Muy difícil' : 'Difícil');
 }
 
-function tool(icon, label, onclick) {
-  const b = h('button', { class: 'tool', type: 'button', 'aria-label': label, onclick: () => { sfx.button(); onclick(); } },
+function tool(icon, label, onclick, tap) {
+  const b = h('button', { class: 'tool', type: 'button', 'aria-label': label, onclick: () => { sfx.button(tap); onclick(); } },
     h('span', { class: 'round' }, iconEl(icon)), h('span', null, label));
   return b;
 }

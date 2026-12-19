@@ -67,13 +67,21 @@ export const sparkleCount = (p) => Math.round(14 * p);
 /** The board's little punch: scale 1.004 for the first cat to 1.018 for the last. */
 export const punchScale = (p) => 1.004 + 0.014 * p;
 export const ACE_SPARKLES = 28;
-/** Vibration for a cat: a double knock ("toc-toc"), a little firmer along the streak, a triple knock at the end. Taps only. */
-export function hapticFor(p) {
-  if (p >= 0.75) return [22, 30, 22, 30, 30];
-  if (p >= 0.4) return [20, 32, 26];
-  return [18, 36, 22];
+/** The knock of the default cat set (js/haptic-sets.js, set A): a double knock. */
+const KNOCK = [28, 40, 34];
+const HAPTIC_CAP = 55;
+/**
+ * Vibration for a cat, derived from the chosen pattern `base` (a number or [on, off, on, ...]) and how far along the streak it is:
+ * the first cats play it as is; from p >= 0.4 every pulse is 5 ms firmer (at most 55); from p >= 0.75 one more knock is added,
+ * a copy of the last pulse after 30 ms. Taps only. Pure: never touches `base`.
+ */
+export function hapticFor(p, base = KNOCK) {
+  if (p < 0.4) return base;
+  const out = (Array.isArray(base) ? base : [base]).map((d, k) => (k % 2 === 0 ? Math.min(HAPTIC_CAP, d + 5) : d));
+  if (p >= 0.75) out.push(30, out[out.length - 1]);
+  return out;
 }
 /** Winning: a little rhythm of taps (ta-ta, ta-ta, taa), never one long buzz. */
-export const WIN_HAPTIC = [22, 70, 22, 70, 30, 110, 40];
+export const WIN_HAPTIC = [30, 70, 30, 70, 40, 110, 55];
 /** A cat that breaks a rule: two firm knocks, clearly different from the double knock of a good cat. */
-export const CLASH_HAPTIC = [34, 60, 34];
+export const CLASH_HAPTIC = [45, 60, 45];

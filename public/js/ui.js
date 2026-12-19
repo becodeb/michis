@@ -1,6 +1,7 @@
 // Tiny DOM helpers: element builder, bottom sheets, toasts, popovers.
 import { iconEl } from './art.js';
-import { sfx } from './audio.js';
+import { sfx, haptic } from './audio.js';
+import { UI_HAPTICS } from './haptic-sets.js';
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -18,10 +19,10 @@ export function h(tag, attrs, ...kids) {
   return el;
 }
 
-export const btn = (label, cls, onclick, icon) => h('button', {
+export const btn = (label, cls, onclick, icon, tap) => h('button', {
   class: `btn ${cls || ''}`,
   type: 'button',
-  onclick: (e) => { sfx.button(); onclick(e); },
+  onclick: (e) => { sfx.button(tap); onclick(e); },
 }, icon ? iconEl(icon) : null, h('span', null, label));
 
 export function toast(msg) {
@@ -33,6 +34,7 @@ export function toast(msg) {
 
 /** Bottom sheet. Returns {el, close}. `content` is a node. */
 export function openSheet(content, { dismissible = true, onClose, cls = '' } = {}) {
+  haptic(UI_HAPTICS.sheet);
   const back = h('div', { class: 'sheet-back' });
   const sheet = h('div', { class: `sheet ${cls}`, role: 'dialog' }, h('div', { class: 'sheet-grip' }), content);
   back.appendChild(sheet);
@@ -50,13 +52,14 @@ export function openSheet(content, { dismissible = true, onClose, cls = '' } = {
   return { el: sheet, close };
 }
 
-export function ask(question, yesLabel, onYes, anchor) {
+export function ask(question, yesLabel, onYes, anchor, yesTap) {
   document.querySelector('.popover')?.remove();
+  haptic(UI_HAPTICS.sheet);
   const pop = h('div', { class: 'popover' },
     h('p', null, question),
     h('div', { class: 'row' },
       btn('Cancelar', 'ghost small', () => pop.remove()),
-      btn(yesLabel, 'primary small', () => { pop.remove(); onYes(); })));
+      btn(yesLabel, 'primary small', () => { pop.remove(); onYes(); }, null, yesTap)));
   anchor.appendChild(pop);
   const away = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', away, true); } };
   setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
@@ -66,7 +69,7 @@ export function ask(question, yesLabel, onYes, anchor) {
 export function toggleRow(label, value, onChange) {
   const input = h('input', { type: 'checkbox', class: 'switch-input' });
   input.checked = !!value;
-  input.addEventListener('change', () => { sfx.button(); onChange(input.checked); });
+  input.addEventListener('change', () => { sfx.button(UI_HAPTICS.toggle); onChange(input.checked); });
   return h('label', { class: 'toggle' }, h('span', null, label), input, h('span', { class: 'switch' }));
 }
 

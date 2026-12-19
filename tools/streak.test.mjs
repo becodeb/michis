@@ -95,10 +95,11 @@ test('visuals and vibration escalate', () => {
   assert.equal(sparkleCount(0), 0);
   assert.equal(sparkleCount(1), 14);
   assert.ok(Math.abs(punchScale(0) - 1.004) < 1e-9 && Math.abs(punchScale(1) - 1.018) < 1e-9);
-  // taps, not a notification buzz: no pulse over 40 ms, the cat a double knock that firms up, the last cat a triple knock
+  // taps, not a notification buzz: no pulse over 55 ms, the cat a double knock that firms up, the last cat a triple knock
   const pulses = (pat) => (Array.isArray(pat) ? pat.filter((_, k) => k % 2 === 0) : [pat]);
-  for (const pat of [hapticFor(0), hapticFor(0.5), hapticFor(1), WIN_HAPTIC, CLASH_HAPTIC]) assert.ok(pulses(pat).every((d) => d >= 12 && d <= 40), String(pat));
+  for (const pat of [hapticFor(0), hapticFor(0.5), hapticFor(1), WIN_HAPTIC, CLASH_HAPTIC]) assert.ok(pulses(pat).every((d) => d >= 12 && d <= 55), String(pat));
   assert.equal(pulses(hapticFor(0)).length, 2);
   assert.equal(pulses(hapticFor(1)).length, 3);
+  assert.deepEqual(hapticFor(0), [28, 40, 34], 'the first cat is the plain double knock');
   assert.ok(Math.max(...pulses(hapticFor(1))) >= Math.max(...pulses(hapticFor(0))));
 });

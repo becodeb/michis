@@ -83,10 +83,10 @@ export const releaseAllowed = (last, now) => last == null || now - last >= RELEA
 export const releaseDyad = (key) => (key[0] === 'r' ? [-12, -8] : [-12, -5]);
 export const RELEASE_GAIN = 0.72; // per note: both together are about 3 dB over a cross
 // Vibration is short taps, never a notification buzz: every pulse is at most HAPTIC_MAX_PULSE ms. Under ~10 ms many phones
-// (Samsung's motor included) feel nothing, so a cross is a crisp 14 ms tick.
-export const HAPTIC_MAX_PULSE = 40;
-export const CROSS_HAPTIC = 14;
+// (Samsung's motor included) feel nothing, so a cross is by default a crisp 18 ms tick (the choices live in haptic-sets.js).
+export { HAPTIC_MAX_PULSE } from './haptic-sets.js';
+export const CROSS_HAPTIC = 18;
 /** A fast drag lays a cross every few ms: at most one tick per this many ms, so it reads as a row of taps, not a buzz. */
 export const CROSS_HAPTIC_GAP_MS = 55;
 /** A line released: a light tap and a firmer one, like a click settling. */
-export const RELEASE_HAPTIC = [12, 28, 18];
+export const RELEASE_HAPTIC = [16, 28, 24];
