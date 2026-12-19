@@ -224,7 +224,11 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
   assert.ok(oh.filter((x) => x.rate > 1).every((x) => x.gain < Math.max(...low.map((l) => l.gain))), 'the octave is softer');
   assert.ok(!seg.some((x) => x.file === 'violate.mp3'), 'it replaces the boop');
   const vibs = await page.evaluate(() => window.__vib.slice());
-  assert.deepEqual(vibs.slice(vibBefore).filter((p) => Array.isArray(p)), [[25, 50, 25]], 'vibrates [25, 50, 25]');
+  assert.deepEqual(vibs.slice(vibBefore).filter((p) => Array.isArray(p)), [[34, 60, 34]], 'vibrates two firm knocks [34, 60, 34]');
+  // the good cats before it: a double knock that firms up (taps, never a pulse over 40 ms)
+  const good = vibs.slice(0, vibBefore).filter((p) => Array.isArray(p));
+  assert.ok(good.length >= n - 1 && good.every((p) => p.filter((_, k) => k % 2 === 0).every((d) => d >= 12 && d <= 40)), 'good cats knock: ' + JSON.stringify(good));
+  assert.deepEqual(good[0], [18, 36, 22], 'the first cat is a double knock');
   const marked = await page.evaluate(() => [...document.querySelectorAll('.cell')].map((c, i) => c.querySelector('.clash') ? i : -1).filter((i) => i >= 0));
   const expected = [];
   for (let r = 0; r < n; r++) expected.push(r * n + solution[0]);

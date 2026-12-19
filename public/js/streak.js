@@ -67,9 +67,13 @@ export const sparkleCount = (p) => Math.round(14 * p);
 /** The board's little punch: scale 1.004 for the first cat to 1.018 for the last. */
 export const punchScale = (p) => 1.004 + 0.014 * p;
 export const ACE_SPARKLES = 28;
-/** Vibration: 12 ms for the first cat, [18, 25, 30] near the end. */
+/** Vibration for a cat: a double knock ("toc-toc"), a little firmer along the streak, a triple knock at the end. Taps only. */
 export function hapticFor(p) {
-  if (p >= 0.75) return [18, 25, 30];
-  if (p >= 0.4) return [14, 20];
-  return 12;
+  if (p >= 0.75) return [22, 30, 22, 30, 30];
+  if (p >= 0.4) return [20, 32, 26];
+  return [18, 36, 22];
 }
+/** Winning: a little rhythm of taps (ta-ta, ta-ta, taa), never one long buzz. */
+export const WIN_HAPTIC = [22, 70, 22, 70, 30, 110, 40];
+/** A cat that breaks a rule: two firm knocks, clearly different from the double knock of a good cat. */
+export const CLASH_HAPTIC = [34, 60, 34];

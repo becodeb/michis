@@ -3,8 +3,8 @@ import { parseLevel, violations, relatedCells, clashCells } from './rules.js';
 import { catEl, setExpr, warmFaces, FABRICS } from './art.js';
 import { sfx, haptic } from './audio.js';
 import { puff, burst, reduced, ring, sparkles, thump, flash, glow, lightCells, fadeLights } from './fx.js';
-import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC } from './crosses.js';
-import { progress, sparkleCount, hapticFor, ACE_SPARKLES } from './streak.js';
+import { completedBy, allComplete, isComplete, lineCells, releaseAllowed, RELEASE_HAPTIC, CROSS_HAPTIC, CROSS_HAPTIC_GAP_MS } from './crosses.js';
+import { progress, sparkleCount, hapticFor, ACE_SPARKLES, WIN_HAPTIC, CLASH_HAPTIC } from './streak.js';
 import { lite, watchFrames } from './perf.js';
 import { mark } from './telemetry.js';
 import { flags } from './flags.js';
@@ -428,7 +428,7 @@ export class Board {
       } else this.put(i, EMPTY);
     }
     this.fast = false;
-    if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); haptic(6); } else sfx.remove();
+    if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); this.tick(); } else sfx.remove();
     this.commit();
     return true;
   }
@@ -459,7 +459,7 @@ export class Board {
     const news = [...v.bad].filter((i) => !wasBad.has(i));
     if (!news.length) return;
     setTimeout(() => sfx.oops(), 90);
-    haptic([25, 50, 25]);
+    haptic(CLASH_HAPTIC);
     this.clash(mover >= 0 && v.bad.has(mover) ? [mover] : news);
   }
 
@@ -654,8 +654,16 @@ export class Board {
   // ---- release: a cross that leaves a line with one open cell ----
   /** A cross was placed by hand at `i`: vibrate, and play the release if it completed a line (after `wait` ms, if it is still a cross). */
   crossed(i, wait) {
-    if (wait) { haptic(6); setTimeout(() => this.release(i), wait); return; }
-    if (!this.release(i)) haptic(6);
+    if (wait) { this.tick(); setTimeout(() => this.release(i), wait); return; }
+    if (!this.release(i)) this.tick();
+  }
+
+  /** The tick of a cross, at most one per CROSS_HAPTIC_GAP_MS (a drag over many cells is a row of taps, not a buzz). */
+  tick() {
+    const now = performance.now();
+    if (this.lastTick != null && now - this.lastTick < CROSS_HAPTIC_GAP_MS) return;
+    this.lastTick = now;
+    haptic(CROSS_HAPTIC);
   }
 
   release(i) {
@@ -717,7 +725,7 @@ export class Board {
     const anim = !reduced();
     sfx.win();
     this.aceFx();
-    haptic([25, 40, 25, 40, 90]);
+    haptic(WIN_HAPTIC);
     cats.forEach(([i, el], k) => {
       setTimeout(() => {
         setExpr(el, 'happy');

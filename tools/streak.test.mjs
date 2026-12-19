@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   progress, meowSemis, meowGain, noteSemis, layers, plan, ACE, MEOW_JITTER, MEOW_LOW, MEOW_HIGH,
-  sparkleCount, punchScale, hapticFor,
+  sparkleCount, punchScale, hapticFor, WIN_HAPTIC, CLASH_HAPTIC,
 } from '../public/js/streak.js';
 
 const sizes = [4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -95,6 +95,10 @@ test('visuals and vibration escalate', () => {
   assert.equal(sparkleCount(0), 0);
   assert.equal(sparkleCount(1), 14);
   assert.ok(Math.abs(punchScale(0) - 1.004) < 1e-9 && Math.abs(punchScale(1) - 1.018) < 1e-9);
-  assert.equal(hapticFor(0), 12);
-  assert.deepEqual(hapticFor(1), [18, 25, 30]);
+  // taps, not a notification buzz: no pulse over 40 ms, the cat a double knock that firms up, the last cat a triple knock
+  const pulses = (pat) => (Array.isArray(pat) ? pat.filter((_, k) => k % 2 === 0) : [pat]);
+  for (const pat of [hapticFor(0), hapticFor(0.5), hapticFor(1), WIN_HAPTIC, CLASH_HAPTIC]) assert.ok(pulses(pat).every((d) => d >= 12 && d <= 40), String(pat));
+  assert.equal(pulses(hapticFor(0)).length, 2);
+  assert.equal(pulses(hapticFor(1)).length, 3);
+  assert.ok(Math.max(...pulses(hapticFor(1))) >= Math.max(...pulses(hapticFor(0))));
 });
