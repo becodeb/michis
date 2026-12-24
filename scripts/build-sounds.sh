@@ -6,6 +6,7 @@
 #   meow/<freesound id>.mp3          public CC0 previews from freesound.org
 #   kis/x/Audio/*.ogg                Kenney Interface Sounds      jing/x/OGG/jingles_*/*.ogg  Kenney Music Jingles
 #   rpg/x/RPG Sound Pack/...         Kenney RPG Sound Pack        notes/*.mp3                 single notes for jingles (win section)
+#   piano/Player_dyn*_rr1_*.wav      Keys/Upright Piano of VSCO 2 CE (github.com/sgossner/VSCO-2-CE)
 #   xsets/<freesound id>/preview.mp3 HQ CC0 previews from freesound.org for cross sets g-r
 set -euo pipefail
 CACHE=${MICHIS_SOUNDS:-$HOME/.cache/michis-sounds}
@@ -233,9 +234,30 @@ j win/d "$SRC/win/692829/preview.mp3" $WT 300 0:0:1:300 4:150:1:300 7:300:1:300 
 # e "Glockenspiel" G5 B5 D6 G6 / sample toy glockenspiel (G7 as recorded) two octaves down
 LP=3500 j win/e "$SRC/win/693357/preview.mp3" $WT 250 -24:0:1:260 -20:110:1:260 -17:220:1:260 -12:330:1:650
 
+# f "Piano" (the default): a real upright piano, every note its own recording (VSCO 2 CE samples every 4 semitones, so none moves by
+# more than 2), like the background music. A soft bass note, G4 B4 D5 rising, and G major left to ring.
+# p <out> <target phone dB> <length s> <note>...   note = <sample>:<semitones>:<onset ms>:<gain>, samples under $SRC/piano
+p() {
+  local name=$1 target=$2 len=$3; shift 3
+  local n=$# k=0 tmp fc="" mix="" in=() f semi on g
+  for note in "$@"; do
+    IFS=: read -r f semi on g <<<"$note"
+    in+=(-i "$SRC/piano/Player_$f.wav")
+    fc+="[$k:a]aresample=44100,pan=mono|c0=.5*c0+.5*c1,asetrate=$(awk -v s="$semi" 'BEGIN{printf "%d", 44100*2^(s/12)}'),aresample=44100,atrim=duration=$len,volume=$g,adelay=$on[n$k];"
+    mix+="[n$k]"; k=$((k+1))
+  done
+  fc+="${mix}amix=inputs=$n:normalize=0:dropout_transition=0,aecho=0.9:0.6:41|67|103:0.12|0.09|0.06,atrim=duration=$len,afade=t=out:st=$(awk -v l="$len" 'BEGIN{print l-1.1}'):d=1.1:curve=qsin,highpass=f=90,lowpass=f=7000"
+  tmp=$(mktemp --suffix=.wav)
+  "$FFMPEG" -v error -y "${in[@]}" -filter_complex "$fc" -ac 1 -ar 44100 "$tmp"
+  local gain phone full; read -r gain phone full <<<"$(level "$tmp" "$target")"
+  "$FFMPEG" -v error -y -i "$tmp" -af "volume=${gain}dB,alimiter=limit=0.89:attack=1:release=20:level=disabled" -ac 1 -ar 44100 -c:a libmp3lame -b:a 96k "$OUT/$name.mp3"
+  rm -f "$tmp"; echo "$name: phone ${phone} dB, full ${full} dB, gain ${gain} dB"
+}
+p win/f $WT 2.9 dyn1_rr1_016:2:0:.55 dyn2_rr1_024:-2:12:.6 dyn2_rr1_024:2:165:.7 dyn2_rr1_026:1:325:.85 dyn2_rr1_028:2:505:1.5 dyn2_rr1_020:1:520:.6 dyn2_rr1_024:2:532:.7 dyn1_rr1_016:2:540:.6
+
 # ---------- kill-streak layers (js/streak.js): the game re-pitches these per cat with playbackRate ----------
-# mallet: the same recorded marimba note the win jingle is built from, as recorded (G5), one soft strike.
-b streak/mallet "$SRC/win/373586/preview.mp3" 0 0.75 1.0 2 350 -24 "lowpass=f=6000"
+# note: one soft piano note, G5 (the 77 key two semitones up), from the same piano as the win jingle.
+p streak/note -24 1.3 dyn2_rr1_028:2:0:1
 # boom: a soft low thud (Kenney drop_001 slowed down); the mid band keeps it audible on a phone speaker.
 b streak/boom "$KI/drop_001.ogg" 0 0.2 0.55 2 140 -24 "lowpass=f=1800"
 

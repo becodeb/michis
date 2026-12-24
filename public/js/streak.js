@@ -1,7 +1,7 @@
 // Kill-streak maths, pure (no DOM, no audio): each cat of a level sounds and looks a little more epic than the one
 // before, until the cat that solves the board (the "ace"). audio.js, board.js and fx.js only apply what is computed here.
 
-export const STREAK_FILES = ['streak/mallet.mp3', 'streak/boom.mp3'];
+export const STREAK_FILES = ['streak/note.mp3', 'streak/boom.mp3'];
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -19,9 +19,9 @@ export const meowGain = (p) => db(2 * p);
 /** The most a meow's pitch may wobble (a ratio, +/-): well below the gap between two cats. */
 export const MEOW_JITTER = 0.005;
 
-// The recorded mallet note is a G; the notes a streak climbs are a G major pentatonic (G A B D E) ending on that G.
+// The recorded piano note is a G; the notes a streak climbs are a G major pentatonic (G A B D E) ending on that G.
 const PENTA = [0, -3, -5, -8, -10]; // G, E, D, B, A below the tonic, going down the scale
-/** Semitones (relative to the recorded G) of the mallet note for the k-th cat of n; null for the first cat (it has none). */
+/** Semitones (relative to the recorded G) of the note for the k-th cat of n; null for the first cat (it has none). */
 export function noteSemis(k, n) {
   if (k < 2) return null;
   const j = Math.max(0, n - Math.min(k, n)); // steps below the final tonic
@@ -52,7 +52,7 @@ export function plan(k, n, conflict = false) {
 
 /** The ace, on top of the last cat's own meow: a chord on the tonic note, a full boom, a stack of its meow. */
 export const ACE = {
-  chord: [0, 4, 7, 12], // tonic, third, fifth, octave of the last mallet note
+  chord: [0, 4, 7, 12], // tonic, third, fifth, octave of the last note
   chordGain: 0.5,
   boom: 1.6,
   reverb: 0.95,

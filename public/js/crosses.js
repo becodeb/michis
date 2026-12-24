@@ -79,7 +79,7 @@ export const RELEASE_GAP_MS = 400;
 /** At most one release every 400 ms. */
 export const releaseAllowed = (last, now) => last == null || now - last >= RELEASE_GAP_MS;
 
-/** The dyad (semitones from the recorded mallet G) of a release: tonic and third for rows, tonic and fifth otherwise. */
+/** The dyad (semitones from the recorded G) of a release: tonic and third for rows, tonic and fifth otherwise. */
 export const releaseDyad = (key) => (key[0] === 'r' ? [-12, -8] : [-12, -5]);
 export const RELEASE_GAIN = 0.72; // per note: both together are about 3 dB over a cross
 // Vibration is short taps, never a notification buzz: every pulse is at most HAPTIC_MAX_PULSE ms. Under ~10 ms many phones

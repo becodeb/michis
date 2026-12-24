@@ -3,7 +3,7 @@
 Every source is CC0 1.0 (public domain); no attribution is required. Licences were checked on each source page on 2026-12-11.
 Every shipped mp3 is cut from the original by `scripts/build-sounds.sh` (mono, 44.1 kHz, 80 kbps): trimmed, pitch-shifted by a plain sample-rate change, filtered, faded and loudness-matched.
 The originals stay in `~/.cache/michis-sounds/src` (not in the repo): Freesound previews are the public CC0 preview mp3s, the Kenney packs are the OpenGameArt zips.
-Nothing is synthesised: the win jingles are one recorded note re-pitched to a rising major arpeggio.
+Nothing is synthesised: the win jingles are recorded notes: a real piano ("f"), or one note re-pitched to a rising major arpeggio.
 Which slice of which recording was picked, and why, is in the task notes (T19): the human description of the source first, then measured pitch, tremolo rate and brightness.
 
 ## Cats (`cat/<set>-<n>.mp3`, `<set>-home`)
@@ -56,6 +56,7 @@ Same rules as a-f (low, soft, 70-130 ms, about -25 dB on a phone speaker). All s
 
 | Set | Recorded note | Author | Source | Notes played |
 | --- | --- | --- | --- | --- |
+| f "Piano" (default) | [Upright Piano](https://github.com/sgossner/VSCO-2-CE/tree/master/Keys/Upright%20Piano), 8 notes, soft and medium | Simon Dalzell (Ivy Audio) for VSCO 2 CE (Versilian Studios) | GitHub, CC0 | G3 G4 B4 D5 G5, then G major ringing; every note its own recording |
 | a "Marimba" | [Marimba - F#5 (VSCO 2 one-shot)](https://freesound.org/people/sgossner/sounds/373586/) | sgossner (Versilian Studios) | Freesound | G4 B4 D5 G5 (+G3 under the last) |
 | b "Kalimba" | [G4 soft - kalimba](https://freesound.org/people/hollandm/sounds/691805/) | hollandm | Freesound | D5 G5 B5 D6 G6 |
 | c "Caja de música" | [Hand Crank Music Box [G5 Note]](https://freesound.org/people/moodyfingers/sounds/732943/) | moodyfingers | Freesound | G4 B4 D5 G5 |
@@ -70,7 +71,7 @@ Every cat of a level adds layers to its meow (js/streak.js); the game re-pitches
 
 | File | Material | Author | Source | Processing |
 | --- | --- | --- | --- | --- |
-| mallet | [Marimba - F#5 (VSCO 2 one-shot)](https://freesound.org/people/sgossner/sounds/373586/) | sgossner (Versilian Studios) | Freesound (CC0) | the same recorded note the win jingle "a" uses, one soft strike (0.75 s), low-pass 6 kHz |
+| note | Upright Piano, `Player_dyn2_rr1_028.wav` | Simon Dalzell (Ivy Audio) for VSCO 2 CE | GitHub, CC0 | G5, one soft note of the same piano as the win jingle "f" (it was a marimba until 2026-12-24) |
 | boom | `drop_001.ogg` | Kenney | Interface Sounds, https://opengameart.org/content/interface-sounds | slowed to rate 0.55 (a soft thud), low-pass 1.8 kHz |
 
 ## Background music (`music/c.mp3` ... `i.mp3`)

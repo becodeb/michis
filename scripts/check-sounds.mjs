@@ -45,7 +45,7 @@ for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets (crosses a-r) return 200 and decode`);
-assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 7 + 15);
+assert.equal(await page.locator('.set').count(), 4 + 18 + 6 + 7 + 15);
 assert.equal(await page.locator('.grid .set[data-kind=x]').count(), 18, 'every cross set (a-r) sits in the one grid');
 assert.ok(['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'].every((l) => expected.includes(`x/${l}-1.mp3`) && expected.includes(`x/${l}-off.mp3`)), 'the new sets are in the list that was fetched');
 assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Con melodía');
@@ -56,7 +56,7 @@ assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(),
   assert.equal(new Set(boxes.map((b) => b.t)).size, 9, 'two cards per row: 9 rows for 18 sets');
 }
 assert.equal(await page.locator('.set.live').count(), 7, 'cat, cross, win and music, plus the vibrations C, A, A');
-assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar A/);
+assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar F/);
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
 
 // buttons play
@@ -80,15 +80,15 @@ ok('cat play button plays');
     const got = await page.evaluate((f) => window.__michisAudio.plays.slice(f), from);
     const meows = got.filter((x) => /^cat\//.test(x.file));
     rates.push(meows[0].rate);
-    const mallets = got.filter((x) => x.file === 'streak/mallet.mp3').length;
+    const notes = got.filter((x) => x.file === 'streak/note.mp3').length;
     const wins = got.filter((x) => /^win\//.test(x.file));
-    if (press === 1) assert.equal(mallets, 0, 'the first cat has no mallet note');
-    if (press >= 2 && press < 6) assert.ok(mallets >= 1, `cat ${press} has a mallet note`);
+    if (press === 1) assert.equal(notes, 0, 'the first cat has no note');
+    if (press >= 2 && press < 6) assert.ok(notes >= 1, `cat ${press} has a note`);
     if (press < 6) { assert.equal(wins.length, 0, 'no jingle before the ace'); assert.equal(meows.length, 1); }
     else {
       assert.equal(wins.length, 1, 'the ace plays exactly one jingle');
       assert.equal(meows.length, 3, 'last meow plus a stack of two');
-      assert.ok(mallets >= 5, 'chord + note layers');
+      assert.ok(notes >= 5, 'chord + note layers');
       const jingleAt = wins[0].at;
       assert.ok(meows.every((m) => m.at < jingleAt), 'no meow starts after the jingle does');
     }
@@ -143,7 +143,7 @@ await page.reload();
 await page.mouse.click(200, 400);
 await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length === window.__michisAudio.total, null, { timeout: 8000 });
 files = await page.evaluate(() => window.__michisAudio.files);
-assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/f-1.mp3') && files.includes('win/a.mp3'));
+assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/f-1.mp3') && files.includes('win/f.mp3'));
 ok('unknown id ignored (falls back to the default), known one kept');
 await page.goto(BASE + '/sonidos.html');
 await page.waitForSelector('.set');
@@ -154,7 +154,7 @@ await page.goto(BASE + '/');
 await page.mouse.click(200, 400);
 await page.waitForFunction(() => Object.keys(window.__michisAudio.loaded).length === window.__michisAudio.total, null, { timeout: 8000 });
 files = await page.evaluate(() => window.__michisAudio.files);
-assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/q-1.mp3') && files.includes('win/a.mp3'));
+assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/q-1.mp3') && files.includes('win/f.mp3'));
 ok('"Volver a los de siempre" restores the defaults (cat G, cross Q, win A)');
 
 // ---- a real level: the streak ----
@@ -189,8 +189,8 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
     const m = seg.find((x) => /^cat\//.test(x.file));
     assert.ok(m, `cat ${r + 1} meowed`);
     meows.push(m.rate);
-    const mallets = seg.filter((x) => x.file === 'streak/mallet.mp3').length;
-    assert.equal(mallets > 0, r > 0, `cat ${r + 1} mallet layer`);
+    const notes = seg.filter((x) => x.file === 'streak/note.mp3').length;
+    assert.equal(notes > 0, r > 0, `cat ${r + 1} note layer`);
     assert.ok(r === n - 1 || !seg.some((x) => /^win\//.test(x.file)), 'no jingle before the board is solved');
   }
   for (let i = 1; i < n; i++) assert.ok(meows[i] > meows[i - 1], 'real level: meow rate strictly rises ' + meows.join());
@@ -216,10 +216,10 @@ const plays = () => page.evaluate(() => window.__michisAudio.plays.slice());
   assert.ok(!seg.some((x) => x.file === 'streak/boom.mp3'), 'and no boom');
   assert.equal(seg.filter((x) => /^cat\//.test(x.file)).length, 1, 'just one plain meow');
   assert.ok(Math.abs(seg.find((x) => /^cat\//.test(x.file)).rate - 2 ** (-6 / 12)) < 0.01, 'a plain low meow (p = 0)');
-  const oh = seg.filter((x) => x.file === 'streak/mallet.mp3');
+  const oh = seg.filter((x) => x.file === 'streak/note.mp3');
   assert.equal(oh.length, 4, 'the two-note oh-oh, once (each note with its soft octave)');
   const low = oh.filter((x) => x.rate < 1);
-  assert.ok(low.length === 2 && Math.abs(low[0].rate - 2 ** (-5 / 12)) < 0.01 && Math.abs(low[1].rate - 2 ** (-9 / 12)) < 0.01, 'two mallet notes going down');
+  assert.ok(low.length === 2 && Math.abs(low[0].rate - 2 ** (-5 / 12)) < 0.01 && Math.abs(low[1].rate - 2 ** (-9 / 12)) < 0.01, 'two notes going down');
   assert.ok(low[1].at - low[0].at > 0.09 && low[1].at - low[0].at < 0.13, 'about 110 ms apart');
   assert.ok(oh.filter((x) => x.rate > 1).every((x) => x.gain < Math.max(...low.map((l) => l.gain))), 'the octave is softer');
   assert.ok(!seg.some((x) => x.file === 'violate.mp3'), 'it replaces the boop');
@@ -278,7 +278,7 @@ const cellXY = (i) => page.evaluate((i) => { const r = document.querySelectorAll
   const run = stall < 0 ? xs : xs.slice(0, stall);
   assert.ok(run.every((x, i) => i === 0 || x.gain <= run[i - 1].gain * 1.03), 'never louder than the one before');
   if (run.length === 8) assert.ok(xs[7].gain < xs[0].gain * 0.6, 'still quieter in a fast run');
-  const rel = await page.evaluate(() => window.__michisAudio.plays.filter((x) => x.file === 'streak/mallet.mp3').length);
+  const rel = await page.evaluate(() => window.__michisAudio.plays.filter((x) => x.file === 'streak/note.mp3').length);
   assert.ok(rel >= 4, 'the release on the last tile is still there (two strips, two notes each)');
   xs = await dragStrip('b');
   assert.ok(spread(xs) < 1.06, 'the switch applies to every card, not just one');
@@ -326,7 +326,7 @@ const cellXY = (i) => page.evaluate((i) => { const r = document.querySelectorAll
   ok('game with melody (default): spread ' + spread(xs).toFixed(3));
 }
 
-const releasesIn = (list) => list.filter((x) => x.file === 'streak/mallet.mp3').length / 2;
+const releasesIn = (list) => list.filter((x) => x.file === 'streak/note.mp3').length / 2;
 {
   // a drag of 8 crosses on a 9x9 level
   const num = await page.evaluate(async () => { const m = await import(V('/js/levels.js')); for (let i = 1; i < 400; i++) if ((await m.levelByNumber(i)).n === 9) return i; });
@@ -435,7 +435,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await openWith(1, { settings: { ambient: 'relax' } });
   const files = await audioFiles();
   assert.equal(files.length, 14, '2 ui + 2 streak + 4 cat + 5 x + 1 win');
-  assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/q-1.mp3') && files.includes('win/a.mp3'), files.join());
+  assert.ok(files.includes('cat/g-1.mp3') && files.includes('x/q-1.mp3') && files.includes('win/f.mp3'), files.join());
   assert.equal(hasFile(files, /ambient\//), false, 'nothing under ambient/ is fetched');
   assert.ok(![...sounds.keys()].some((f) => /ambient\//.test(f)), 'and no such request was made');
   assert.equal(await page.evaluate(() => 'rain' in window.__michisAudio || window.__michisAudio.music.playing), false, 'no rain hook, no music');
@@ -459,19 +459,19 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.sounds', JSON.stringify({ rain: 'c', x: 'k' })); });
   await page.goto(BASE + '/sonidos.html');
   await page.waitForSelector('.set');
-  assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 7 + 15, 'cat, cross, win, music and vibration sections');
+  assert.equal(await page.locator('.set').count(), 4 + 18 + 6 + 7 + 15, 'cat, cross, win, music and vibration sections');
   assert.equal(await page.locator('.set[data-kind=rain]').count(), 0, 'no Fondo section');
-  assert.match(await page.textContent('#summary'), /gatos G, cruces K, ganar A/, 'old rain fields are ignored');
+  assert.match(await page.textContent('#summary'), /gatos G, cruces K, ganar F/, 'old rain fields are ignored');
   assert.ok(!(await page.textContent('#summary')).includes('ambiente'), 'the summary has no ambient');
   await page.click('#reset');
   assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), null);
-  assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar A/);
+  assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar F/);
   await page.locator('.set[data-kind=x][data-set=k] .pick').click();
   assert.equal(await page.evaluate(() => localStorage.getItem('michis.sounds')), JSON.stringify({ x: 'k' }));
   await openWith(1, { sounds: { x: 'k' } });
   const files = await audioFiles();
   assert.ok(files.includes('x/k-1.mp3') && !files.includes('x/q-1.mp3'), 'the picked cross wins');
-  assert.ok(files.includes('win/a.mp3') && files.includes('cat/g-1.mp3'), 'the rest stays the default');
+  assert.ok(files.includes('win/f.mp3') && files.includes('cat/g-1.mp3'), 'the rest stays the default');
   ok('a /sonidos.html pick wins over the default; reset returns to cat G, cross Q, win A; no Fondo/Música sections');
 }
 
@@ -495,7 +495,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   assert.equal(hasFile(await audioFiles(), /^music\//), false);
   ok('Música de fondo off: nothing under music/ is fetched');
 
-  // on from Settings: it starts right away, looping [0.15, 128.15]; off stops it
+  // on from Settings: it starts right away; off stops it
   await openHome({});
   await page.click('.gear');
   await page.waitForSelector('.sheet label.toggle');
@@ -504,11 +504,20 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
   let m = await music();
   assert.equal(m.file, 'music/g.mp3');
-  assert.ok(Math.abs(m.loopStart - 0.15) < 1e-6 && Math.abs(m.loopEnd - 154.818) < 1e-6, `loops [0.15, 154.818]: ${m.loopStart}-${m.loopEnd}`);
+  assert.equal(m.loops, false, 'the pieces take turns');
   assert.equal(sounds.get('sounds/music/g.mp3'), 200);
   await musicToggle().evaluate((el) => el.click());
   await page.waitForFunction(() => !window.__michisAudio.music.playing, null, { timeout: 3000 });
-  ok('Settings: the toggle starts music/g.mp3 looping [0.15, 154.818] and stops it');
+  ok('Settings: the toggle starts music/g.mp3 and stops it');
+  await musicToggle().evaluate((el) => el.click());
+  for (const f of ['music/g.mp3', 'music/h.mp3', 'music/i.mp3', 'music/g.mp3']) {
+    await page.waitForFunction((x) => window.__michisAudio.music.file === x, f, { timeout: 20000 });
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.__michisAudio.loaded).filter((x) => /^music\//.test(x))), [f], 'only the piece that plays stays decoded');
+    await page.evaluate(() => window.__michisAudio.endMusic());
+  }
+  ok('when a piece ends the next one follows, round and round');
+  await musicToggle().evaluate((el) => el.click());
+  await page.waitForFunction(() => !window.__michisAudio.music.playing, null, { timeout: 3000 });
 
   // on, then a level: the same source keeps playing (not restarted)
   await musicToggle().evaluate((el) => el.click());
@@ -567,6 +576,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.mouse.click(200, 400);
   await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
   assert.equal((await music()).file, 'music/e.mp3');
+  assert.equal((await music()).loops, true, 'a picked piece loops alone');
   ok('"Probar en el juego" on E plus the toggle plays music/e.mp3');
 }
 // ---- vibration choice (T38) ----

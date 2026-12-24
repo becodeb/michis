@@ -43,6 +43,7 @@ export const X_SETS = [
 // The jingle when a level is won: only the notes, no cat on top (the owner asked for that).
 // `notes` is what is played (all rise and end on the tonic of a major chord).
 export const WIN_SETS = [
+  { id: 'f', name: 'Piano', note: 'Notas de piano que suben y un acorde que queda sonando.', notes: 'sol-si-re-sol', file: 'win/f.mp3', gain: 1 },
   { id: 'a', name: 'Marimba', note: 'Cuatro notas que suben, cálidas.', notes: 'sol-si-re-sol', file: 'win/a.mp3', gain: 1 },
   { id: 'b', name: 'Kalimba', note: 'Cinco notas rápidas y brillantes.', notes: 're-sol-si-re-sol', file: 'win/b.mp3', gain: 1 },
   { id: 'c', name: 'Caja de música', note: 'Una escalerita tierna.', notes: 'sol-si-re-sol', file: 'win/c.mp3', gain: 1 },
@@ -65,7 +66,7 @@ export const MUSIC_SETS = [
 ];
 
 /** What the game plays unless this device picked its own set on /sonidos.html. */
-export const DEFAULTS = { cat: 'g', x: 'q', win: 'a', music: 'g', hcross: HAPTIC_DEFAULTS.cross, hcat: HAPTIC_DEFAULTS.cat, hwin: HAPTIC_DEFAULTS.win };
+export const DEFAULTS = { cat: 'g', x: 'q', win: 'f', music: 'g', hcross: HAPTIC_DEFAULTS.cross, hcat: HAPTIC_DEFAULTS.cat, hwin: HAPTIC_DEFAULTS.win };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
 // hcross / hcat / hwin are the vibrations (js/haptic-sets.js), picked the same way as the sounds
@@ -103,6 +104,10 @@ export function choose(kind, id, melody = true) {
 export function clearChoice() { try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ } }
 
 export const setOf = (kind, id) => LISTS[kind].find((s) => s.id === id) || LISTS[kind].find((s) => s.id === DEFAULTS[kind]);
+
+const ROUND = ['g', 'h', 'i'];
+/** The piece that follows `id`, or null when this device picked one (then it loops). */
+export const afterMusic = (id) => (saved().music || !ROUND.includes(id) ? null : setOf('music', ROUND[(ROUND.indexOf(id) + 1) % ROUND.length]));
 
 /** Every file a set needs. */
 export function filesOf(kind, set) {

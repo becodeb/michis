@@ -4,7 +4,7 @@
 // Respects the mute setting. A sample that is not decoded yet is skipped silently.
 
 import { settings } from './storage.js';
-import { activeSets, filesOf, UI_FILES } from './sound-sets.js';
+import { activeSets, afterMusic, filesOf, UI_FILES } from './sound-sets.js';
 import { UI_HAPTICS } from './haptic-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
@@ -216,7 +216,7 @@ function catSound(set, k, n, conflict = false) {
   if (!L) return;
   if (st.note !== null) {
     // low notes ring longer and add up louder with the meow: tilt them down a little
-    const note = (extra, g) => play('streak/mallet.mp3', 'cat', { rate: semitones(st.note + extra), gain: g * 2 ** (st.note / 24), jitter: 0, gainJitter: 0, send: verb });
+    const note = (extra, g) => play('streak/note.mp3', 'cat', { rate: semitones(st.note + extra), gain: g * 2 ** (st.note / 24), jitter: 0, gainJitter: 0, send: verb });
     note(0, L.note);
     if (L.octave) note(12, L.octave);
     if (L.fifth) note(7, L.fifth);
@@ -232,8 +232,8 @@ const xTick = (set, melody = active.melody) => {
   crossState = a.state;
   play(set.takes[0], 'x', { rate: semitones(a.semis), gain: set.gain * a.gain, jitter: 0.01, gainJitter: 0.01 });
 };
-/** A line is about to be solved: a soft low mallet dyad (tonic and third or fifth) on top of the cross. */
-const xRelease = (key) => { for (const s of releaseDyad(key)) play('streak/mallet.mp3', 'x', { rate: semitones(s), gain: RELEASE_GAIN, jitter: 0.005, gainJitter: 0.01 }); };
+/** A line is about to be solved: a soft low dyad (tonic and third or fifth) on top of the cross. */
+const xRelease = (key) => { for (const s of releaseDyad(key)) play('streak/note.mp3', 'x', { rate: semitones(s), gain: RELEASE_GAIN, jitter: 0.005, gainJitter: 0.01 }); };
 const xOff = (set, step = 0) => play(set.off, 'soft', { gain: set.gain * Math.max(0.55, 0.94 ** step), jitter: 0.03 });
 /**
  * The win jingle. With `ace` it is the end of a streak: a chord, a full boom and a stack of the last meow come first,
@@ -253,9 +253,9 @@ function winSound(set, ace = false) {
 }
 
 function aceSound() {
-  // the chord is built on the tonic mallet note (the recorded G, which the last cat of a streak plays)
+  // the chord is built on the tonic note (the recorded G, which the last cat of a streak plays)
   for (const [i, s] of ACE.chord.entries()) {
-    play('streak/mallet.mp3', 'cat', { rate: semitones(s), gain: ACE.chordGain, jitter: 0, gainJitter: 0, when: i * 0.006, send: ACE.reverb });
+    play('streak/note.mp3', 'cat', { rate: semitones(s), gain: ACE.chordGain, jitter: 0, gainJitter: 0, when: i * 0.006, send: ACE.reverb });
   }
   play('streak/boom.mp3', 'cat', { gain: ACE.boom, jitter: 0, gainJitter: 0 });
   if (lastMeow) {
@@ -275,17 +275,17 @@ export const sfx = {
   cat(k, n, conflict = false) { catSound(active.cat, k, n, conflict); },
   remove() { xOff(active.x); },
   boop() { play('violate.mp3', 'soft', { rate: 0.9 }); },
-  // A cat in the wrong place: a comic "oh-oh", two low mallet notes going down.
+  // A cat in the wrong place: a comic "oh-oh", two low notes going down.
   // Each note carries a softer octave above it: the low one alone has almost nothing over 500 Hz, which a phone speaker drops.
-  oops() { OOPS.forEach((s, k) => [[s, 1], [s + 12, OOPS_OCTAVE]].forEach(([st, g]) => play('streak/mallet.mp3', 'cat', { rate: semitones(st), gain: OOPS_GAIN * g, jitter: 0, gainJitter: 0, when: k * 0.11 }))); },
+  oops() { OOPS.forEach((s, k) => [[s, 1], [s + 12, OOPS_OCTAVE]].forEach(([st, g]) => play('streak/note.mp3', 'cat', { rate: semitones(st), gain: OOPS_GAIN * g, jitter: 0, gainJitter: 0, when: k * 0.11 }))); },
   // every sound with a tap of its own (UI_HAPTICS): the vibration setting is the only switch, so it also works with Sonido off
   button(tap = UI_HAPTICS.button) { haptic(tap); play('button.mp3', 'ui'); },
   // The ace: the board is solved.
   win() { winSound(active.win, true); },
   // Soft low meow: the sleeping cat on the home screen (and, each with its own pitch, the cats of the house).
   meow(semis = 0) { haptic(UI_HAPTICS.button); play(active.cat.home, 'cat', { rate: semitones(semis), gain: active.cat.gain, jitter: 0.03 }); },
-  // One soft mallet note, `semis` over its own pitch, in `when` seconds.
-  note(semis = 0, when = 0, gain = 0.6) { play('streak/mallet.mp3', 'cat', { rate: semitones(semis), gain, jitter: 0, gainJitter: 0, when }); },
+  // One soft piano note, `semis` over its own pitch, in `when` seconds.
+  note(semis = 0, when = 0, gain = 0.6) { play('streak/note.mp3', 'cat', { rate: semitones(semis), gain, jitter: 0, gainJitter: 0, when }); },
 };
 
 /** The same sounds for any set, used by the audition page (/sonidos.html). */
@@ -307,9 +307,11 @@ window.__michisAudio = {
   get loaded() { return Object.fromEntries([...buffers].map(([k, b]) => [k, Math.round(b.duration * 1000)])); },
   get total() { return gameFiles.length; },
   get files() { return [...gameFiles]; },
+  /** Ends the piece that plays, as if it had got to its end. */
+  endMusic() { if (music) music.src.stop(); },
   get music() {
     return {
-      file: music ? music.file : null, playing: !!music, loopStart: music ? music.src.loopStart : null, loopEnd: music ? music.src.loopEnd : null, gain: music ? music.g.gain.value : null,
+      file: music ? music.file : null, playing: !!music, loops: music ? music.src.loop : null, loopStart: music ? music.src.loopStart : null, loopEnd: music ? music.src.loopEnd : null, gain: music ? music.g.gain.value : null,
       preview: prev ? { file: prev.file, loop: prev.src.loop, loopStart: prev.src.loopStart, loopEnd: prev.src.loopEnd, duration: prev.src.buffer.duration } : null,
     };
   },
@@ -319,8 +321,9 @@ window.__michisAudio = {
 // One looping AudioBufferSourceNode behind a gain (no per-frame work), fading in over MUSIC.fade s. It plays across screens, is
 // faded out while the page is hidden and stops with Sonido or the toggle. With the toggle off its file is never fetched.
 // Each file is one period of exactly the set's `loop` s with MUSIC.pad s of its own continuation on both sides (scripts/build-sounds.sh).
-const MUSIC = { pad: 0.15, fade: 2, hidden: 0.5, duck: 0.5, duckIn: 0.15, duckHold: 2 };
+const MUSIC = { pad: 0.15, fade: 2, hidden: 0.5, duck: 0.18, duckIn: 0.15, duckHold: 2.6, breath: 1.5 };
 let musicOn = settings().music === true;
+let piece = active.music; // the set that plays now, or the next one to
 let music = null; // {src, g, duck, file}: the game's music
 let prev = null; // {src, g, file}: the audition on /sonidos.html
 
@@ -351,12 +354,27 @@ function fadeOut(r, fade) {
   r.src.onended = () => { r.src.disconnect(); r.g.disconnect(); if (r.duck) r.duck.disconnect(); };
 }
 
+/** The three piano pieces take turns, with a breath between them; a piece picked on /sonidos.html loops alone. */
 function musicStart() {
-  const set = active.music;
+  const set = piece;
   if (!musicOn || music || !set.file || !enabled || !ctx || !unlocked || document.hidden || prev) return;
   const buf = buffers.get(set.file);
   if (!buf) { fetchFiles([set.file]); decode(set.file).then((b) => { if (b) musicStart(); }); return; }
-  music = { ...loopNodes(buf, set.loop), file: set.file };
+  const r = music = { ...loopNodes(buf, set.loop), file: set.file };
+  const next = afterMusic(set.id);
+  if (!next) return;
+  const end = ctx.currentTime + set.loop;
+  r.src.loop = false;
+  r.g.gain.setValueAtTime(1, end - MUSIC.fade);
+  r.g.gain.linearRampToValueAtTime(0, end);
+  r.src.stop(end);
+  r.src.onended = () => {
+    r.src.disconnect(); r.g.disconnect(); r.duck.disconnect();
+    for (const m of [buffers, decoding, raw]) m.delete(set.file); // minutes of sound: only the piece that plays stays decoded
+    music = null;
+    piece = next;
+    setTimeout(musicStart, MUSIC.breath * 1000);
+  };
 }
 function musicStop(fade = 0.5) {
   const r = music;
@@ -370,7 +388,7 @@ export function setMusic(v) {
   if (musicOn) musicStart(); else musicStop(0.5);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { musicStop(MUSIC.hidden); previewStop(MUSIC.hidden); } else musicStart(); });
-/** The win jingle starts `when` s from now: the music dips about 6 dB under it for a couple of seconds. */
+/** The win jingle starts `when` s from now: the music dips well under it (they may be in different keys) for a couple of seconds. */
 function duckMusic(when) {
   if (!music) return;
   const p = music.duck.gain; const t = ctx.currentTime + when;

@@ -36,7 +36,7 @@ test('the meow gets louder by about 2 dB', () => {
   assert.ok(Math.abs(20 * Math.log10(meowGain(1)) - 2) < 1e-9);
 });
 
-test('mallet notes: none for the first cat, strictly rising, pentatonic, the last on the tonic', () => {
+test('streak notes: none for the first cat, strictly rising, pentatonic, the last on the tonic', () => {
   const penta = new Set([0, 2, 4, 7, 9]); // G A B D E over the tonic
   for (const n of sizes) {
     assert.equal(noteSemis(1, n), null);
