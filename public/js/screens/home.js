@@ -5,6 +5,7 @@ import * as store from '../storage.js';
 import * as api from '../api.js';
 import { catEl, setExpr, iconEl, skinById, mix } from '../art.js';
 import { dress } from '../wear.js';
+import { wordmark, lap, teller } from '../home-toys.js';
 import { flameEl, medalEl } from '../badges.js';
 import { todayStr, levelByNumber, sizeHint, fmtTime } from '../levels.js';
 import { setBar } from '../theme.js';
@@ -15,18 +16,6 @@ import { burst } from '../fx.js';
 import { openSettings } from './settings.js';
 import { installPill, maybeAutoOpen } from '../install.js';
 import { rankToday, homeLine, cacheFor } from '../daily-rank.js';
-
-const SVGNS = 'http://www.w3.org/2000/svg';
-
-function wordmark() {
-  const title = h('h1', { class: 'wordmark', 'aria-label': 'Michis' });
-  const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 250 80');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = '<text x="125" y="64" text-anchor="middle" font-family="Fredoka, ui-rounded, system-ui, sans-serif" font-size="74" font-weight="700" letter-spacing="1" fill="currentColor">Michis</text>';
-  title.append(svg);
-  return title;
-}
 
 const ROOM_DARK = 0.4; // how much of the room colour the dark theme keeps (--room-keep in styles.css)
 const PATH = 5; // levels come in blocks of five; from the endless ones on, the fifth is a hard one
@@ -53,11 +42,9 @@ export function homeScreen() {
   }, h('span', { class: 'disc' }, iconEl('paw')), fresh ? h('i', { class: 'dot' }) : null);
   const nap = h('div', { class: 'nap' },
     h('div', { class: 'patch' }), cat, h('span', { class: 'zz' }, 'z'), h('span', { class: 'zz b' }, 'z'), swap);
-  let t = null;
   let opening = null;
-  nap.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.swap-badge') || opening) return;
-    clearTimeout(t);
+  const wake = () => {
+    if (opening) return;
     nap.querySelector('.bubble')?.remove();
     nap.classList.remove('awake');
     void nap.offsetWidth;
@@ -66,7 +53,10 @@ export function homeScreen() {
     sfx.meow();
     nap.append(h('span', { class: 'bubble' }, '¡Miau!'));
     opening = setTimeout(() => go('#/collection'), 300);
-  });
+  };
+  const news = teller(nap);
+  const letGo = lap(nap, cat, { onTap: wake, onPurr: () => { if (store.findLook('bufanda')) news.tell(1700); } });
+  const name = wordmark(() => { if (store.findLook('color')) { api.syncProfile(); news.tell(1100); } });
 
   const flap = catFlap();
 
@@ -150,7 +140,7 @@ export function homeScreen() {
 
   paintDaily();
   const el = h('main', { class: 'screen home', style: `--room:${room}` },
-    h('div', { class: 'scene' }, wordmark(), flap, nap),
+    h('div', { class: 'scene' }, name.el, flap, nap),
     installPill(),
     crownChip(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
@@ -160,7 +150,8 @@ export function homeScreen() {
       btn(`Jugar nivel ${num}`, 'primary', () => go(`#/play/${num}`)),
       h('div', { class: 'tiles' }, dailyBtn, friendsBtn)));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
-  return { el, destroy() { dead = true; undress(); setBar(null); clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
+  news.tell(1000);
+  return { el, destroy() { dead = true; undress(); setBar(null); news.stop(); letGo(); name.stop(); clearTimeout(opening); clearTimeout(autoT); } };
 }
 
 /** The cat's own door, in a corner of the wall. It is just there: the first touch swings it, the second wakes somebody up, the third... */

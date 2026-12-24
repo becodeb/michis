@@ -1,6 +1,8 @@
 // The room and its things, as SVG strings. The stage is 360 x 780; the room is painted wider and taller than that, so a phone of
 // any shape sees wall and floor to its edges. Whatever can be touched or moves is a picture of its own.
 
+import { BUILDING, SECRETS, SPINES } from './secrets.js';
+
 const R = (x, y, w, h, r, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${extra}/>`;
 const doc = (x, y, w, h, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}">${inner}</svg>`;
 const FONT = 'font-family="ui-rounded,system-ui,sans-serif"';
@@ -59,6 +61,40 @@ export function skyDoc(phase) {
   s += [[6, 120], [48, 116], [72, 126], [100, 118], [40, 116], [100, 128]].slice(0, k.lit).map(([x, y]) => R(x, y, 5, 6, 1, '#FFD98A')).join('');
   return doc(0, 0, 112, 146, s);
 }
+
+// ---- the building across the street: small in the window at night, and close
+const WALLS = ['#C0607A', '#4E9C93', '#D3A046', '#6C82C8'];
+const { n: FLOORS, reg: PAINT } = BUILDING;
+/** The painted wall behind the windows, cells of `c`, with a joint where two colours meet. */
+const painted = (x, y, c) => PAINT.map((k, i) => R(x + (i % FLOORS) * c, y + ((i / FLOORS) | 0) * c, c + 0.3, c + 0.3, 0, WALLS[k])).join('');
+/** What is seen from the room, 48 x 138: the windows are up where nobody sits in front. */
+export function buildingDoc(lit) {
+  const windows = PAINT.map((_, i) => R(6.500 + (i % 4) * 10, 17 + ((i / 4) | 0) * 10, 5, 6, 0.8, lit.has(i) ? '#FFE08F' : '#232348')).join('');
+  return doc(0, 0, 48, 138, `${R(8, 4, 6, 10, 0, '#2B2A50')}${R(1, 10, 46, 5, 1, '#3A3866')}${R(3, 13, 42, 125, 0, '#33325C')}${painted(4, 15, 10)}${R(4, 15, 40, 40, 0, '#1B1740', 'opacity=".28"')}${windows}${[64, 78, 92, 106].map((y) => R(8, y, 32, 5, 1, '#232348')).join('')}`);
+}
+/** Close, 268 x 330; the first window's cell starts at (10, 46) and each is 62. */
+export const CLOSE = { x: 10, y: 46, c: 62, w: 268, h: 330 };
+export function facadeDoc() {
+  const { x, y, c, w, h } = CLOSE;
+  let s = `${R(40, 0, 26, 34, 3, '#2B2A50')}${R(36, 0, 34, 8, 3, '#3A3866')}${R(4, 34, w - 8, h - 34, 4, '#3A3866')}${R(0, 28, w, 14, 5, '#514E86')}${painted(x, y, c)}`;
+  for (let i = 0; i < 16; i++) { // the joints
+    const cx = x + (i % 4) * c; const cy = y + ((i / 4) | 0) * c;
+    if (i % 4 < 3 && PAINT[i] !== PAINT[i + 1]) s += `<path d="M${cx + c} ${cy}v${c}" stroke="#2B2A50" stroke-width="4" stroke-linecap="round"/>`;
+    if (i < 12 && PAINT[i] !== PAINT[i + 4]) s += `<path d="M${cx} ${cy + c}h${c}" stroke="#2B2A50" stroke-width="4" stroke-linecap="round"/>`;
+    s += `${R(cx + 12, cy + 8, 38, 44, 5, '#F6EFE2')}${R(cx + 15, cy + 11, 32, 38, 3, '#232348')}<path d="M${cx + 31} ${cy + 11}v38M${cx + 15} ${cy + 28}h32" stroke="#4A4A86" stroke-width="2"/>${R(cx + 9, cy + 51, 44, 5, 2, '#FFFAF0')}`;
+  }
+  s += `${R(x, y + 4 * c, 4 * c, h - y - 4 * c, 0, '#2B2A50')}${R(116, h - 28, 36, 28, 4, '#1B1740')}<circle cx="145" cy="${h - 13}" r="2" fill="#FFD98A"/>`;
+  return doc(0, 0, w, h, s);
+}
+/** One window with the light on and somebody at it, a cell of 62. */
+export const litDoc = () => doc(0, 0, 62, 62, `${R(15, 11, 32, 38, 3, '#FFDF8E')}${R(15, 11, 32, 14, 3, '#FFF0BF')}<path d="M20 49v-9c0-3 1-5 3-7l-1-9 6 4h6l6-4-1 9c2 2 3 4 3 7v9z" fill="#3A2F4A"/><circle cx="27.500" cy="35" r="1.700" fill="#FFE08F"/><circle cx="34.500" cy="35" r="1.700" fill="#FFE08F"/>`);
+
+/** A page pinned to the wall: a board, and somebody who began by its corners. */
+export function pageDoc() {
+  const cell = (i) => { const x = 11 + (i % 5) * 13; const y = 16 + ((i / 5) | 0) * 13; const corner = [0, 4, 20, 24].includes(i); return R(x, y, 12, 12, 2.5, corner ? '#F2B8C6' : '#E9E0F2') + (corner ? `<path d="M${x + 3} ${y + 3}l6 6M${x + 9} ${y + 3}l-6 6" stroke="#B53A60" stroke-width="2.200" stroke-linecap="round"/>` : ''); };
+  return doc(0, 0, 88, 92, `<g transform="rotate(-3 44 46)"><path d="M5 7h76v68l-9 10H5z" fill="#FFFAF0"/><path d="M81 75l-9 10V75z" fill="#DDD0BA"/>${Array.from({ length: 25 }, (_, i) => cell(i)).join('')}</g><circle cx="43" cy="8" r="4.500" fill="#E8587F"/><circle cx="41.500" cy="6.500" r="1.400" fill="#fff" opacity=".7"/>`);
+}
+
 export function windowDoc() {
   const curtain = (d) => `<path d="${d}" fill="#E9A33B"/>`;
   return doc(170, 70, 190, 220, `<path d="M212 92h112a12 12 0 0 1 12 12v146a12 12 0 0 1-12 12h-112a12 12 0 0 1-12-12v-146a12 12 0 0 1 12-12zM212 104v146h112v-146z" fill="#F6EFE2" fill-rule="evenodd"/><path d="M268 104v146M212 172h112" stroke="#F6EFE2" stroke-width="6"/>
@@ -76,7 +112,7 @@ export function medalsDoc(list) {
 
 // ---- things: [picture, width, height] in stage units
 const thing = (vw, vh, w, inner) => ({ svg: doc(0, 0, vw, vh, inner), w, h: (w * vh) / vw });
-const book = (w, h, f) => thing(w, h, w, R(0, 0, w, h, 2, f) + R(0, 7, w, 3, 0, '#fff', 'opacity=".4"'));
+const book = (name, w, h, f) => thing(w, h, w, `${R(0, 0, w, h, 2, f)}${R(0, 5, w, 2, 0, '#fff', 'opacity=".4"')}${R(0, h - 6, w, 2, 0, '#fff', 'opacity=".4"')}${R(1.2, h - 25, w - 2.4, 14, 1.5, '#FFF8EA')}<g transform="translate(${w / 2 - 5.6} ${h - 23.6}) scale(.56)">${SECRETS[SPINES[name]][2]}</g>`);
 const mouse = '<path d="M4 15C-1 12 2 6 0 3" fill="none" stroke="#C98C9A" stroke-width="1.800" stroke-linecap="round"/><path d="M4 16C4 8 12 5 20 6C27 7 32 11 34 15C34 18 30 19 26 19H8C5 19 4 18 4 16Z" fill="#9A93A6"/><circle cx="21" cy="6.500" r="4.200" fill="#9A93A6"/><circle cx="21" cy="6.800" r="2.400" fill="#E3AEB8"/><circle cx="27.500" cy="11.500" r="1.300" fill="#2E2438"/><circle cx="33.600" cy="15" r="1.500" fill="#D9737D"/>';
 const boxUp = '<path d="M8 26h114l-8 48H16z" fill="#D9A56B"/><path d="M8 26h114l-1.500 9H9.500z" fill="#E8BC86"/><path d="M54 26h22v22H54z" fill="#F3E3C4" opacity=".75"/>';
 export const THINGS = {
@@ -91,7 +127,7 @@ export const THINGS = {
   moth: thing(26, 20, 21, '<path d="M13 10C7 0 0 2 2 9C3 14 10 14 13 10ZM13 10C19 0 26 2 24 9C23 14 16 14 13 10Z" fill="#FFF1CE"/><path d="M13 5v9" stroke="#8A6A3A" stroke-width="2.200" stroke-linecap="round"/>'),
   cushion: thing(52, 52, 52, `<g transform="rotate(-10 26 26)">${R(6, 6, 40, 40, 9, '#F0C04C')}<g transform="translate(15 15) scale(.92)" fill="#C98F1E">${PAW}</g></g>`),
   mouse: thing(36, 20, 27, mouse),
-  bookRed: book(12, 44, '#C8506A'), bookYellow: book(9, 38, '#F0C04C'), bookBlue: book(13, 48, '#3E5C94'), bookWhite: book(8, 36, '#EDE3D0'),
+  bookRed: book('bookRed', 15, 44, '#C8506A'), bookYellow: book('bookYellow', 14, 38, '#E2AC2E'), bookBlue: book('bookBlue', 16, 48, '#3E5C94'), bookWhite: book('bookWhite', 14, 34, '#CDBBA0'),
   // the pot in front of its leaves; the flower only comes out for who insists
   leaves: thing(36, 40, 36, '<g fill="#3F7D54"><path d="M18 40C8 32 4 18 8 10C16 16 19 28 18 40Z"/><path d="M18 40C28 34 34 22 30 12C21 17 16 28 18 40Z"/></g><path d="M18 40C13 26 15 10 19 4C24 14 23 28 18 40Z" fill="#57A06C"/>'),
   pot: thing(28, 24, 28, '<path d="M4 6h20l-3 18H7z" fill="#D86A4A"/><path d="M2 1h24v7H2z" fill="#EB8160"/>'),

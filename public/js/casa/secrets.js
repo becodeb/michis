@@ -1,4 +1,6 @@
 // The secrets of the house, the rules of the ones that ask for something in order, and the drawings they leave in the frame on the wall.
+import { violations } from '../rules.js';
+export { inOrder } from '../puzzles.js';
 
 /** Each secret with its doodle (a 20 x 20 drawing) and where it goes on the paper (100 x 68). The blank paper never tells how many there are. */
 export const SECRETS = {
@@ -17,22 +19,37 @@ export const SECRETS = {
   gato: [70, 48, '<path d="M4 9l1-7 4 3h2l4-3 1 7c1 5-2 8-6 8s-7-3-6-8z" fill="#3A2F35"/><circle cx="7.500" cy="9.500" r="1.200" fill="#F3C246"/><circle cx="12.500" cy="9.500" r="1.200" fill="#F3C246"/>'],
 };
 
-/** The frame on the wall, 116 x 84, with the doodles of what has been found so far. */
-export function frameDoc(found) {
-  const drawn = Object.keys(SECRETS).map((id, k) => [id, k]).filter(([id]) => found.includes(id));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 84"><rect x="1" y="1" width="114" height="82" rx="5" fill="#B97A45"/><rect x="4" y="4" width="108" height="76" rx="3" fill="#8E5730"/><rect x="8" y="8" width="100" height="68" rx="1.500" fill="#FFF8EA"/><g transform="translate(8 8)">${
-    drawn.map(([id, k]) => [...SECRETS[id], k]).map(([x, y, d, k]) => `<g transform="translate(${x - 8} ${y - 8}) rotate(${((k * 37) % 17) - 8} 10 10) scale(.82)">${d}</g>`).join('')}</g></svg>`;
+/** Four of the doodles are also on the spines of the books, in the order they stand on the shelf. Touched like that in the frame, they are a tune. */
+export const SPINES = { bookRed: 'mimos', bookYellow: 'cielo', bookBlue: 'taza', bookWhite: 'pez' };
+
+const bloom = (x, y, k, f) => `<g transform="translate(${x} ${y}) scale(${k})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cy="-5" rx="3.600" ry="4.600" fill="${f}" transform="rotate(${a})"/>`).join('')}<circle r="3" fill="#FFD76A"/></g>`;
+const GARLAND = '<path d="M6 30C2 14 14 4 32 6M110 54c4 16-8 26-26 24" fill="none" stroke="#57A06C" stroke-width="3" stroke-linecap="round"/>'
+  + bloom(9, 10, 1.05, '#FF9DBB') + bloom(23, 6, 0.8, '#fff') + bloom(6, 25, 0.8, '#B9A6F0') + bloom(107, 74, 1.05, '#FF9DBB') + bloom(93, 78, 0.8, '#fff') + bloom(110, 59, 0.8, '#B9A6F0');
+
+/** Which drawn doodle is at a point of the frame's picture (null: none). */
+export function doodleAt(found, x, y) {
+  let best = null; let near = 12;
+  for (const id of Object.keys(SECRETS)) {
+    const d = Math.hypot(x - SECRETS[id][0] - 8.2, y - SECRETS[id][1] - 8.2);
+    if (found.includes(id) && d < near) { best = id; near = d; }
+  }
+  return best;
 }
 
-/** Taps that only count when they come in this order; a wrong one starts over (and counts itself when it is the first). */
-export function inOrder(order) {
-  let at = 0;
-  return (id) => {
-    at = id === order[at] ? at + 1 : id === order[0] ? 1 : 0;
-    const step = at;
-    if (at === order.length) at = 0;
-    return { step, done: step === order.length };
-  };
+/** The building across the street: four floors of four windows, in four colours. `reg` is the colour of each window; one is always lit. */
+export const BUILDING = { n: 4, reg: [0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 1, 2, 2, 3, 3], first: 7 };
+/** The windows (a Set) seen as a board: is it solved, and which ones are in each other's way? */
+export function windows(lit) {
+  const { n, reg } = BUILDING;
+  const v = violations(n, reg, reg.map((_, i) => (lit.has(i) ? 2 : 0)));
+  return { solved: v.cats.length === n && !v.bad.size, bad: v.bad };
+}
+
+/** The frame on the wall, 116 x 84, with the doodles of what has been found so far, and flowers around it for who played their tune. */
+export function frameDoc(found, flowers = false) {
+  const drawn = Object.keys(SECRETS).map((id, k) => [id, k]).filter(([id]) => found.includes(id));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 84"><rect x="1" y="1" width="114" height="82" rx="5" fill="#B97A45"/><rect x="4" y="4" width="108" height="76" rx="3" fill="#8E5730"/><rect x="8" y="8" width="100" height="68" rx="1.500" fill="#FFF8EA"/><g transform="translate(8 8)">${
+    drawn.map(([id, k]) => [...SECRETS[id], k]).map(([x, y, d, k]) => `<g transform="translate(${x - 8} ${y - 8}) rotate(${((k * 37) % 17) - 8} 10 10) scale(.82)">${d}</g>`).join('')}</g>${flowers ? GARLAND : ''}</svg>`;
 }
 
 /** `n` taps, none more than `gap` ms after the one before (by the time of the event itself: a busy phone may tell late). Returns how many so far; the last one starts over. */

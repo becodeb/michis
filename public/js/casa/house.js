@@ -3,8 +3,8 @@ import { Stage } from './stage.js';
 import { Cat, SPOT, depth } from './cat.js';
 import { director } from './scenes.js';
 import { secrets } from './touch.js';
-import { frameDoc } from './secrets.js';
-import { GLASS, ROOM, THINGS, medalsDoc, roomDoc, skyDoc, windowDoc } from './room.js';
+import { BUILDING, frameDoc } from './secrets.js';
+import { CLOSE, GLASS, ROOM, THINGS, buildingDoc, facadeDoc, litDoc, medalsDoc, pageDoc, roomDoc, skyDoc, windowDoc } from './room.js';
 
 const VOICES = [0, -3, 2, 5, -5, 3, -2];
 // how the cats are found on arrival: where, how, with which face
@@ -15,9 +15,10 @@ const CANVAS = { w: 360, h: 780 };
 
 /**
  * `el` is the box it fills, `cats` the ids of who is home (the chosen one first, wearing `wear`), `medals` the ones won, `now` a moment (when.js),
- * `found` the ids of the secrets known so far, and `onFind(id)` hears about each one, known or not.
+ * `found` the ids of the secrets known so far, and `onFind(id)` hears about each one, known or not. `looks` are the ids of the looks found so far
+ * (looks.js), and `onLook(id)` hears about one found here.
  */
-export function createHouse(el, { cats: ids, wear = null, medals, now, found, onFind }) {
+export function createHouse(el, { cats: ids, wear = null, medals, now, found, onFind, looks = [], onLook = () => {} }) {
   const box = el.getBoundingClientRect();
   const scale = Math.min(box.width / CANVAS.w, box.height / CANVAS.h);
   const world = document.createElement('div');
@@ -56,13 +57,22 @@ export function createHouse(el, { cats: ids, wear = null, medals, now, found, on
   const nightSky = stage.make('night-pane', sky);
   layer('', skyDoc('night'), pane, 0, nightSky);
   place('moon', 32, 50, 1, { parent: nightSky });
+  // the building across the street, with its lights as they were left tonight (all four, for who has seen them)
+  house.lit = new Set(looks.includes('colcha') ? [1, 7, 8, 14] : [BUILDING.first]);
+  let street = [];
+  house.lightStreet = () => {
+    const old = street;
+    street = [now.sky === 'dusk' || now.sky === 'night' ? sky : null, nightSky].filter(Boolean).map((p) => layer('', buildingDoc(house.lit), { x: 60, y: 7, w: 48, h: 138 }, 2, p));
+    street.forEach((p, i) => p.ready.then(() => old[i]?.remove()));
+  };
+  house.lightStreet();
   layer('window', windowDoc(), { x: 170, y: 70, w: 190, h: 220 }, 2);
   things.fish = place('fish', 228, 308, 3, { cls: 'odd-fish' });
   if (medals.length) layer('medals', medalsDoc(medals), { x: 14, y: 92, w: 140, h: 48 }, 1);
   things.leaves = place('leaves', 320, 236, 4);
   things.flower = place('flower', 321, 226, 3, { cls: 'flower' });
   things.pot = place('pot', 320, 256, 5);
-  let bx = 20;
+  let bx = 15;
   for (const b of ['bookRed', 'bookYellow', 'bookBlue', 'bookWhite']) { things[b] = place(b, bx + THINGS[b].w / 2, 244, 243); bx += THINGS[b].w + 1; }
   things.cushion = place('cushion', 52, 428, 436);
   things.mug = place('mug', 278, 412, 412);
@@ -88,26 +98,69 @@ export function createHouse(el, { cats: ids, wear = null, medals, now, found, on
     things.flame = place('flame', 230, 480, 506, { cls: 'flicker' });
   }
 
+  // ---- what can be looked at from close, one at a time: `touch(x, y)` gets the touches on it, and one it does not take puts it back
+  let near = null;
+  const veil = stage.make('veil');
+  house.bring = (pic, touch = null) => {
+    if (near) { near.pic.classList.remove('near'); near.pic.style.zIndex = near.z; }
+    near = pic && { pic, touch, z: pic.style.zIndex };
+    if (pic) { pic.classList.add('near'); pic.style.zIndex = 3000; }
+    veil.classList.toggle('on', !!pic);
+  };
+  veil.addEventListener('pointerdown', (e) => {
+    const r = world.getBoundingClientRect();
+    if (!near?.touch?.((e.clientX - r.left) / scale, (e.clientY - r.top) / scale)) house.bring(null);
+  });
+
   // ---- the frame with the drawings
   let frame = null;
-  let near = false;
+  let garland = looks.includes('flores');
+  house.drawn = () => [...known];
+  house.frame = () => frame;
   const hangFrame = () => {
     const old = frame;
-    const pic = stage.img('frame', world, frameDoc([...known]), 92, 66, { over: 2.4 }); // it is also seen from close
+    const pic = stage.img('frame', world, frameDoc([...known], garland), 92, 66, { over: 2.4 }); // it is also seen from close
     pic.style.zIndex = 5;
     frame = pic;
     return pic.ready.then(() => { old?.remove(); });
   };
   hangFrame();
-  house.showFrame = (on) => { near = on; frame.classList.toggle('near', on); frame.style.zIndex = on ? 3000 : 5; veil.classList.toggle('on', on); };
-  const veil = stage.make('veil');
-  veil.addEventListener('pointerdown', () => house.showFrame(false));
+  house.page = stage.img('page', world, pageDoc(), 32, 33.5, { over: 5 });
+  house.page.style.zIndex = 5;
+
+  // ---- the building, close: made the first time somebody looks
+  house.facade = null;
+  house.makeFacade = () => {
+    if (house.facade) return house.facade;
+    const wall = house.facade = stage.make('facade');
+    wall.style.cssText = `width:${CLOSE.w}px;height:${CLOSE.h}px`;
+    stage.img('', wall, facadeDoc(), CLOSE.w, CLOSE.h, { soon: true }).style.cssText = `left:0;top:0;width:${CLOSE.w}px;height:${CLOSE.h}px`;
+    const lamp = stage.draw(litDoc(), CLOSE.c, CLOSE.c, true);
+    wall.panes = BUILDING.reg.map((_, i) => {
+      const w = stage.make('pane', wall, 'img');
+      w.alt = '';
+      w.style.cssText = `left:${CLOSE.x + (i % 4) * CLOSE.c}px;top:${CLOSE.y + ((i / 4) | 0) * CLOSE.c}px;width:${CLOSE.c}px;height:${CLOSE.c}px`;
+      w.classList.toggle('lit', house.lit.has(i));
+      lamp.then((url) => { w.src = url; });
+      return w;
+    });
+    return wall;
+  };
+
   /** A secret was found. The house says nothing: there is one more drawing on the wall. */
   house.find = (id) => {
     onFind(id);
     if (known.has(id)) return;
     known.add(id);
     hangFrame().then(() => { if (!near) stage.run(frame, [{ rotate: '0deg' }, { rotate: '-4deg' }, { rotate: '3deg' }, { rotate: '0deg' }], 700, 'ease-in-out'); });
+  };
+  /** Something to wear was found. The flowers go on the frame and on the chosen cat; the rest is told at home. */
+  house.look = (id) => {
+    onLook(id);
+    if (id !== 'flores' || garland) return;
+    garland = true;
+    hangFrame();
+    if (cats[0] && !cats[0].hatted) cats[0].dress('flores');
   };
 
   /** An invisible place to touch. */

@@ -43,6 +43,8 @@ export async function casaScreen() {
       now: moment(new Date(), location.search),
       found: store.casaFound(),
       onFind: store.addCasa,
+      looks: store.looks().found,
+      onLook: store.findLook,
     });
     el.house = made.house; // for the checks
   });

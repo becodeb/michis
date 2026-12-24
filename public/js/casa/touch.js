@@ -1,7 +1,8 @@
 // What happens when the things of the house are touched: the secrets.
 import { sfx } from '../audio.js';
 import { burst } from '../fx.js';
-import { inOrder, insist } from './secrets.js';
+import { SPINES, doodleAt, inOrder, insist, windows } from './secrets.js';
+import { CLOSE } from './room.js';
 import { depth } from './cat.js';
 
 const BOOKS = ['bookWhite', 'bookYellow', 'bookRed', 'bookBlue']; // from the shortest to the tallest
@@ -251,8 +252,66 @@ export function secrets(house) {
     stage.run(T.flower.img, [{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: 0.7 }, { transform: 'none' }], 900, 'ease-out');
   });
 
-  // ---- the frame comes closer to be looked at
-  house.zone(76, 270, 92, 66, 330, () => house.showFrame(true));
+  // ---- the frame comes closer to be looked at, and its drawings sound: the ones on the spines of the books, in the order of the shelf, are a tune
+  const hum = inOrder(Object.values(SPINES));
+  const glow = async (x, y) => {
+    const g = stage.make('glow');
+    g.style.transform = `translate(${x}px,${y}px)`;
+    await sleep(20); g.style.opacity = 1; await sleep(420); g.style.opacity = 0; await sleep(300);
+    g.remove();
+  };
+  // close, the picture (116 x 84) is 313 wide around (180, 373)
+  const PIC = (92 / 116) * 3.4;
+  house.zone(76, 270, 92, 66, 330, () => house.bring(house.frame(), (x, y) => {
+    const [px, py] = [(x - 180) / PIC + 58, (y - 373) / PIC + 42];
+    if (px < 0 || py < 0 || px > 116 || py > 84) return false;
+    const id = doodleAt(house.drawn(), px, py);
+    if (!id) return true;
+    glow(x, y);
+    const { step, done } = hum(id);
+    sfx.note(step ? NOTES[step - 1] : -5, 0, step ? 0.6 : 0.3);
+    if (done) sleep(700).then(async () => { [12, 16, 19, 24].forEach((s, i) => sfx.note(s, i * 0.11, 0.4)); house.bring(null); await sleep(380); house.look('flores'); });
+    return true;
+  }));
+
+  // ---- so does the page on the wall
+  house.zone(282, 276, 50, 52, 331, () => house.bring(house.page, () => false));
+
+  // ---- the building across the street, at night: its windows are a small board, with the rules of all of them
+  const dark = ['dusk', 'night'].includes(house.now.sky);
+  let watching = false;
+  house.zone(270, 108, 54, 64, 256, () => {
+    if (!dark && !house.hush) return;
+    sfx.note(-5, 0, 0.3);
+    const f = house.makeFacade();
+    f.getBoundingClientRect(); // it starts from the window
+    house.bring(f, (x, y) => {
+      const [c, r] = [Math.floor((x - 46 - CLOSE.x) / CLOSE.c), Math.floor((y - 176 - CLOSE.y) / CLOSE.c)];
+      if (c < 0 || c > 3 || r < 0 || r > 3) return x > 46 && x < 46 + CLOSE.w && y > 176 && y < 176 + CLOSE.h;
+      if (watching) return true;
+      const i = r * 4 + c;
+      const on = !house.lit.has(i);
+      house.lit[on ? 'add' : 'delete'](i);
+      f.panes[i].classList.toggle('lit', on);
+      if (!on) { sfx.untick(); return true; }
+      const { solved, bad } = windows(house.lit);
+      sfx.note(bad.has(i) ? -7 : NOTES[house.lit.size - 1] ?? 0, 0, 0.45);
+      // two neighbours that do not get along: their lights tremble
+      if (bad.has(i)) for (const k of bad) stage.run(f.panes[k], [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], 460);
+      if (!solved) return true;
+      watching = true;
+      sleep(450).then(async () => {
+        [12, 16, 19, 24].forEach((s, j) => sfx.note(s, j * 0.11, 0.45));
+        [...house.lit].sort((a, b) => a - b).forEach((k, j) => stage.run(f.panes[k], [{ transform: 'none' }, { transform: 'translateY(-7px)' }, { transform: 'none' }], 320, 'ease-out', j * 110));
+        house.look('colcha');
+        await sleep(1700);
+        house.lightStreet();
+        house.bring(null);
+        watching = false;
+      });
+      return true;
+    });
+  });
 
   // ---- the special dates
   const S = house.now.season;

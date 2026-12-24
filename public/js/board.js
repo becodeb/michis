@@ -1,5 +1,6 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
 import { parseLevel, violations, relatedCells, clashCells, isMistake } from './rules.js';
+import { onlyCorners } from './puzzles.js';
 import { catEl, setExpr, warmFaces } from './art.js';
 import { regionColours } from './palette.js';
 import { dressBoard } from './quilt.js';
@@ -442,6 +443,7 @@ export class Board {
   applyMoves(targets) {
     if (this.locked) return false;
     this.begin();
+    this.step.aided = true;
     const autoX = this.opts.settings && this.opts.settings().autoX;
     this.fast = targets.length > 3;
     let cat = -1;
@@ -609,9 +611,17 @@ export class Board {
       if (!d.moved && !cancelled) this.tap(d.start);
       else this.lastTap = null;
       this.commit();
+      if (this.filled === 4) this.fourth();
     };
     board.addEventListener('pointerup', (e) => end(e, false));
     board.addEventListener('pointercancel', (e) => end(e, true));
+  }
+
+  /** Four marks: is that the four corners, crossed by hand and still there once a second tap can no longer make a cat of the last one? */
+  fourth() {
+    const step = this.hist[this.hist.length - 1];
+    if (!this.opts.onCorners || !step || step.some(([, , v]) => v !== STITCH) || this.hist.slice(-4).some((s) => s.aided) || !onlyCorners(this.n, this.marks)) return;
+    setTimeout(() => { if (onlyCorners(this.n, this.marks)) this.opts.onCorners(); }, 320);
   }
 
   /**

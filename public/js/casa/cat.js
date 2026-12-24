@@ -79,11 +79,13 @@ export class Cat {
   }
   /** What the player's cat wears (js/wear.js), in the same box as its head. What is tied at the chin is not seen from behind. */
   async dress(id) {
-    const i = this.st.img('look', this.head, wearDoc(id), 120, 130, { over: 0.72 });
+    this.worn?.remove();
+    this.neck = null;
+    const i = this.worn = this.st.img('look', this.head, wearDoc(id), 120, 130, { over: 0.72 });
     if (WEAR[id].chin && !WEAR[id].round) { this.neck = i; i.style.opacity = this.f === 'back' ? 0 : 1; }
     await i.ready;
   }
-  async wear(svg) { await this.st.img('hat', this.head, svg, 100, 60, { over: 0.72 }).ready; }
+  async wear(svg) { this.hatted = true; await this.st.img('hat', this.head, svg, 100, 60, { over: 0.72 }).ready; }
 
   put(x, y, k = depth(y), z = y) { this.x = x; this.y = y; this.k = k; this.root.style.transform = this.tf(x, y, k); this.root.style.zIndex = Math.round(z); }
   tf(x, y, k) { return `translate(${(x - 90).toFixed(1)}px,${(y - 180).toFixed(1)}px) scale(${k.toFixed(3)})`; }

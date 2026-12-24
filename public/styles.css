@@ -122,7 +122,9 @@ input { font: inherit; }
 /* the cat's room: its colour fills the top of the screen, a lamp's circle of light on the wall, and the cushion it sleeps on */
 .scene { position: relative; align-self: stretch; margin: 0 -16px; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: calc(var(--sat) + 14px) 0 48px; overflow: hidden; border-radius: 0 0 50% 50% / 0 0 34px 34px; background: color-mix(in srgb, var(--room) var(--room-keep), var(--bg)); }
 .scene::before { content: ''; position: absolute; left: 50%; bottom: 34px; width: 330px; height: 330px; margin-left: -165px; border-radius: 50%; background: var(--lamp); }
-.wordmark { position: relative; width: 104px; height: 34px; flex: none; color: var(--plum); }
+.wordmark { position: relative; width: 104px; height: 34px; flex: none; color: var(--plum); transform-origin: 50% 0; transition: transform 0.3s cubic-bezier(0.3, 1.3, 0.5, 1); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.wordmark::after { content: ''; position: absolute; inset: -6px -8px; }
+.wordmark.big { transform: translateY(4px) scale(2); z-index: 4; }
 .wordmark svg { width: 100%; height: 100%; display: block; overflow: visible; }
 /* the cat's door, in a corner of the wall and in the wall's own colour */
 .cat-flap { position: absolute; left: 14px; bottom: 58px; width: 48px; height: 52px; padding: 0; }
@@ -136,16 +138,17 @@ input { font: inherit; }
 .cat-flap.awake .hole i { opacity: 1; animation: flap-blink 2.8s 0.3s linear infinite; }
 @keyframes flap-swing { 0%, 100% { transform: none; } 20% { transform: scaleY(0.45); } 45% { transform: scaleY(0.95); } 60% { transform: scaleY(0.72); } 80% { transform: scaleY(0.98); } }
 @keyframes flap-blink { 0%, 44%, 52%, 100% { transform: none; } 48% { transform: scaleY(0.1); } }
-.nap { position: relative; margin: auto 0 0; width: min(224px, 27vh); aspect-ratio: 1 / 0.93; flex: none; cursor: pointer; }
+.nap { position: relative; margin: auto 0 0; width: min(224px, 27vh); aspect-ratio: 1 / 0.93; flex: none; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .nap .patch { position: absolute; left: -7%; right: -7%; bottom: -5%; height: 31%; border-radius: 50%; background: var(--cushion); box-shadow: inset 0 -9px 0 rgba(74, 58, 92, 0.13), 0 8px 0 rgba(74, 58, 92, 0.12); }
 .nap .cat { position: absolute; left: 5%; top: 0; right: auto; bottom: auto; width: 90%; height: auto; aspect-ratio: 1; }
 .nap.awake .cat { animation: wake 0.5s ease-out; }
 @keyframes wake { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-10%) scale(0.96, 1.06); } 60% { transform: translateY(0) scale(1.06, 0.94); } 100% { transform: none; } }
 .zz { position: absolute; right: -8px; top: 0; font-weight: 700; color: var(--plum); opacity: 0; font-size: 30px; animation: zz 3s ease-in-out infinite; }
 .zz.b { right: -26px; top: 26px; font-size: 22px; animation-delay: 1.4s; }
-.nap.awake .zz { display: none; }
+.nap:is(.awake, .petted) .zz { display: none; }
 @keyframes zz { 0% { transform: translate(0, 10px) scale(0.7); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translate(8px, -16px) scale(1.15); opacity: 0; } }
 .bubble { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); background: var(--tip-bg); color: var(--tip-fg); font-weight: 600; font-size: 16px; padding: 6px 14px; border-radius: 16px; animation: pop 0.25s ease-out; white-space: nowrap; }
+.bubble.news { z-index: 5; }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
 @keyframes pop { from { transform: translateX(-50%) scale(0.5); opacity: 0; } }
 .swap-badge { position: absolute; right: -6px; bottom: -8px; width: 52px; height: 52px; display: grid; place-items: center; z-index: 3; }
@@ -568,7 +571,7 @@ html[data-theme='dark'] .skin .new-tag { color: var(--ink); }
   .path { margin-top: -36px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cat-strip .cat, .peeker, .paws { transition: none !important; }
+  .cat-strip .cat, .peeker, .paws, .wordmark { transition: none !important; }
   .swap-badge .disc, .swap-badge .dot, .skin.nope, .cat.drop, .cat.hop, .unlock .cat, .cat.drop .el, .cat.drop .er, .cat.twitch-l .el, .cat.twitch-r .er, .cat.bm.twitch-l, .cat.bm.twitch-r, .zz, .cat-flap .leaf, .cat-flap .hole i { animation: none !important; }
   .screen { animation-duration: 0.01s; }
   .sheet { transition-duration: 0.01s; }

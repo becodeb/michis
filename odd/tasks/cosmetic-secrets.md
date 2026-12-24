@@ -18,20 +18,27 @@ Small, discreet puzzles hidden around the game that unlock looks, never advantag
 ## Secrets
 | Where | Puzzle | Clue | Look |
 | --- | --- | --- | --- |
-| House, window at night | The building across the street is a 4x4 board: light one window per row, column and colour | It is the game's own rule; the facade has four colours | Quilt board |
-| Home, the name of the game | Its letters are piano keys: play the win melody | The tune heard on every win | Name colours |
-| A level, before anything else | Cross exactly the four corners first | A small drawing in the house (four corners crossed) | Bow tie |
-| House, the frame | The drawings found are touched in the order of a tune or a story told in the room | The book spines | Flower crown |
-| Home, the sleeping cat | Stroke it slowly from side to side until it purrs | It purrs in the house too | Scarf |
+| House, window at night (or with the lamp off) | The building across the street is a 4x4 board: touch it to see it close, and light one window per row, column and colour | It is the game's own rule: four floors, four colours, one window already lit with a cat in it; two that clash tremble | Quilt board |
+| Home, the name of the game | Its letters are piano keys, low to high: play the win melody, G B D G (M, c, h, s) | The tune heard on every win; touched, the name comes closer and each letter sounds and hops | Name colours |
+| A level, before anything else | Cross exactly the four corners first | A page pinned to the wall of the house (a board with its four corners crossed), which can be looked at close | Bow tie |
+| House, the frame | With the frame close, touch the heart, the star, the cup and the fish: a rising chord | The spines of the books carry those four drawings, in that order on the shelf | Flower crown |
+| Home, the sleeping cat | Stroke it slowly from side to side until it purrs | Cats purr when petted in the house; here two passes make it smile and four say "Prr" | Scarf |
 
 The writer may change a puzzle that does not work in the hand, keeping one clue each.
+
+Changes made while building (S5), and why:
+- The building is a tower that ends in the upper pane: lower down, the cat on the sill and the plant cover it. Its colours were searched so that there is one answer with or without the rule about touching.
+- The frame's tune can only be played once its four drawings are there (petting a cat, the moon, the mug and the odd fish). The books grew a few units so the drawings on their spines can be read; their order by height, which is another secret, is the same.
+- The name grows to twice its size on the first touch and goes back alone after 6 s: at its normal size a letter is about 17 px wide.
+- The corners are recognised by what is on the board (exactly those four crosses, the last one just made by hand), not by a count from the start of the level, so somebody who slips can clear and try again. A corner crossed by a hint does not count.
+- The home cat wakes when the finger goes up instead of when it comes down, so a stroke is not taken for a tap.
 
 ## Tasks
 - [x] S1 What was found and what is worn: storage, a pure module with tests, a "Detalles" group in Settings that exists only once something was found.
 - [x] S2 Quilt board.
 - [x] S3 Accessories.
 - [x] S4 Name colour, server included.
-- [ ] S5 The five puzzles and their clues.
+- [x] S5 The five puzzles and their clues.
 - [ ] S6 Checks: scripts/check-secretos.mjs, both themes, 5x5 to 10x10.
 
 ## Checks

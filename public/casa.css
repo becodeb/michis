@@ -10,6 +10,7 @@
 .casa-stage .clock { position: absolute; width: 0; height: 0; opacity: 0; }
 .casa-stage.held * { animation-play-state: paused !important; }
 .casa-stage img { position: absolute; pointer-events: none; max-width: none; }
+.casa-stage img:not([src]) { visibility: hidden; } /* its picture is still being drawn: no outline of an empty image */
 .casa-stage .zone { position: absolute; }
 .casa-stage .thing { position: absolute; left: 0; top: 0; pointer-events: none; }
 .casa-stage .thing img { left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 100%; }
@@ -36,9 +37,16 @@ html[data-theme='dark'] .casa-stage.sky-night .dim { opacity: 0.32; }
 .casa-stage .eyes { position: absolute; left: 0; top: 0; z-index: 2100; pointer-events: none; }
 .casa-stage .eyes svg { position: absolute; left: -50px; top: -20px; width: 100px; height: 40px; animation: casa-glint 5s linear infinite; animation-delay: inherit; }
 
-/* the frame, on the wall and close */
+/* the frame and the page on the wall, and the building across the street: as they are, and close */
 .casa-stage .frame { left: 76px; top: 270px; width: 92px; height: 66px; transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
 .casa-stage .frame.near { transform: translate(58px, 70px) scale(3.4); }
+.casa-stage .page { left: 291px; top: 287px; width: 32px; height: 33.5px; transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.casa-stage .page.near { transform: translate(-127px, 69px) scale(6.4); }
+.casa-stage .facade { position: absolute; left: 46px; top: 176px; opacity: 0; pointer-events: none; transform: translate(114px, -174px) scale(0.16); transition: transform 0.35s cubic-bezier(0.3, 1.1, 0.5, 1), opacity 0.2s; }
+.casa-stage .facade.near { opacity: 1; transform: none; }
+.casa-stage .pane { opacity: 0; transition: opacity 0.18s; }
+.casa-stage .pane.lit { opacity: 1; }
+.casa-stage .glow { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; z-index: 3001; pointer-events: none; opacity: 0; transition: opacity 0.25s; background: radial-gradient(closest-side, rgba(255, 214, 90, 0.75), rgba(255, 214, 90, 0)); mix-blend-mode: multiply; }
 .casa-stage .veil { position: absolute; inset: -400px; z-index: 2900; background: rgba(20, 14, 40, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.25s; }
 .casa-stage .veil.on { opacity: 1; pointer-events: auto; }
 
@@ -139,5 +147,5 @@ html[data-theme='dark'] .casa-stage.sky-night .dim { opacity: 0.32; }
 @media (prefers-reduced-motion: reduce) {
   .casa-stage *, .casa-stage .eyes svg { animation: none !important; }
   .casa-stage .zz b { opacity: 0.9; }
-  .casa-stage .head, .casa-stage .headbox, .casa-stage .leg, .casa-stage .flip, .casa-stage .frame { transition: none; }
+  .casa-stage .head, .casa-stage .headbox, .casa-stage .leg, .casa-stage .flip, .casa-stage .frame, .casa-stage .page, .casa-stage .facade { transition: none; }
 }

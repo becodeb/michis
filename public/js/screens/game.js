@@ -72,10 +72,12 @@ export function gameScreen(opts) {
   let last = performance.now();
   let running = true;
   let finished = false;
+  const { wear } = store.looks(); // what is found in this level is for the next time
   const board = new Board(stage, level, {
     skin: store.get().skin,
     settings: store.settings,
     quilt: store.looks().board === 'colcha',
+    onCorners: () => store.findLook('mono'), // home tells, never the board
     onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
   });
   const hintView = new HintView(board, stage, { onShown: () => save(true) });
@@ -175,7 +177,6 @@ export function gameScreen(opts) {
     const root = h('div', { class: 'win' },
       h('h2', null, perfect ? '¡Perfecto!' : '¡Resuelto!', perfect ? iconEl('crown', 'crown-big') : null));
     // the cat in use looks over the sheet
-    const wear = store.looks().wear;
     const me = dress(catEl(store.get().skin, 'happy', '', { px: 112 }), wear);
     let paws = pawsEl(store.get().skin);
     let count = null;
