@@ -119,7 +119,7 @@ export function createHouse(el, { cats: ids, wear = null, medals, now, found, on
   house.frame = () => frame;
   const hangFrame = () => {
     const old = frame;
-    const pic = stage.img('frame', world, frameDoc([...known], garland), 92, 66, { over: 2.4 }); // it is also seen from close
+    const pic = stage.img('frame', world, frameDoc([...known], garland), 92, 66, { over: 2.4, soon: !!old }); // it is also seen from close; a new drawing does not wait for the cats'
     pic.style.zIndex = 5;
     frame = pic;
     return pic.ready.then(() => { old?.remove(); });

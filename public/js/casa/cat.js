@@ -81,7 +81,7 @@ export class Cat {
   async dress(id) {
     this.worn?.remove();
     this.neck = null;
-    const i = this.worn = this.st.img('look', this.head, wearDoc(id), 120, 130, { over: 0.72 });
+    const i = this.worn = this.st.img('look', this.head, wearDoc(id), 120, 130, { over: 0.72, soon: true });
     if (WEAR[id].chin && !WEAR[id].round) { this.neck = i; i.style.opacity = this.f === 'back' ? 0 : 1; }
     await i.ready;
   }
