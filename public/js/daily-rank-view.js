@@ -1,9 +1,10 @@
 // Render of today's ranking (logic in js/daily-rank.js): the compact list of the win sheet and the friends screen.
 import { h } from './ui.js';
-import { catEl, iconEl, SKINS } from './art.js';
+import { catEl, iconEl, skinById } from './art.js';
 import { visibleRows, mss, headline } from './daily-rank.js';
 
-const avatar = (m) => h('div', { class: 'avatar' }, catEl(SKINS.some((s) => s.id === m.catSkin) ? m.catSkin : 'naranja', 'normal'));
+/** A friend's cat on the colour of its room (a cat this version does not know yet shows as the free one). */
+export const avatar = (m, px = 32) => { const s = skinById(m.catSkin); return h('div', { class: 'avatar', style: `--room:${s.room}` }, catEl(s.id, 'normal', '', { px })); };
 
 /** Up to three rows (plus mine when further down): position, small cat, name, time. */
 export function rankList(rows, max = 3) {

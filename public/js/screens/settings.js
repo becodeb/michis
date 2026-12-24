@@ -34,13 +34,13 @@ async function copyText(text) {
 export function openSettings() {
   const s = store.settings();
   const root = h('div', null, h('h2', null, 'Ajustes'));
-  root.append(
-    toggleRow('Sonido', s.sound, (v) => { store.setSetting('sound', v); setEnabled(v); if (v) sfx.cat(); }),
-    toggleRow('Vibración', s.haptics, (v) => store.setSetting('haptics', v)),
-    toggleRow('Música de fondo', s.music === true, (v) => { unlock(); store.setSetting('music', v); }), // the tap is a gesture: it may start right away
-    toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v)),
-    toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v)),
-  );
+  root.append(h('div', { class: 'group' },
+    toggleRow('Sonido', s.sound, (v) => { store.setSetting('sound', v); setEnabled(v); if (v) sfx.cat(); }, { icon: 'sound' }),
+    toggleRow('Vibración', s.haptics, (v) => store.setSetting('haptics', v), { icon: 'buzz' }),
+    toggleRow('Música de fondo', s.music === true, (v) => { unlock(); store.setSetting('music', v); }, { icon: 'music' }), // the tap is a gesture: it may start right away
+    toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v), { icon: 'cross', note: 'Cruza por vos lo que no va' }),
+    toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v), { icon: 'clock' }),
+  ));
 
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tema' });
   const drawSeg = () => {
@@ -67,18 +67,17 @@ export function openSettings() {
     root.append(h('label', { class: 'field' }, 'Tu nombre', input));
   }
 
-  const copy = btn('Copiar diagnóstico', 'ghost small', async () => {
+  const copy = btn('Copiar diagnóstico', 'sec small', async () => {
     const ok = await copyText(diagnostic());
     const label = copy.querySelector('span');
     label.textContent = ok ? 'Copiado' : 'No se pudo copiar';
     clearTimeout(copy._t);
     copy._t = setTimeout(() => { label.textContent = 'Copiar diagnóstico'; }, 2000);
   });
-  copy.style.alignSelf = 'flex-start';
-  root.append(h('div', { class: 'field' }, 'Diagnóstico', copy));
+  root.append(h('div', { class: 'field line' }, 'Diagnóstico', copy));
 
   const ver = versionLine();
-  if (ver) root.append(h('p', { class: 'version', style: 'margin:14px 0 2px;font-size:12px;color:var(--muted);text-align:center' }, ver));
+  if (ver) root.append(h('p', { class: 'version' }, ver));
 
   openSheet(root);
 }

@@ -34,7 +34,7 @@ shown to the owner first, as pictures, and are not implemented.
   Old wins that showed a crown (0 hints, errors never recorded) keep it. Check: unit tests for the count, before/after.
 - [x] R4 Four new cats (Bengala 200, Esfinge 300, Canela 350, Luna 500), collection with room colours, crowns and what is missing.
   Check: unit tests for the order of unlocks, gallery at 31/48/80 px.
-- [ ] R5 Buttons, sheets, settings and friends in the same language. Check: before/after.
+- [x] R5 Buttons, sheets, settings and friends in the same language. Check: before/after.
 - [ ] R6 Concepts for the owner (pictures only, outside the repo).
 
 ## Checks
@@ -54,3 +54,4 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 - R2 done (v1.9.0): scene in the cat's room colour (also the phone's status bar), path with the hard level's flame, week strip, daily and friends tiles; the friends nudge now lives in the friends tile. No scroll at 360x640 with every line on. Unit 106/106; smoke 28 (failed once under load, green on rerun), features 84, hard 13, daily 11, offline green. The checks for theme-color and the hard line of home changed with the design.
 - R3 done (v1.10.0): a crown takes no hints and no errors (mergeSolve/hasCrown/countCrowns, tools/crowns.test.mjs); hints and errors are icon + number tiles, green with a check at zero; the fullest sheet (hard, medal, new cat, streak) fits 360x640. Unit 110, smoke 28, hard 13, daily 11, cross-look 4 green; features 86 green in 2 of 3 runs, the other timed out placing cats with the Pi at load 16-30.
 - R4 done (v1.11.0): Bengala 200, Esfinge 300, Canela 350, Luna 500 (one blue eye, one amber) appended after the first ten; SKIN_ORDER drives the next target and the collection; tools/skins.test.mjs. Gallery checked at 31/48/80 px. Unit 115, smoke 28, features 86, hard 13, daily 11, cross-look 4, all green in one run.
+- R5 done (v1.12.0): every raised button is a key that sinks; settings in one group with icons; friends show each time once and avatars on the room colour. Unit 115, smoke 28, features 86, hard 13, daily 11, cross-look 4, sounds, diag 16, update 19, offline 18 green. check-telemetry never fully green on this Pi at load 14-27 (20 of 21, or taps lost); the commit before the redesign fails the same way. Win animation frame times match the old version (perf-win).

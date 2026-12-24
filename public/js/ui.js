@@ -66,11 +66,12 @@ export function ask(question, yesLabel, onYes, anchor, yesTap) {
   return pop;
 }
 
-export function toggleRow(label, value, onChange) {
+/** A switch. `icon` goes before the label, `note` is a small line below it. */
+export function toggleRow(label, value, onChange, { icon, note } = {}) {
   const input = h('input', { type: 'checkbox', class: 'switch-input' });
   input.checked = !!value;
   input.addEventListener('change', () => { sfx.button(UI_HAPTICS.toggle); onChange(input.checked); });
-  return h('label', { class: 'toggle' }, h('span', null, label), input, h('span', { class: 'switch' }));
+  return h('label', { class: 'toggle' }, h('span', { class: 't-name' }, icon ? iconEl(icon) : null, label), note ? h('small', null, note) : null, input, h('span', { class: 'switch' }));
 }
 
 export async function share({ title, text, url }) {

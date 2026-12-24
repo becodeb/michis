@@ -281,7 +281,12 @@ export const EXPRESSIONS = ['normal', 'blink', 'happy', 'worried'];
 
 export const ICONS = {
   back: '<path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
-  gear: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18"/></g>',
+  gear: '<g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6.3" stroke-width="2.2"/><circle cx="12" cy="12" r="2.3" stroke-width="2"/><path d="M12.0 4.6L12.0 3.1M17.2 6.8L18.3 5.7M19.4 12.0L20.9 12.0M17.2 17.2L18.3 18.3M12.0 19.4L12.0 20.9M6.8 17.2L5.7 18.3M4.6 12.0L3.1 12.0M6.8 6.8L5.7 5.7" stroke-width="3.4" stroke-linecap="round"/></g>',
+  sound: '<path d="M4 9.500v5h3.200L12 18.500v-13L7.2 9.500z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  buzz: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="16" rx="2.2"/><path d="M4.5 9v6M19.5 9v6M1.8 10.800v2.400M22.2 10.800v2.4"/></g>',
+  music: '<path d="M9 17.500V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.8" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.8" fill="currentColor"/>',
+  cross: '<path d="M6.5 6.500l11 11M17.5 6.500l-11 11" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+  clock: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.500V12l3 2"/></g>',
   undo: '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/></g>',
   hint: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></g>',
   trash: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 11v5M14 11v5"/></g>',

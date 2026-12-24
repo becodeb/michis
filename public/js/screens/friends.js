@@ -1,14 +1,14 @@
 // Friends: name step, then one list (me included) sorted by level, invite link and long-press remove.
 import { h, btn, openSheet, toast } from '../ui.js';
 import { flameEl } from '../badges.js';
-import { catEl, iconEl, SKINS } from '../art.js';
+import { catEl, iconEl, skinById } from '../art.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
-import { todayStr, fmtTime } from '../levels.js';
+import { todayStr } from '../levels.js';
 import { sfx } from '../audio.js';
 import { go, back, pending } from '../nav.js';
 import { rankToday, cacheFor } from '../daily-rank.js';
-import { rankList } from '../daily-rank-view.js';
+import { rankList, avatar } from '../daily-rank-view.js';
 
 const topbar = (title, backTo, sub) => h('header', { class: 'topbar' },
   h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => back(backTo) }, iconEl('back')),
@@ -38,14 +38,13 @@ function nameForm(onDone) {
       go_.disabled = false;
     }
   });
-  return h('div', null, h('div', { class: 'hello' }, catEl(store.get().skin, 'normal', 'live')), h('div', { class: 'card stack' },
+  return h('div', { class: 'card hello-card' }, h('div', { class: 'hello', style: `--room:${skinById(store.get().skin).room}` }, catEl(store.get().skin, 'normal', 'live')), h('div', { class: 'stack' },
     h('h3', { style: 'font-size:22px;font-weight:600' }, '¿Cómo te llamás?'),
     h('p', { class: 'lead', style: 'text-align:left;margin:0' }, 'Tus amigos te van a ver con este nombre.'),
     input, err, go_));
 }
 
 const LONG_PRESS_MS = 500;
-const avatar = (m) => h('div', { class: 'avatar' }, catEl(SKINS.some((s) => s.id === m.catSkin) ? m.catSkin : 'naranja', 'normal'));
 
 async function invite(code) {
   const url = `${location.origin}/?amigo=${code}`;
@@ -109,8 +108,9 @@ export function friendsScreen() {
       const today = todayStr();
       const c = cacheFor(data, today);
       const ranked = c ? rankToday({ id: meId, name: data.me.name, catSkin: store.get().skin, daily: null }, c.friends, store.get().daily[today]) : [];
-      if (ranked.length) body.append(h('div', { class: 'rank-friends' }, h('p', { class: 'rank-title' }, 'Hoy'), rankList(ranked)));
+      if (ranked.length) body.append(h('div', { class: 'rank-friends' }, h('h3', null, 'Hoy'), rankList(ranked, ranked.length)));
       const rows = h('div', { class: 'friend-list' });
+      if (ranked.length) body.append(h('h3', null, 'Niveles'));
       for (const m of all) rows.append(row(m, m.id === meId));
       body.append(rows);
     }
@@ -118,12 +118,11 @@ export function friendsScreen() {
   }
 
   function row(m, isMe) {
-    const day = m.daily ? fmtTime(m.daily.ms) : null;
     const r = h('div', { class: `member${isMe ? ' me' : ''}` },
-      avatar(m),
+      avatar(m, 46),
       h('div', { class: 'name' }, m.name + (isMe ? ' (vos)' : ''),
-        h('small', null, `Nivel ${m.levelsDone}`, m.streak > 0 ? h('span', { class: 'streak-chip' }, flameEl(), m.streak) : null)),
-      day ? h('div', { class: 'val' }, day, h('small', null, 'hoy')) : null);
+        m.streak > 0 ? h('small', { class: 'streak-chip' }, flameEl(), m.streak === 1 ? '1 día seguido' : `${m.streak} días seguidos`) : null),
+      h('div', { class: 'val' }, m.levelsDone, h('small', null, m.levelsDone === 1 ? 'nivel' : 'niveles')));
     if (!isMe) hold(r, () => removeSheet(m));
     return r;
   }
