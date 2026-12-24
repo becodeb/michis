@@ -47,7 +47,7 @@ const row = (cls = '', ...kids) => { const r = document.createElement('div'); r.
 const h3 = (t) => { const e = document.createElement('h3'); e.textContent = t; return e; };
 const NAMES = { normal: 'normal', blink: 'dormido', happy: 'contento', worried: 'preocupado' };
 
-const light = row('grid', ...SKINS.map((s, i) => tile(s.id, 'normal', FABRICS[i], s.name, 0)));
+const light = row('grid', ...SKINS.map((s, i) => tile(s.id, 'normal', FABRICS[i % FABRICS.length], s.name, 0)));
 const dark = row('grid darkstrip', ...SKINS.map((s, i) => tile(s.id, 'normal', FABRICS[(i + 4) % FABRICS.length], '', 0)));
 const faces = row('exprs', ...EXPRESSIONS.map((e, i) => tile('naranja', e, FABRICS[(i * 3 + 1) % FABRICS.length], NAMES[e], 0)));
 const faces2 = row('exprs', ...EXPRESSIONS.map((e, i) => tile('smoking', e, FABRICS[(i * 3 + 2) % FABRICS.length], '', 0)));

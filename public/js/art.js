@@ -55,15 +55,21 @@ const PAL = {
   tigre: { fur: '#A3A8B7', dk: '#4F566A', lt: '#DADDE5', ein: '#D8A2B0', iris: '#BDB04A', nose: '#B87880', line: '#5A4452', brow: '#40465A', closed: '#40465A' },
   carey: { fur: '#3A2F35', dk: '#2A2125', or: '#D9822F', or2: '#B8561C', lt: '#B88D70', ein: '#C98A8C', iris: '#E3A53A', nose: '#CF8A92', line: '#EBD6C8', brow: '#E8D4C2', closed: '#E3A53A', dark: 1 },
   miel: { fur: '#E9B96B', dk: '#C8924A', lt: '#FAE8C2', ein: '#F1A58C', nose: '#D68A8A', line: '#6A4048', brow: '#7A4F28', closed: '#4A3028' },
+  bengala: { fur: '#E0AC6A', dk: '#5B3722', lt: '#FCEFD8', or: '#B4713A', ein: '#EDAE98', iris: '#86BF6E', nose: '#C9716E', line: '#5E3A38', brow: '#5B3722', closed: '#4A2C1E' },
+  esfinge: { fur: '#EBC6B8', dk: '#C8958A', lt: '#F8E2D8', ein: '#E39C98', iris: '#8ACBC0', nose: '#D98088', line: '#80505A', brow: '#9A6460', closed: '#7A4A50' },
+  canela: { fur: '#A8633E', dk: '#6E3A24', lt: '#F0D2AE', ein: '#DE9C84', iris: '#D3D06C', nose: '#8E4A48', line: '#5A2E2A', brow: '#5A2E1E', closed: '#4A2218' },
+  luna: { fur: '#5D6282', dk: '#454A68', lt: '#E9ECF7', ein: '#C99AB4', iris: '#F0B23E', irisL: '#7CC8F2', nose: '#E39AAC', line: '#4A4666', brow: '#DDE2F2', closed: '#E9ECF7', dark: 1 },
 };
 // ear colours: [left, right]; default is the fur
-const earCols = (id, c) => ({ siames: [c.dk, c.dk], tricolor: [c.or, c.dk], carey: [c.dk, c.or] }[id] || [c.fur, c.fur]);
+const earCols = (id, c) => ({ siames: [c.dk, c.dk], tricolor: [c.or, c.dk], carey: [c.dk, c.or], canela: [c.dk, c.dk] }[id] || [c.fur, c.fur]);
 const EYE = {
   naranja: { t: 'almond', w: 7, h: 5.6, pup: 'slit' }, carbon: { t: 'round', w: 6.2, h: 6.6, pup: 'slit' },
   siames: { t: 'almond', w: 7.8, h: 4.8, rot: 14, pup: 'slit' }, tricolor: { t: 'round', w: 5.6, h: 6 },
   nube: { t: 'round', w: 6.8, h: 6.2, lid: 0.42, pup: 'round' }, copito: { t: 'round', w: 6.6, h: 7, gap: -2 },
   smoking: { t: 'round', w: 6.2, h: 6.6, pup: 'round' }, tigre: { t: 'almond', w: 7, h: 5.2, rot: 8, pup: 'slit' },
   carey: { t: 'round', w: 6.2, h: 6.6, pup: 'slit' }, miel: { t: 'round', w: 5.8, h: 6.2 },
+  bengala: { t: 'almond', w: 7.4, h: 5.6, rot: 6, pup: 'slit' }, esfinge: { t: 'almond', w: 8.4, h: 6.4, rot: 10, pup: 'slit' },
+  canela: { t: 'almond', w: 7.4, h: 5.4, rot: 4, pup: 'round' }, luna: { t: 'round', w: 6.6, h: 6.8, pup: 'round' },
 };
 
 // ---------------------------------------------------------------- shared face pieces
@@ -73,6 +79,7 @@ const dropMarkup = (x, y, s, stroke = '#fff') => `<path transform="translate(${x
 /** One eye. side = -1 left, 1 right. */
 function eye(id, c, x, y, side, expr, scale = 1, lw = 2.4) {
   const E = EYE[id];
+  const iris = (side < 0 && c.irisL) || c.iris; // Luna's eyes differ
   const w0 = E.w * scale; const h0 = E.h * scale;
   const rot = (E.rot || 0) * -side;
   const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : '';
@@ -80,7 +87,7 @@ function eye(id, c, x, y, side, expr, scale = 1, lw = 2.4) {
   if (expr === 'happy') return `<path d="M${f(x - w0)} ${f(y + h0 * 0.35)}q${f(w0)} ${f(-h0 * 1.55)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw + 0.3}" stroke-linecap="round" fill="none"${tr}/>`;
   const k = expr === 'worried' ? 1.1 : 1;
   const w = w0 * k; const h = h0 * k;
-  const body = E.t === 'almond' ? `<path d="${lens(x, y, w, h)}" fill="${c.iris || DARK}"${tr}/>` : `<ellipse cx="${x}" cy="${y}" rx="${f(w)}" ry="${f(h)}" fill="${c.iris || DARK}"${tr}/>`;
+  const body = E.t === 'almond' ? `<path d="${lens(x, y, w, h)}" fill="${iris || DARK}"${tr}/>` : `<ellipse cx="${x}" cy="${y}" rx="${f(w)}" ry="${f(h)}" fill="${iris || DARK}"${tr}/>`;
   let s = body;
   if (c.iris) {
     s += E.pup === 'round'
@@ -154,6 +161,7 @@ function layers(o) {
 const G2 = {
   naranja: {}, carbon: { eh: -3, ex: 1 }, siames: { eh: -3, ex: 3, w: 0.94 }, tricolor: { eh: 2 }, nube: { eh: 3, ex: -3, w: 1.04 },
   copito: { eh: -3, ex: -1, w: 0.95 }, smoking: { eh: -1 }, tigre: { eh: -2, ex: 3, w: 1.02 }, carey: { eh: 1 }, miel: { eh: 4, ex: -2, w: 1.02 },
+  bengala: { eh: 2, ex: 1 }, esfinge: { eh: -5, ex: 5, w: 0.92 }, canela: { eh: -3, ex: 2, w: 0.96 }, luna: { eh: -1, w: 1.02 },
 };
 // right half, going up the inner edge, round the tip, and down the outer edge ('e' = ear point), then the cheek
 const ER2 = [[60, 25.5, 'e'], [70, 18, 'e'], [77, 12, 'e'], [81, 9.5, 'e'], [84.5, 13, 'e'], [87.5, 25, 'e'], [89.5, 38, 'e'], [91, 49, 'e']];
@@ -199,13 +207,23 @@ function marks2(id, c, uid) {
       + P(spline([[70, 55], [84, 53], [91, 62], [86, 73], [75, 77], [67, 68]]), c.or) + P(spline([[27, 72], [36, 69], [39, 78], [31, 83], [23, 79]]), c.or2)
       + P(spline([[60, 33], [68, 32], [66, 40], [60, 38]]), c.or2, 'opacity=".85"') + mz(c.lt, 0.45);
     case 'miel': return mz(c.lt) + P([leaf(44, 38, 43, 46, 2.6), leaf(51, 36, 51.5, 47, 3), leaf(58, 38, 59, 45, 2.4), leaf(10, 56, 23, 58.5, 2.4), leaf(90, 55, 77, 58, 2.6)].join(''), c.dk, 'opacity=".55"');
+    case 'bengala': {
+      // rosettes: a dark ring, open on one side, round a warmer centre
+      const ros = (x, y, r, a = 0) => `<g transform="rotate(${a} ${x} ${y})"><circle cx="${x}" cy="${y}" r="${r}" fill="${c.or}"/><path d="M${f(x + r * 0.7)} ${f(y - r * 0.7)}A${r} ${r} 0 1 0 ${f(x + r)} ${f(y + r * 0.3)}" fill="none" stroke="${c.dk}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+      return mz(c.lt) + ros(39, 39, 3.6, 20) + ros(61, 39, 3.6, 200) + ros(50, 43.5, 3, 100) + ros(18, 64, 3.6, 60) + ros(82, 64, 3.6, 240) + ros(26, 76.5, 3, 0) + ros(74, 76.5, 3, 160)
+        + P([leaf(46, 37, 45, 30, 3), leaf(54, 37, 55, 30, 3), leaf(10, 54, 22, 55, 3.4, 0.4), leaf(90, 54, 78, 55, 3.4, -0.4)].join(''), c.dk);
+    }
+    case 'esfinge': return mz(c.lt, 0.8) + `<g fill="none" stroke="${c.dk}" stroke-width="1.9" stroke-linecap="round" opacity=".85"><path d="M39 38q5.5 3 11 0t11 0M41 43.5q4.500 2.400 9 0t9 0M44.500 33.500q2.800 1.600 5.500 0t5.500 0M14 66q5 1.500 7 6M86 66q-5 1.500 -7 6M12.500 58q4 .5 6 3M87.500 58q-4 .5 -6 3"/></g>`;
+    case 'canela': return P(spline([[20, 55], [27, 46.5], [38, 48], [45, 57], [38, 64.5], [25, 63.5]]), c.lt, 'opacity=".38"') + P(spline([[80, 55], [73, 46.5], [62, 48], [55, 57], [62, 64.5], [75, 63.5]]), c.lt, 'opacity=".38"')
+      + mz(c.lt) + P([leaf(50, 48, 50, 30, 4.4), leaf(42, 43, 38, 33, 3, 0.4), leaf(58, 43, 62, 33, 3, -0.4)].join(''), c.dk, 'opacity=".8"');
+    case 'luna': return mz(c.lt) + `<path d="M53.500 32.500A7 7 0 1 0 56.800 43.500A5.700 5.700 0 0 1 53.500 32.500Z" fill="${c.lt}"/>` + P([leaf(9, 57, 21, 60, 2.6), leaf(91, 57, 79, 60, 2.6)].join(''), c.dk);
     default: return '';
   }
 }
 
 function draw2(id, expr, uid, small = false) {
   const c = PAL[id]; const g = v2Geo(id);
-  const L = small ? { ex: 31, ey: 56, ny: 70, ns: 1.35, my: 7, dx: 80, dy: 34, ds: 1, es: c.iris ? 1.6 : 1.3, lw: 3.6 } : { ex: 33, ey: 56, ny: 66, my: 6.4, dx: 78, dy: 38, ds: 0.75, whisk: [[36, 70, 18, 67], [36, 73, 19, 77], [64, 70, 82, 66], [64, 73, 81, 76]], es: 1.1 };
+  const L = small ? { ex: 31, ey: 56, ny: 70, ns: 1.35, my: 7, dx: 80, dy: 34, ds: 1, es: c.iris ? 1.6 : 1.3, lw: 3.6 } : { ex: 33, ey: 56, ny: 66, my: 6.4, dx: 78, dy: 38, ds: 0.75, whisk: id === 'esfinge' ? null : [[36, 70, 18, 67], [36, 73, 19, 77], [64, 70, 82, 66], [64, 73, 81, 76]], es: 1.1 };
   const shadeCol = c.dark ? darker(c.fur, 0.45) : mix(c.fur, '#4B2E63', 0.2);
   const hiCol = c.dark ? lighter(c.fur, 0.22) : '#fff';
   const under = `<mask id="m${uid}"><path d="${g.head}" fill="#fff"/><path d="${g.head}" transform="translate(-3.4 -3.8)" fill="#000"/></mask>`;
@@ -240,6 +258,11 @@ export const SKINS = [
   { id: 'tigre', name: 'Tigre', room: '#A9D99A', base: '#A3A8B7', alt: '#4F566A', ear: '#D8A2B0', eye: '#BDB04A' },
   { id: 'carey', name: 'Carey', room: '#79BCEB', base: '#3A2F35', alt: '#D9822F', alt2: '#B8561C', ear: '#C98A8C', eye: '#E3A53A', light: true, dark: true },
   { id: 'miel', name: 'Miel', room: '#BCA7EE', base: '#E9B96B', alt: '#C8924A', ear: '#F1A58C', eye: DARK },
+  // new cats go at the end, whatever their level: saves store positions in this list (progress.js has the levels)
+  { id: 'bengala', name: 'Bengala', room: '#7DD3C8', base: '#E0AC6A', alt: '#5B3722', ear: '#EDAE98', eye: '#86BF6E' },
+  { id: 'esfinge', name: 'Esfinge', room: '#A9D99A', base: '#EBC6B8', alt: '#C8958A', ear: '#E39C98', eye: '#8ACBC0' },
+  { id: 'canela', name: 'Canela', room: '#F6AECB', base: '#A8633E', alt: '#6E3A24', ear: '#DE9C84', eye: '#D3D06C' },
+  { id: 'luna', name: 'Luna', room: '#EBC35A', base: '#5D6282', alt: '#E9ECF7', ear: '#C99AB4', eye: '#7CC8F2', light: true, dark: true },
 ];
 /** The two paws of a cat that leans on an edge (the win sheet). */
 export function pawsEl(skinId) {
@@ -276,7 +299,7 @@ export const ICONS = {
 };
 
 
-/** The icon sprites. Cat symbols are drawn when a cat is first made (ensureSkin): drawing all ten up front costs more than the rest of the start. */
+/** The icon sprites. Cat symbols are drawn when a cat is first made (ensureSkin): drawing them all up front costs more than the rest of the start. */
 export function installSprites() {
   if (document.getElementById('sprites')) return;
   let defs = '';

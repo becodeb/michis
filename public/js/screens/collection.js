@@ -5,7 +5,7 @@ import { medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
 import { sfx, haptic, hapticPatterns } from '../audio.js';
-import { skinUnlocked, unlockedSkins, SKIN_AT, nextMedalAfter, solvedCount } from '../progress.js';
+import { skinUnlocked, unlockedSkins, SKIN_AT, SKIN_ORDER, nextMedalAfter, solvedCount } from '../progress.js';
 import { back } from '../nav.js';
 
 export function collectionScreen() {
@@ -14,17 +14,20 @@ export function collectionScreen() {
   const cards = [];
   let calm = null;
   let happy = null; // the cat smiling after the last tap
-  SKINS.forEach((s, i) => {
+  const done = solvedCount();
+  const next = SKIN_ORDER.find((i) => !skinUnlocked(i)); // the one that wakes up next shows how close it is
+  SKIN_ORDER.forEach((i) => {
+    const s = SKINS[i];
     const ok = skinUnlocked(i);
-    const cat = catEl(s.id, ok ? 'normal' : 'blink', ok ? 'live' : '');
+    const cat = catEl(s.id, ok ? 'normal' : 'blink', ok ? 'live' : 'sil', { px: 80, sil: !ok });
     const sub = h('span', { class: 'sub' });
     const card = h('button', {
-      type: 'button', class: `skin${ok ? '' : ' locked'}`,
+      type: 'button', class: `skin${ok ? '' : ' locked'}${i === next ? ' next' : ''}`, style: `--room:${s.room}`,
       'aria-label': ok ? `Usar a ${s.name}` : `Michi dormido, se despierta en el nivel ${SKIN_AT[i]}`,
-    }, cat, h('b', null, ok ? s.name : 'Michi dormido'), sub);
+    }, h('span', { class: 'nook' }, cat), h('b', null, ok ? s.name : `Nivel ${SKIN_AT[i]}`), sub);
     let tag = ok && fresh.has(s.id) ? h('i', { class: 'new-tag' }, 'Nuevo') : null;
     if (tag) card.append(tag);
-    cards.push({ s, ok, card, sub });
+    cards.push({ s, i, ok, card, sub });
     card.addEventListener('click', () => {
       if (!ok) {
         card.classList.remove('nope'); void card.offsetWidth; card.classList.add('nope');
@@ -46,11 +49,11 @@ export function collectionScreen() {
   });
   function paint() {
     const cur = store.get().skin;
-    cards.forEach(({ s, ok, card, sub }, i) => {
+    cards.forEach(({ s, i, ok, card, sub }) => {
       const on = ok && s.id === cur;
       card.classList.toggle('on', on);
       card.setAttribute('aria-pressed', ok ? String(on) : 'false');
-      sub.replaceChildren(...(on ? [iconEl('check'), 'En uso'] : [ok ? (i === 0 ? 'Desde el principio' : `Nivel ${SKIN_AT[i]}`) : `Nivel ${SKIN_AT[i]}`]));
+      sub.replaceChildren(...(on ? [iconEl('check'), 'En uso'] : [!ok ? (SKIN_AT[i] - done === 1 ? 'Falta 1' : `Faltan ${SKIN_AT[i] - done}`) : i === 0 ? 'El primero' : `Nivel ${SKIN_AT[i]}`]));
     });
   }
   paint();
@@ -58,7 +61,7 @@ export function collectionScreen() {
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => back('#/home') }, iconEl('back')),
       h('div', { class: 'mid' }, h('h2', null, 'Elegí tu michi'), h('p', { class: 'sub' }, `${unlockedSkins().length} de ${SKINS.length}`)), h('span')),
-    h('div', { class: 'scroll' }, grid, medalsSection()));
+    h('div', { class: 'scroll' }, crownsCard(done), grid, medalsSection()));
   // The "Nuevo" marks stay for the whole visit and are gone after it. Back fires popstate before the next
   // screen is built, so home already sees them as seen; destroy covers every other way out.
   const markAllSeen = () => store.markSeen(unlockedSkins().map((s) => s.id));
@@ -71,6 +74,14 @@ export function collectionScreen() {
       markAllSeen();
     },
   };
+}
+
+/** Crowns so far, and how to win one. */
+function crownsCard(done) {
+  const k = store.crowns();
+  return h('section', { class: `crowns${k ? '' : ' none'}` }, iconEl('crown'),
+    h('div', null, h('b', null, k ? `${k} ${k === 1 ? 'corona' : 'coronas'}` : 'Todavía sin coronas'),
+      h('span', null, done || k ? 'Ganás una por cada tablero sin pistas ni errores.' : 'Resolvé un tablero sin pistas ni errores y ganás la primera.')));
 }
 
 function medalsSection() {
