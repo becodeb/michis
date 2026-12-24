@@ -35,7 +35,7 @@ export function inOrder(order) {
   };
 }
 
-/** `n` taps, none more than `gap` ms after the one before. Returns how many so far; the last one starts over. */
+/** `n` taps, none more than `gap` ms after the one before (by the time of the event itself: a busy phone may tell late). Returns how many so far; the last one starts over. */
 export function insist(n, gap = 1600) {
   let count = 0; let last = -Infinity;
   return (now) => {

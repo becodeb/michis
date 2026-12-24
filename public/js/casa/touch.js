@@ -137,8 +137,8 @@ export function secrets(house) {
   const ask = insist(3);
   const night = ['dusk', 'night'].includes(house.now.sky);
   let crossing = false;
-  house.zone(222, 112, 44, 50, 255, async () => {
-    const k = ask(performance.now());
+  house.zone(222, 112, 44, 50, 255, async (e) => {
+    const k = ask(e.timeStamp);
     sfx.note(7 + k * 2, 0, 0.4);
     stage.run(T.disc.img, sway(10), 500, 'ease-in-out');
     if (k < 3 || crossing) return;
@@ -162,9 +162,9 @@ export function secrets(house) {
   // ---- the box says FRÁGIL. The third shake is one too many
   const shake = insist(3);
   let outForAWalk = false;
-  house.zone(6, 696, 116, 60, 747, async () => {
+  house.zone(6, 696, 116, 60, 747, async (e) => {
     if (outForAWalk) return;
-    const k = shake(performance.now());
+    const k = shake(e.timeStamp);
     const inside = spots.box;
     sfx.untick();
     for (const b of [T.boxBack, T.boxFront]) stage.run(b.img, sway(3 + k), 420, 'ease-in-out');
@@ -201,10 +201,10 @@ export function secrets(house) {
   // ---- something lives under the cushion
   const lift = insist(2, 2500);
   let chase = false;
-  house.zone(26, 378, 54, 52, 436, async () => {
+  house.zone(26, 378, 54, 52, 436, async (e) => {
     if (chase) return;
     stage.run(T.cushion.img, sway(9), 420, 'ease-in-out');
-    if (lift(performance.now()) < 2) { sfx.untick(); return; }
+    if (lift(e.timeStamp) < 2) { sfx.untick(); return; }
     chase = true;
     house.find('raton');
     const m = T.mouse;
@@ -238,8 +238,8 @@ export function secrets(house) {
   // ---- a plant that only blooms for who comes back to it
   const water = insist(3, 4000);
   let bloomed = false;
-  house.zone(302, 186, 36, 74, 262, async () => {
-    const k = water(performance.now());
+  house.zone(302, 186, 36, 74, 262, async (e) => {
+    const k = water(e.timeStamp);
     sfx.note([0, 4, 7][k - 1], 0, 0.4);
     stage.run(T.leaves.img, sway(6 + k * 2), 600, 'ease-in-out');
     if (bloomed) stage.run(T.flower.img, sway(10), 700, 'ease-in-out');
