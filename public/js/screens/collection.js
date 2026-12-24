@@ -1,6 +1,7 @@
 // Collection = the cat picker: tap an unlocked michi to use it; locked ones are silhouettes.
 import { h } from '../ui.js';
 import { SKINS, catEl, setExpr, iconEl } from '../art.js';
+import { dress } from '../wear.js';
 import { medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
@@ -27,7 +28,7 @@ export function collectionScreen() {
     }, h('span', { class: 'nook' }, cat), h('b', null, ok ? s.name : `Nivel ${SKIN_AT[i]}`), sub);
     let tag = ok && fresh.has(s.id) ? h('i', { class: 'new-tag' }, 'Nuevo') : null;
     if (tag) card.append(tag);
-    cards.push({ s, i, ok, card, sub });
+    cards.push({ s, i, ok, card, sub, cat });
     card.addEventListener('click', () => {
       if (!ok) {
         card.classList.remove('nope'); void card.offsetWidth; card.classList.add('nope');
@@ -49,8 +50,9 @@ export function collectionScreen() {
   });
   function paint() {
     const cur = store.get().skin;
-    cards.forEach(({ s, i, ok, card, sub }) => {
+    cards.forEach(({ s, i, ok, card, sub, cat }) => {
       const on = ok && s.id === cur;
+      dress(cat, on ? store.looks().wear : null); // it goes with the one in use
       card.classList.toggle('on', on);
       card.setAttribute('aria-pressed', ok ? String(on) : 'false');
       sub.replaceChildren(...(on ? [iconEl('check'), 'En uso'] : [!ok ? (SKIN_AT[i] - done === 1 ? 'Falta 1' : `Faltan ${SKIN_AT[i] - done}`) : i === 0 ? 'El primero' : `Nivel ${SKIN_AT[i]}`]));

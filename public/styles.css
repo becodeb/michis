@@ -325,6 +325,8 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .cat .er { transform-origin: 72% 38%; }
 /* a bitmap cat: ONE picture (made once, see js/bitmaps.js) a little larger than the box so the die-cut shadow fits; only the box animates */
 .cat .fc { position: absolute; inset: -3.7%; display: block; background: 0 0 / 100% 100% no-repeat; }
+/* what the chosen cat wears (js/wear.js): one still picture that goes wherever its cat goes */
+.cat .wear { left: -10%; top: -10%; right: auto; bottom: auto; width: 120%; height: 130%; }
 .cat.drop { animation: drop 0.28s cubic-bezier(0.3, 0.7, 0.4, 1) backwards; will-change: transform; } /* backwards, not both: when done it is a plain element again; will-change only while it runs (the class is dropped at the end) */
 .cat.drop:not(.bm) .el { animation: ear-l 0.5s 0.12s ease-in-out; }
 .cat.drop:not(.bm) .er { animation: ear-r 0.5s 0.12s ease-in-out; }
@@ -358,6 +360,8 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .peeker { position: relative; width: 112px; height: 80px; transform: translateY(112%); transition: transform 0.2s ease-in; }
 .in .peeker { transform: none; transition: transform 0.5s 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .peeker .cat { inset: 0 0 auto; width: 112px; height: 112px; }
+.peeker.tall { height: 118px; } /* what it has at the neck shows over the sheet */
+.peek:has(.tall) { height: calc(var(--sat) + 118px); }
 .peek .paws { position: absolute; z-index: 4; left: -4px; bottom: -16px; width: 120px; height: 32px; transform: scaleY(0); transform-origin: 50% 40%; }
 .in .paws { transform: none; transition: transform 0.22s 0.55s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .sheet-grip { width: 40px; height: 5px; border-radius: 3px; background: var(--grip); margin: 0 auto 14px; }
@@ -478,6 +482,7 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .skin:not(.locked):active { transform: scale(0.97); }
 .skin.on { box-shadow: 0 0 0 3px var(--yarn), var(--shadow); background: var(--hl); }
 .skin .nook { position: relative; display: block; height: 90px; margin-bottom: 6px; border-radius: 17px; background: color-mix(in srgb, var(--room) var(--room-keep), var(--bg)); }
+.skin.on .nook { clip-path: inset(-40px -12px 0 round 0 0 17px 17px); } /* the end of a scarf stays off the name */
 .skin .cat { inset: auto; left: 50%; top: 5px; width: 80px; height: 80px; margin-left: -40px; }
 .skin.locked .nook { background: var(--soft); }
 .skin.next { box-shadow: inset 0 0 0 2px var(--yarn), var(--shadow); }
@@ -546,6 +551,8 @@ html[data-theme='dark'] .skin .new-tag { color: var(--ink); }
   .peek { height: calc(var(--sat) + 62px); }
   .peeker { width: 92px; height: 62px; }
   .peeker .cat { width: 92px; height: 92px; }
+  .peeker.tall { height: 97px; }
+  .peek:has(.tall) { height: calc(var(--sat) + 97px); }
   .peek .paws { left: -8px; width: 108px; height: 29px; }
   .win-sheet { padding-bottom: calc(var(--sab) + 12px); }
   .win-sheet .medal-card { padding: 5px 14px; margin-top: 10px; }

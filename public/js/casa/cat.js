@@ -1,5 +1,6 @@
 // One cat of the house: a rig of pictures (rig.js) that walks, jumps, sits, sleeps and minds its own business. Only transform and opacity ever change.
 import { PAL } from '../art.js';
+import { WEAR, wearDoc } from '../wear.js';
 import { sfx, haptic } from '../audio.js';
 import { EXPRS, headDoc, armDoc, poseDocs } from './rig.js';
 import { THINGS, HATS } from './room.js';
@@ -76,6 +77,12 @@ export class Cat {
     await this.picArm();
     for (const p of ['walk', 'sit', 'curl', 'loaf']) await this.picPose(p);
   }
+  /** What the player's cat wears (js/wear.js), in the same box as its head. What is tied at the chin is not seen from behind. */
+  async dress(id) {
+    const i = this.st.img('look', this.head, wearDoc(id), 120, 130, { over: 0.72 });
+    if (WEAR[id].chin && !WEAR[id].round) { this.neck = i; i.style.opacity = this.f === 'back' ? 0 : 1; }
+    await i.ready;
+  }
   async wear(svg) { await this.st.img('hat', this.head, svg, 100, 60, { over: 0.72 }).ready; }
 
   put(x, y, k = depth(y), z = y) { this.x = x; this.y = y; this.k = k; this.root.style.transform = this.tf(x, y, k); this.root.style.zIndex = Math.round(z); }
@@ -90,6 +97,7 @@ export class Cat {
     this.picFace(f, true);
     if (!this.faces[f].src) { this.faces[f].ready.then(() => { if (this.f === f) this.face(f); }); return; } // until then, the one it had
     for (const k in this.faces) this.faces[k].style.opacity = k === f ? 1 : 0;
+    if (this.neck) this.neck.style.opacity = f === 'back' ? 0 : 1;
   }
   async blink() {
     for (;;) {

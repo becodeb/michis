@@ -38,6 +38,7 @@ export async function casaScreen() {
   const frame = requestAnimationFrame(() => {
     made = createHouse(room, {
       cats: guests(unlockedSkins().map((s) => s.id), store.get().skin),
+      wear: store.looks().wear,
       medals: medals(),
       now: moment(new Date(), location.search),
       found: store.casaFound(),

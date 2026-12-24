@@ -4,6 +4,7 @@ import { h, btn } from '../ui.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
 import { catEl, setExpr, iconEl, skinById, mix } from '../art.js';
+import { dress } from '../wear.js';
 import { flameEl, medalEl } from '../badges.js';
 import { todayStr, levelByNumber, sizeHint, fmtTime } from '../levels.js';
 import { setBar } from '../theme.js';
@@ -43,7 +44,8 @@ export function homeScreen() {
   setBar({ light: room, dark: mix('#1C1A2B', room, ROOM_DARK) });
 
   // sleeping hero: a tap wakes it (cute meow) and then opens the collection, where the michi is picked
-  const cat = catEl(store.get().skin, 'blink');
+  const cat = dress(catEl(store.get().skin, 'blink'), store.looks().wear);
+  const undress = store.subscribe(() => dress(cat, store.looks().wear)); // changed in the settings, over this screen
   const fresh = unseenSkins().length > 0;
   const swap = h('button', {
     class: `swap-badge${fresh ? ' fresh' : ''}`, type: 'button', 'aria-label': fresh ? 'Cambiar de michi, hay uno nuevo' : 'Cambiar de michi',
@@ -158,7 +160,7 @@ export function homeScreen() {
       btn(`Jugar nivel ${num}`, 'primary', () => go(`#/play/${num}`)),
       h('div', { class: 'tiles' }, dailyBtn, friendsBtn)));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
-  return { el, destroy() { dead = true; setBar(null); clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
+  return { el, destroy() { dead = true; undress(); setBar(null); clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
 }
 
 /** The cat's own door, in a corner of the wall. It is just there: the first touch swings it, the second wakes somebody up, the third... */

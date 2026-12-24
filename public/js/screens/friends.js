@@ -2,6 +2,7 @@
 import { h, btn, openSheet, toast } from '../ui.js';
 import { flameEl } from '../badges.js';
 import { catEl, iconEl, skinById } from '../art.js';
+import { dress } from '../wear.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
 import { todayStr } from '../levels.js';
@@ -38,7 +39,7 @@ function nameForm(onDone) {
       go_.disabled = false;
     }
   });
-  return h('div', { class: 'card hello-card' }, h('div', { class: 'hello', style: `--room:${skinById(store.get().skin).room}` }, catEl(store.get().skin, 'normal', 'live')), h('div', { class: 'stack' },
+  return h('div', { class: 'card hello-card' }, h('div', { class: 'hello', style: `--room:${skinById(store.get().skin).room}` }, dress(catEl(store.get().skin, 'normal', 'live'), store.looks().wear)), h('div', { class: 'stack' },
     h('h3', { style: 'font-size:22px;font-weight:600' }, '¿Cómo te llamás?'),
     h('p', { class: 'lead', style: 'text-align:left;margin:0' }, 'Tus amigos te van a ver con este nombre.'),
     input, err, go_));
@@ -101,7 +102,7 @@ export function friendsScreen() {
     const inviteBtn = btn('Invitar amigo', 'primary', () => invite(data.me.invite), 'share');
     if (offline) body.append(h('p', { class: 'sub offline-note' }, 'Sin conexión: esto puede estar desactualizado.'));
     if (!data.friends.length) {
-      body.append(h('div', { class: 'empty' }, catEl(store.get().skin, 'normal', 'live'),
+      body.append(h('div', { class: 'empty' }, dress(catEl(store.get().skin, 'normal', 'live'), store.looks().wear),
         h('p', null, 'Todavía no tenés amigos. Mandales tu link para jugar juntos.')));
     } else {
       // today's ranking, same component and order as the daily win sheet; only when somebody has a time today
@@ -119,7 +120,7 @@ export function friendsScreen() {
 
   function row(m, isMe) {
     const r = h('div', { class: `member${isMe ? ' me' : ''}` },
-      avatar(m, 46),
+      avatar(m, 46, isMe),
       h('div', { class: 'name' }, m.name + (isMe ? ' (vos)' : ''),
         m.streak > 0 ? h('small', { class: 'streak-chip' }, flameEl(), m.streak === 1 ? '1 día seguido' : `${m.streak} días seguidos`) : null),
       h('div', { class: 'val' }, m.levelsDone, h('small', null, m.levelsDone === 1 ? 'nivel' : 'niveles')));

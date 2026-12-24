@@ -3,6 +3,7 @@ import { h, openSheet, btn, ask, share } from '../ui.js';
 import { Board } from '../board.js';
 import { HintView } from '../hint-view.js';
 import { catEl, iconEl, pawsEl, setSkin } from '../art.js';
+import { WEAR, dress } from '../wear.js';
 import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
@@ -174,7 +175,8 @@ export function gameScreen(opts) {
     const root = h('div', { class: 'win' },
       h('h2', null, perfect ? '¡Perfecto!' : '¡Resuelto!', perfect ? iconEl('crown', 'crown-big') : null));
     // the cat in use looks over the sheet
-    const me = catEl(store.get().skin, 'happy', '', { px: 112 });
+    const wear = store.looks().wear;
+    const me = dress(catEl(store.get().skin, 'happy', '', { px: 112 }), wear);
     let paws = pawsEl(store.get().skin);
     let count = null;
     if (!daily && advanced) {
@@ -252,7 +254,7 @@ export function gameScreen(opts) {
     side.append(btn('Volver', 'ghost', () => { sheet.close(); back(); }));
     actions.append(side);
     root.append(actions);
-    const sheet = openSheet(root, { dismissible: false, cls: 'win-sheet', peek: [h('div', { class: 'peeker' }, me), paws] });
+    const sheet = openSheet(root, { dismissible: false, cls: 'win-sheet', peek: [h('div', { class: `peeker${wear && WEAR[wear].chin ? ' tall' : ''}` }, me), paws] });
     tele.winSheet();
     if (!daily && level.hard) burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, level.hard === 2 ? 110 : 70);
     if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);

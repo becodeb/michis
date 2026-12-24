@@ -14,10 +14,10 @@ const FLOOR = { rug: [180, 640], near: [262, 722], left: [92, 588] };
 const CANVAS = { w: 360, h: 780 };
 
 /**
- * `el` is the box it fills, `cats` the ids of who is home (the chosen one first), `medals` the ones won, `now` a moment (when.js),
+ * `el` is the box it fills, `cats` the ids of who is home (the chosen one first, wearing `wear`), `medals` the ones won, `now` a moment (when.js),
  * `found` the ids of the secrets known so far, and `onFind(id)` hears about each one, known or not.
  */
-export function createHouse(el, { cats: ids, medals, now, found, onFind }) {
+export function createHouse(el, { cats: ids, wear = null, medals, now, found, onFind }) {
   const box = el.getBoundingClientRect();
   const scale = Math.min(box.width / CANVAS.w, box.height / CANVAS.h);
   const world = document.createElement('div');
@@ -192,7 +192,9 @@ export function createHouse(el, { cats: ids, medals, now, found, onFind }) {
     }));
     cats.forEach(async (c, i) => {
       c.blink();
-      if (now.season && (now.season === 'gato' || i === 0)) c.hat(now.season);
+      const hat = now.season && (now.season === 'gato' || i === 0);
+      if (hat) c.hat(now.season);
+      if (i === 0 && wear && !(hat && wear === 'flores')) c.dress(wear); // one thing on a head at a time
       c.stock();
       if (await c.wait(alone ? 2500 : 1500 + i * 700) && c.f === 'happy') c.face('normal');
       c.live();
