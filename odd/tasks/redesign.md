@@ -62,5 +62,7 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 - 2026-12-24 owner feedback (dark, level 19): region colours too alike, and crossed tiles so dimmed that their colour got lost. Measured in OKLab: closest pair 5.7 open and 3.2 crossed in dark. R1's crossed-tile dimming was the mistake and is gone; the colour under a cross is information.
 - [x] R7 Colours that can be told apart (v1.12.1): crossed tiles keep the full colour; new palette (js/palette.js), closest pair 12.9 light / 12.2 dark / 8.2 with deuteranopia; each level picks, among 80 fixed shuffles, the one with the largest gap, above all between regions that touch (campaign: 12 or more). tools/palette.test.mjs keeps the floors. Unit 120, smoke, features, hard and cross-look green; levels 3, 19 and 213 looked at in both themes.
 
+- [x] R8 Background music (owner 2026-12-24: "parece de un casino"). The default and its sibling were a steady lounge band (4.4 and 6.3 onsets per second, about 4 dB of dynamics). Now solo piano by Kistol (CC0): Catmint by default, Bluebonnet and Forget Me Not on /sonidos.html (about 2 onsets per second, 10 to 13 dB). Chosen by measurement, title and description, nobody has listened to them yet: the owner decides by ear.
+
 ## Next step
 Owner plays it on the phone. The cat house was approved on 2026-12-24 as an Easter egg: see odd/tasks/cat-house.md.

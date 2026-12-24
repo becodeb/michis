@@ -45,7 +45,7 @@ for (const f of expected) assert.equal(sounds.get('sounds/' + f), 200, f);
 const loaded = await page.evaluate(() => window.__michisAudio.loaded);
 for (const f of expected) assert.ok(loaded[f] > 0, 'decoded ' + f);
 ok(`sonidos: ${expected.length} files of all sets (crosses a-r) return 200 and decode`);
-assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6 + 15);
+assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 7 + 15);
 assert.equal(await page.locator('.grid .set[data-kind=x]').count(), 18, 'every cross set (a-r) sits in the one grid');
 assert.ok(['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'].every((l) => expected.includes(`x/${l}-1.mp3`) && expected.includes(`x/${l}-off.mp3`)), 'the new sets are in the list that was fetched');
 assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(), 'Con melodía');
@@ -55,7 +55,7 @@ assert.equal(await page.locator('.seg button[aria-pressed=true]').textContent(),
   assert.ok(boxes.every((b) => b.l >= 0 && b.r <= 390), 'inside the phone width');
   assert.equal(new Set(boxes.map((b) => b.t)).size, 9, 'two cards per row: 9 rows for 18 sets');
 }
-assert.equal(await page.locator('.set.live').count(), 7, 'cat, cross, win and music A, plus the vibrations C, A, A');
+assert.equal(await page.locator('.set.live').count(), 7, 'cat, cross, win and music, plus the vibrations C, A, A');
 assert.match(await page.textContent('#summary'), /gatos G, cruces Q, ganar A/);
 assert.equal(await page.locator('.set.live .pick:visible').count(), 0, 'no "try it" button on what the game already plays');
 
@@ -459,7 +459,7 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('michis.sounds', JSON.stringify({ rain: 'c', x: 'k' })); });
   await page.goto(BASE + '/sonidos.html');
   await page.waitForSelector('.set');
-  assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 6 + 15, 'cat, cross, win, music and vibration sections');
+  assert.equal(await page.locator('.set').count(), 4 + 18 + 5 + 7 + 15, 'cat, cross, win, music and vibration sections');
   assert.equal(await page.locator('.set[data-kind=rain]').count(), 0, 'no Fondo section');
   assert.match(await page.textContent('#summary'), /gatos G, cruces K, ganar A/, 'old rain fields are ignored');
   assert.ok(!(await page.textContent('#summary')).includes('ambiente'), 'the summary has no ambient');
@@ -503,12 +503,12 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await musicToggle().evaluate((el) => el.click());
   await page.waitForFunction(() => window.__michisAudio.music.playing, null, { timeout: 15000 });
   let m = await music();
-  assert.equal(m.file, 'music/a.mp3');
-  assert.ok(Math.abs(m.loopStart - 0.15) < 1e-6 && Math.abs(m.loopEnd - 128.15) < 1e-6, `loops [0.15, 128.15]: ${m.loopStart}-${m.loopEnd}`);
-  assert.equal(sounds.get('sounds/music/a.mp3'), 200);
+  assert.equal(m.file, 'music/g.mp3');
+  assert.ok(Math.abs(m.loopStart - 0.15) < 1e-6 && Math.abs(m.loopEnd - 154.818) < 1e-6, `loops [0.15, 154.818]: ${m.loopStart}-${m.loopEnd}`);
+  assert.equal(sounds.get('sounds/music/g.mp3'), 200);
   await musicToggle().evaluate((el) => el.click());
   await page.waitForFunction(() => !window.__michisAudio.music.playing, null, { timeout: 3000 });
-  ok('Settings: the toggle starts music/a.mp3 looping [0.15, 128.15] and stops it');
+  ok('Settings: the toggle starts music/g.mp3 looping [0.15, 154.818] and stops it');
 
   // on, then a level: the same source keeps playing (not restarted)
   await musicToggle().evaluate((el) => el.click());
@@ -543,8 +543,8 @@ const audioFiles = () => page.evaluate(() => window.__michisAudio.files);
   await page.goto(BASE + '/sonidos.html');
   await page.waitForSelector('.set');
   sounds.clear();
-  assert.equal(await page.locator('.set[data-kind=music]').count(), 6, 'six music cards');
-  assert.match(await page.textContent('#summary'), /música A/);
+  assert.equal(await page.locator('.set[data-kind=music]').count(), 7, 'seven music cards');
+  assert.match(await page.textContent('#summary'), /música G/);
   await page.mouse.click(200, 30);
   await page.waitForTimeout(1500);
   assert.ok(![...sounds.keys()].some((f) => /music\//.test(f)), 'no music file is fetched before Escuchar');

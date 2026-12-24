@@ -52,10 +52,12 @@ export const WIN_SETS = [
 
 // The background music (Settings: "Música de fondo", off by default). Every file is one seamless period of exactly `loop` s with
 // 0.15 s of its own continuation on each side (scripts/build-sounds.sh `track`), so the game loops [0.15, 0.15 + loop].
+// Quiet on purpose, no groove: the first default (a, a steady lounge band) sounded like a casino to the owner; it is gone, and so is b.
 // All CC0 from OpenGameArt (see sounds/CREDITS.md). Choosing one on /sonidos.html does not turn the music on.
 export const MUSIC_SETS = [
-  { id: 'a', name: 'Cozy Puzzle (juego)', note: 'Tranquila, de piano y vientos.', file: 'music/a.mp3', loop: 128 },
-  { id: 'b', name: 'Cozy Puzzle (título)', note: 'Cálida y un poco más animada.', file: 'music/b.mp3', loop: 60.63 },
+  { id: 'g', name: 'Hierba gatera', note: 'Piano solo, suave y sin apuro.', file: 'music/g.mp3', loop: 154.668 },
+  { id: 'h', name: 'Flor azul', note: 'Piano solo, un poco más alegre.', file: 'music/h.mp3', loop: 108.567 },
+  { id: 'i', name: 'Nomeolvides', note: 'Piano solo, la más quieta.', file: 'music/i.mp3', loop: 124.1 },
   { id: 'c', name: 'Apple Cider', note: 'Suave y acogedora, de ritmo lento.', file: 'music/c.mp3', loop: 190 },
   { id: 'd', name: 'Calm Track', note: 'Calma y larga, para no cansarse.', file: 'music/d.mp3', loop: 249.2 },
   { id: 'e', name: 'Menú tierno', note: 'Tierna, estilo videojuego de pueblo.', file: 'music/e.mp3', loop: 51.6 },
@@ -63,7 +65,7 @@ export const MUSIC_SETS = [
 ];
 
 /** What the game plays unless this device picked its own set on /sonidos.html. */
-export const DEFAULTS = { cat: 'g', x: 'q', win: 'a', music: 'a', hcross: HAPTIC_DEFAULTS.cross, hcat: HAPTIC_DEFAULTS.cat, hwin: HAPTIC_DEFAULTS.win };
+export const DEFAULTS = { cat: 'g', x: 'q', win: 'a', music: 'g', hcross: HAPTIC_DEFAULTS.cross, hcat: HAPTIC_DEFAULTS.cat, hwin: HAPTIC_DEFAULTS.win };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
 export const STORAGE_KEY = 'michis.sounds';
 // hcross / hcat / hwin are the vibrations (js/haptic-sets.js), picked the same way as the sounds

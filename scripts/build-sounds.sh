@@ -263,9 +263,10 @@ track() {
   echo "$name: ${lufs} LUFS, gain ${gain} dB"
 }
 # track music/<id> <src under $SRC/music> <start> <loop s> <crossfade s> <pad> <target LUFS>; the game loops [pad, pad + loop]
-track music/a "$SRC/music/cozy_puzzle_in-game_2_bpm90_0.ogg" 0 128 0 0.15 -41     # MintoDog, loops by design
-track music/b "$SRC/music/cozy_puzzle_title_bpm95_0.ogg" 0 60.63 0 0.15 -41       # MintoDog, loops by design
 track music/c "$SRC/music/apple_cider.ogg" 0 190 4 0.15 -41                        # Zane Little, 4 s crossfade
 track music/d "$SRC/music/calm_track-loop.ogg" 0 249.2 0 0.15 -41                  # pmiller, loops by design
 track music/e "$SRC/music/menumusicloop-tiggo.ogg" 0 51.6 0 0.15 -41               # qubodup (tiggo), loops by design
 track music/f "$SRC/music/levelmusicloop-tigrun.ogg" 0 41.28 0 0.15 -41            # qubodup (tigrun), loops by design
+track music/g "$SRC/music/catmint_in_c_major_looped.ogg" 0 154.668 0 0.15 -41       # Kistol, loops by design
+track music/h "$SRC/music/bluebonnet_in_b_major_looped.ogg" 0 108.567 0 0.15 -41    # Kistol, loops by design
+track music/i "$SRC/music/forget_me_not_in_f_major_looped.ogg" 0 124.1 0 0.15 -41   # Kistol, loops by design
