@@ -1,0 +1,190 @@
+// The house: the room, its things and the cats that are home today. createHouse() starts it, `destroy()` leaves nothing behind.
+import { Stage } from './stage.js';
+import { Cat, SPOT, depth } from './cat.js';
+import { director } from './scenes.js';
+import { GLASS, ROOM, THINGS, medalsDoc, roomDoc, skyDoc, windowDoc } from './room.js';
+
+const VOICES = [0, -3, 2, 5, -5, 3, -2];
+// how the cats are found on arrival: where, how, with which face
+const MORNING = [['rug', 'sit', 'happy'], ['sofaR', 'curl', 'blink'], ['sill', 'back', 'back'], ['shelf', 'hang', 'normal'], ['box', 'loaf', 'normal'], ['near', 'belly', 'happy'], ['left', 'loaf', 'normal']];
+const SMALL_HOURS = [['rug', 'curl', 'blink'], ['sofaR', 'curl', 'blink'], ['sofaL', 'curl', 'blink'], ['shelf', 'hang', 'blink'], ['box', 'loaf', 'blink'], ['near', 'curl', 'blink'], ['sill', 'back', 'back']];
+const FLOOR = { rug: [180, 640], near: [262, 722], left: [92, 588] };
+const CANVAS = { w: 360, h: 780 };
+
+/**
+ * `el` is the box it fills, `cats` the ids of who is home (the chosen one first), `medals` the ones won, `now` a moment (when.js).
+ */
+export function createHouse(el, { cats: ids, medals, now }) {
+  const box = el.getBoundingClientRect();
+  const scale = Math.min(box.width / CANVAS.w, box.height / CANVAS.h);
+  const world = document.createElement('div');
+  world.className = `casa-stage sky-${now.sky}`;
+  world.style.transform = `translate(${(box.width - CANVAS.w * scale) / 2}px,${(box.height - CANVAS.h * scale) / 2}px) scale(${scale})`;
+  el.append(world);
+  const stage = new Stage(world, scale);
+
+  const cats = [];
+  const things = {};
+  const out = (box.width / scale - CANVAS.w) / 2 + 60; // how far to the side nothing is seen any more
+  const house = { out, stage, world, cats, things, now, spots: {}, focus: null, hush: false };
+
+  // ---- the room and its things. `x, y` is where a thing stands: the middle of its base
+  const layer = (cls, svg, { x, y, w, h }, z, parent) => { const i = stage.img(cls, parent, svg, w, h); i.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}`; return i; };
+  const place = (kind, x, y, z = y, { cls = '', parent } = {}) => {
+    const { svg, w, h } = typeof kind === 'string' ? THINGS[kind] : kind;
+    const t = { w, h, box: stage.make(`thing ${cls}`.trim(), parent) };
+    t.box.style.cssText = `width:${w}px;height:${h}px`;
+    t.img = stage.img('', t.box, svg, w, h);
+    const to = (px, py) => `translate(${(px - w / 2).toFixed(1)}px,${(py - h).toFixed(1)}px)`;
+    t.at = (px, py, pz = py) => { t.x = px; t.y = py; t.box.style.transform = to(px, py); t.box.style.zIndex = Math.round(pz); return t; };
+    t.go = (px, py, ms, easing, pz) => { t.x = px; t.y = py; if (pz) t.box.style.zIndex = Math.round(pz); return stage.glide(t.box, to(px, py), ms, easing); };
+    return t.at(x, y, z);
+  };
+  const roomPic = layer('room', roomDoc(), ROOM, 0);
+
+  const sky = stage.make('sky');
+  sky.style.cssText = `left:${GLASS.x}px;top:${GLASS.y}px;width:${GLASS.w}px;height:${GLASS.h}px`;
+  const pane = { x: 0, y: 0, w: GLASS.w, h: GLASS.h };
+  layer('', skyDoc(now.sky), pane, 0, sky);
+  things.disc = place(['dawn', 'day'].includes(now.sky) ? 'sun' : 'moon', 32, now.sky === 'dawn' ? 62 : 50, 1, { parent: sky });
+  things.star = place('star', 26, 20, 2, { cls: 'gone', parent: sky });
+  things.cloud = place('cloud', 31, 44, 2, { cls: 'gone', parent: sky });
+  const nightSky = stage.make('night-pane', sky);
+  layer('', skyDoc('night'), pane, 0, nightSky);
+  place('moon', 32, 50, 1, { parent: nightSky });
+  layer('window', windowDoc(), { x: 170, y: 70, w: 190, h: 220 }, 2);
+  things.fish = place('fish', 228, 308, 3, { cls: 'odd-fish' });
+  if (medals.length) layer('medals', medalsDoc(medals), { x: 14, y: 92, w: 140, h: 48 }, 1);
+  things.leaves = place('leaves', 320, 236, 4);
+  things.flower = place('flower', 321, 226, 3, { cls: 'flower' });
+  things.pot = place('pot', 320, 256, 5);
+  let bx = 20;
+  for (const b of ['bookRed', 'bookYellow', 'bookBlue', 'bookWhite']) { things[b] = place(b, bx + THINGS[b].w / 2, 244, 243); bx += THINGS[b].w + 1; }
+  things.cushion = place('cushion', 52, 428, 436);
+  things.mug = place('mug', 278, 412, 412);
+  things.spill = place('spill', 238, 520, 481, { cls: 'gone' });
+  things.boxBack = place('boxBack', 64, 752, 745);
+  things.boxFront = place('boxFront', 64, 752, 748);
+  things.boxOver = place('boxOver', 64, 746, 746, { cls: 'gone' });
+  things.boxPaws = [0, 1, 2, 3].map((i) => place('boxPaw', 64, 746, 745, { cls: `gone step s${i % 2}` }));
+  things.yarn = place('yarn', -out, 700);
+  things.moth = place('moth', -out, 300, 900, { cls: 'flap' });
+  things.mouse = place('mouse', 52, 420, 435, { cls: 'gone' });
+  house.hangOrnament = () => things.ornament.at(248, 468, 507);
+  if (now.season === 'navidad') {
+    things.tree = place('tree', 226, 512, 505);
+    things.lights = place('lights', 226, 512, 506, { cls: 'twinkle' });
+    things.ornament = place('ornament', 248, 468, 507);
+  } else if (now.season === 'brujas') {
+    things.pumpkin = place('pumpkin', 230, 512, 505);
+    things.pumpkinLit = place('pumpkinLit', 230, 512, 506, { cls: 'gone' });
+    things.bats = [0, 1, 2, 3].map(() => place('bat', 230, 480, 950, { cls: 'gone flap' }));
+  } else if (now.season === 'gato') {
+    things.cake = place('cake', 230, 514, 505);
+    things.flame = place('flame', 230, 480, 506, { cls: 'flicker' });
+  }
+
+  /** An invisible place to touch. */
+  house.zone = (x, y, w, h, z, fn) => {
+    const e = stage.make('zone');
+    e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}`;
+    e.addEventListener('pointerdown', fn);
+    return e;
+  };
+
+  // ---- borrowing cats
+  const shuffled = (list) => list.map((c) => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+  const resting = () => cats.filter((c) => c.waiting && !c.claimed);
+  async function lend(cs, fn) {
+    await Promise.all(cs.map((c) => c.claim()));
+    await fn(cs);
+    house.focus = null;
+    for (const c of cs) c.release();
+  }
+  /** Exactly `n` cats that are free now and fit, or nothing happens (false). */
+  house.borrow = async (n, fits, fn) => {
+    if (house.hush) return false;
+    const cs = shuffled(resting().filter(fits)).slice(0, n);
+    if (cs.length < n) return false;
+    await lend(cs, fn);
+    return true;
+  };
+  /** Up to `n` cats, also the ones that are up somewhere; it waits up to `patience` ms for the first to be free. False when nobody came. */
+  house.fetch = async (n, fn, still = () => true, patience = 9000) => {
+    for (let left = patience; ; left -= 400) {
+      const free = shuffled(resting()).sort((a, b) => !!a.spot - !!b.spot);
+      const cs = free.filter((c, i) => i === 0 || !c.spot).slice(0, n);
+      if (cs.length && !house.hush && still()) { await lend(cs, async () => { await Promise.all(cs.map((c) => { c.wake(); return c.down(); })); await fn(cs); }); return true; }
+      if (left <= 0) return false;
+      await stage.sleep(400);
+    }
+  };
+  house.everybody = (x, y, except = []) => { for (const c of cats) if (!except.includes(c) && ['sit', 'loaf', 'hang'].includes(c.pose)) c.lookAt(x, y); };
+
+  // ---- the dark: every cat stops where it is, and its eyes shine above it
+  stage.make('dim'); // the hour, over everything
+  stage.make('film'); // the dark, under the eyes
+  let lightOn = [];
+  house.setHush = (on) => {
+    house.hush = on;
+    world.classList.toggle('hush', on);
+    if (on) for (const c of cats) c.nudge();
+    else { for (const r of lightOn) r(); lightOn = []; }
+  };
+  house.inTheDark = async (c) => {
+    await c.attention();
+    await stage.sleep(380); // the head settles
+    if (!house.hush) return;
+    const r0 = world.getBoundingClientRect();
+    const at = (e) => { const r = e.getBoundingClientRect(); return [(r.left + r.width / 2 - r0.left) / scale, (r.top + r.height / 2 - r0.top) / scale]; };
+    let [[ax, ay], [bx2, by]] = c.marks.map(at);
+    let colours = c.eyes;
+    if (ax > bx2) { [ax, ay, bx2, by] = [bx2, by, ax, ay]; colours = [...colours].reverse(); } // looking the other way
+    const size = Math.hypot(bx2 - ax, by - ay) / 34;
+    const eyes = stage.make('eyes');
+    eyes.style.transform = `translate(${(ax + bx2) / 2}px,${(ay + by) / 2}px) rotate(${Math.atan2(by - ay, bx2 - ax)}rad) scale(${size.toFixed(3)})`;
+    eyes.style.animationDelay = `-${(Math.random() * 5).toFixed(2)}s`;
+    eyes.innerHTML = `<svg viewBox="-50 -20 100 40">${[-17, 17].map((x, k) => `<g transform="translate(${x} 0)"><ellipse rx="15" ry="14" fill="${colours[k]}" opacity=".18"/><ellipse rx="8.500" ry="8.500" fill="${colours[k]}"/><ellipse rx="2.600" ry="7.500" fill="#1A1430"/></g>`).join('')}</svg>`;
+    const lit = new Promise((r) => { lightOn.push(r); });
+    await lit;
+    eyes.remove();
+    await stage.sleep(300 + Math.random() * 900);
+  };
+
+  // ---- who is home
+  const plan = now.smallHours ? SMALL_HOURS : MORNING;
+  const alone = ids.length === 1;
+  const begin = async () => {
+    await roomPic.ready;
+    el.classList.add('ready');
+    await Promise.all(ids.map((id, i) => {
+      const c = new Cat(house, id, VOICES[i % VOICES.length]);
+      const [where, pose, face] = plan[i % plan.length];
+      if (SPOT[where]) c.sitAt(where); else c.put(...FLOOR[where], depth(FLOOR[where][1]));
+      cats.push(c);
+      return c.appear(pose, face).then(() => { if (face === 'blink') c.nap(); });
+    }));
+    cats.forEach(async (c, i) => {
+      c.blink();
+      if (now.season && (now.season === 'gato' || i === 0)) c.hat(now.season);
+      c.stock();
+      if (await c.wait(alone ? 2500 : 1500 + i * 700) && c.f === 'happy') c.face('normal');
+      c.live();
+    });
+    if (!stage.calm) director(house);
+  };
+  begin();
+
+  const onHide = () => stage.hold(document.hidden);
+  document.addEventListener('visibilitychange', onHide);
+  onHide();
+
+  return {
+    house,
+    destroy() {
+      document.removeEventListener('visibilitychange', onHide);
+      stage.destroy();
+      world.remove();
+    },
+  };
+}

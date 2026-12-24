@@ -14,11 +14,11 @@ const PLUM = '#5E2E48';
 const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const toHex = (a) => '#' + a.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
 export const mix = (a, b, t) => { const A = hx(a); const B = hx(b); return toHex(A.map((v, i) => v + (B[i] - v) * t)); };
-const lighter = (c, t) => mix(c, '#FFFFFF', t);
-const darker = (c, t) => mix(c, '#2A1838', t);
+export const lighter = (c, t) => mix(c, '#FFFFFF', t);
+export const darker = (c, t) => mix(c, '#2A1838', t);
 
 /** Smooth closed path through points (a third value of 1 makes a sharp corner). */
-function spline(pts, closed = true) {
+export function spline(pts, closed = true) {
   const n = pts.length;
   const at = (i) => pts[closed ? (i + n) % n : Math.min(Math.max(i, 0), n - 1)];
   let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
@@ -32,7 +32,7 @@ function spline(pts, closed = true) {
 }
 
 /** Tapered brush stroke, widest at `skew`. */
-function leaf(x1, y1, x2, y2, w, bend = 0, skew = 0.5) {
+export function leaf(x1, y1, x2, y2, w, bend = 0, skew = 0.5) {
   const dx = x2 - x1; const dy = y2 - y1; const L = Math.hypot(dx, dy) || 1;
   const nx = -dy / L; const ny = dx / L;
   const mx = x1 + dx * skew; const my = y1 + dy * skew;
@@ -44,7 +44,7 @@ const shrink = (pts, k, ax, ay) => pts.map(([x, y, r]) => [ax + (x - ax) * k, ay
 const mirror = (pts) => pts.map(([x, y, s]) => [100 - x, y, s]);
 
 // ---------------------------------------------------------------- skins (natural fur tones)
-const PAL = {
+export const PAL = {
   naranja: { fur: '#E8914B', dk: '#B8602C', lt: '#F8E3C0', ein: '#EDA796', iris: '#D9A33A', nose: '#D9737D', line: '#6A3B45', brow: '#7A4020', closed: '#4A2A2A' },
   carbon: { fur: '#38303A', dk: '#2A242C', lt: '#554A54', ein: '#8E6671', iris: '#E6C23E', nose: '#9A6070', line: '#D9C7C9', brow: '#D6CADC', closed: '#E6C23E', dark: 1 },
   siames: { fur: '#EFDFC5', dk: '#6B4E43', lt: '#F8EEDC', ein: '#A87A74', iris: '#6DB2E8', nose: '#B07880', line: '#EAD9C6', brow: '#5E3F3A', closed: '#4A3028' },
@@ -353,6 +353,12 @@ function tilt() {
 export function faceSvg(skinId, expr, small = false) {
   const d = DRAW(skinId, expr, small);
   return `<svg xmlns="${NS}" viewBox="${small ? '1 0 98 98' : '-4 -4 108 108'}">${d.bg}${d.el}${d.er}${d.cb}</svg>`;
+}
+
+/** The pieces of a head without its die-cut, for the cats with a body of the house (js/casa/rig.js). */
+export function headParts(skinId, expr) {
+  const g = v2Geo(skinId);
+  return { S: g.S, head: g.head, earL: g.earL, earR: g.earR, innerL: g.innerL, innerR: g.innerR, face: DRAW(skinId, expr).cb, ears: earCols(skinId, PAL[skinId]) };
 }
 
 /** The cat's outline in one flat colour (a cat still to come). Drawn as such, so it never shows the cat before its bitmap is ready. */

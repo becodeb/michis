@@ -1,4 +1,5 @@
-// index.html preloads exactly the modules js/main.js imports statically, and the service worker precaches them all.
+// index.html preloads exactly the modules js/main.js imports statically, and the service worker precaches them all, plus the screens
+// listed in LAZY: loaded only when somebody opens them, so never preloaded, but there without a network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,6 +21,13 @@ function graph(entry) {
   return seen;
 }
 
+/** Modules main.js imports on demand, on purpose. Anything else must be a static import. */
+const LAZY = ['js/screens/casa.js'];
+const lazyFiles = () => {
+  const main = graph('js/main.js');
+  return LAZY.flatMap((f) => [...graph(f)]).filter((f) => !main.has(f));
+};
+
 test('index.html modulepreloads exactly the static import graph of main.js', () => {
   const html = read('index.html');
   const listed = [...html.matchAll(/<link rel="modulepreload" href="\/v\/%BUILD%\/([^"]+)">/g)].map((m) => m[1]);
@@ -39,4 +47,22 @@ test('index.html preloads the level packs start() awaits, as fetch with crossori
 test('every preloaded module is in the service worker precache', () => {
   const sw = read('sw.js');
   for (const f of graph('js/main.js')) assert.ok(sw.includes(`'${f}'`), `${f} missing from SHELL in sw.js`);
+});
+
+test('the lazy screens are exactly the ones main.js imports on demand, and stay out of the static graph', () => {
+  const found = [...read('js/main.js').matchAll(/\bimport\('\.\/([^']+)'\)/g)].map((m) => `js/${m[1]}`);
+  assert.deepEqual(found, LAZY);
+  const main = graph('js/main.js');
+  for (const f of LAZY) assert.ok(!main.has(f), `${f} is imported statically`);
+});
+
+test('a lazy screen works offline: its modules and its stylesheet are precached, and nothing preloads them', () => {
+  const sw = read('sw.js');
+  const html = read('index.html');
+  const files = lazyFiles();
+  assert.ok(files.length > 1);
+  for (const f of [...files, 'casa.css']) {
+    assert.ok(sw.includes(`'${f}'`), `${f} missing from SHELL in sw.js`);
+    assert.ok(!html.includes(f), `${f} must not be in index.html`);
+  }
 });

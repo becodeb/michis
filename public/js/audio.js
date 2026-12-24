@@ -282,8 +282,10 @@ export const sfx = {
   button(tap = UI_HAPTICS.button) { haptic(tap); play('button.mp3', 'ui'); },
   // The ace: the board is solved.
   win() { winSound(active.win, true); },
-  // Soft low meow: the sleeping cat on the home screen.
-  meow() { haptic(UI_HAPTICS.button); play(active.cat.home, 'cat', { gain: active.cat.gain, jitter: 0.03 }); },
+  // Soft low meow: the sleeping cat on the home screen (and, each with its own pitch, the cats of the house).
+  meow(semis = 0) { haptic(UI_HAPTICS.button); play(active.cat.home, 'cat', { rate: semitones(semis), gain: active.cat.gain, jitter: 0.03 }); },
+  // One soft mallet note, `semis` over its own pitch, in `when` seconds.
+  note(semis = 0, when = 0, gain = 0.6) { play('streak/mallet.mp3', 'cat', { rate: semitones(semis), gain, jitter: 0, gainJitter: 0, when }); },
 };
 
 /** The same sounds for any set, used by the audition page (/sonidos.html). */

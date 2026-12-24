@@ -44,6 +44,10 @@ async function route() {
     case 'friends': return friendsScreen();
     case 'group': return friendsScreen(); // old group links just open the friends list
     case 'collection': return collectionScreen();
+    case 'casa':
+      try { return await (await import('./screens/casa.js')).casaScreen(); } catch (e) { console.error(e); }
+      history.replaceState(history.state, '', '#/home'); // it could not be loaded: nothing happened here
+      return homeScreen();
     default: return homeScreen();
   }
 }
