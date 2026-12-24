@@ -27,7 +27,7 @@ Small, discreet puzzles hidden around the game that unlock looks, never advantag
 The writer may change a puzzle that does not work in the hand, keeping one clue each.
 
 ## Tasks
-- [ ] S1 What was found and what is worn: storage, a pure module with tests, a "Detalles" group in Settings that exists only once something was found.
+- [x] S1 What was found and what is worn: storage, a pure module with tests, a "Detalles" group in Settings that exists only once something was found.
 - [ ] S2 Quilt board.
 - [ ] S3 Accessories.
 - [ ] S4 Name colour, server included.

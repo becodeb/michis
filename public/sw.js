@@ -17,7 +17,7 @@ const SHELL = [
   ...[
     'styles.css', 'fonts/fredoka-latin.woff2',
     'js/main.js', 'js/art.js', 'js/audio.js', 'js/api.js', 'js/board.js', 'js/hints.js', 'js/hint-view.js', 'js/fx.js', 'js/levels.js',
-    'js/nav.js', 'js/update.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
+    'js/nav.js', 'js/update.js', 'js/rules.js', 'js/sequence.js', 'js/progress.js', 'js/badges.js', 'js/storage.js', 'js/looks.js', 'js/install.js', 'js/theme.js', 'js/ui.js', 'js/dev-fixture.js',
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
     'js/sound-sets.js', 'js/haptic-sets.js', 'js/daily-rank.js', 'js/daily-rank-view.js', 'js/streak.js', 'js/crosses.js', 'js/palette.js', 'js/perf.js', 'js/telemetry.js', 'js/flags.js', 'js/bitmaps.js',

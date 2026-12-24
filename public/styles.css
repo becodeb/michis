@@ -39,6 +39,7 @@
   --tile-tint: 100%; --tile-chip-ink: #4a3a5c; --tile-text: #4a3a5c;
   --ok-soft: #d8f0e2; --hard: #a1510e; --hard-soft: #ffe6c4;
   --btn-shadow: 0 2px 0 rgba(74, 58, 92, 0.08), 0 6px 16px rgba(74, 58, 92, 0.06);
+  --name-rosa: #c22a63; --name-violeta: #7a48c2; --name-azul: #1f6bb0; --name-verde: #1d7a4d; --name-naranja: #b04a0c;
   color-scheme: light;
   --font: 'Fredoka', ui-rounded, system-ui, sans-serif;
   --sat: env(safe-area-inset-top, 0px);
@@ -59,6 +60,7 @@ html[data-theme='dark'] {
   --tile-tint: 24%; --tile-chip-ink: #2b2440; --tile-text: #cfc7de;
   --ok-soft: #2b4a45; --hard: #ffc08a; --hard-soft: #523627; --rose: #ff8aa8; --red: #ff6f80;
   --btn-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.25);
+  --name-rosa: #ff9dbd; --name-violeta: #cdb0ff; --name-azul: #8cc8ff; --name-verde: #86e0ab; --name-naranja: #ffb27a;
   color-scheme: dark;
 }
 
@@ -427,6 +429,24 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .text-input { background: var(--bg); border: 2px solid var(--line); border-radius: 14px; color: var(--plum); font-size: 19px; padding: 12px 14px; min-height: 52px; outline: none; user-select: text; -webkit-user-select: text; width: 100%; }
 .text-input::placeholder { color: #9d93ae; }
 .text-input:focus { border-color: var(--yarn); }
+/* what was come across (js/looks.js): only there once there is something */
+.looks { padding-bottom: 12px; }
+.looks h3 { padding-top: 12px; font-size: 16px; font-weight: 500; color: var(--muted); }
+.look-row { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; font-size: 18px; }
+.toggle + .look-row, .look-row + .look-row { border-top: 1px solid var(--line); margin-top: 4px; }
+.looks .seg { background: var(--card); }
+.dots { display: flex; justify-content: space-between; }
+.dot { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; }
+.dot i { width: 30px; height: 30px; border-radius: 50%; background: currentColor; }
+.dot.none i { background: linear-gradient(135deg, transparent 46%, var(--muted) 46% 54%, transparent 54%) var(--card); box-shadow: inset 0 0 0 2px var(--muted); }
+.dot.on { box-shadow: inset 0 0 0 3px var(--yarn-deep); }
+/* a name with a colour: AA on a card and on the highlight, in both themes */
+.nc-rosa { color: var(--name-rosa); }
+.nc-violeta { color: var(--name-violeta); }
+.nc-azul { color: var(--name-azul); }
+.nc-verde { color: var(--name-verde); }
+.nc-naranja { color: var(--name-naranja); }
+.nc { font-weight: 600; }
 
 .crowns { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 16px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
 .crowns .ic { flex: none; width: 38px; height: 38px; color: #f0b429; }

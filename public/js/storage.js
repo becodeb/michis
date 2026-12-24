@@ -1,4 +1,5 @@
 // localStorage persistence under a versioned key.
+import { choose, cleanLooks, discover } from './looks.js';
 
 const KEY = 'michis.v1';
 
@@ -17,6 +18,7 @@ const defaults = () => ({
   friends: null, // cached { me, friends } for offline
   install: { last: 0, done: false }, // last time the install sheet opened; done once installed
   casa: [], // ids of the secrets found in the cat house (js/casa/secrets.js); this phone only
+  looks: cleanLooks(), // what was come across and what is worn (js/looks.js)
   ahead: [], // ids of friends who were ahead of me at the last check (to spot a pass)
 });
 
@@ -29,6 +31,7 @@ try {
   data.install = { ...defaults().install, ...data.install };
   if (!Array.isArray(data.seen)) data.seen = [...new Set(['naranja', data.skin])];
   if (!Array.isArray(data.casa)) data.casa = [];
+  data.looks = cleanLooks(data.looks);
 } catch {
   data = defaults();
   data.seen = ['naranja'];
@@ -160,6 +163,18 @@ export function markSeen(ids) {
 }
 export const casaFound = () => data.casa;
 export function addCasa(id) { if (!data.casa.includes(id)) { data.casa.push(id); save(); } }
+// ---- looks: only what things look like ----
+export const looks = () => data.looks;
+const setLooks = (next) => { if (next === data.looks) return false; data.looks = next; save(); return true; };
+/** Somebody came across a look: true the first time. */
+export const findLook = (id) => setLooks(discover(data.looks, id));
+export const wearLook = (slot, value) => setLooks(choose(data.looks, slot, value));
+/** The next find home has not told yet (null: none); asking for it counts as telling it. */
+export function takeNews() {
+  const [id = null, ...news] = data.looks.news;
+  if (id) setLooks({ ...data.looks, news });
+  return id;
+}
 export function setPlayer(p) { data.player = p; save(); }
 export function setFriends(f) { data.friends = f; save(); }
 export function setAhead(ids) { data.ahead = ids; save(); }

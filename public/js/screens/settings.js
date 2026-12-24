@@ -5,6 +5,7 @@ import { setEnabled, sfx, unlock } from '../audio.js';
 import * as api from '../api.js';
 import { applyTheme } from '../theme.js';
 import { diagnostic } from '../telemetry.js';
+import { LOOKS, NAME_COLOURS, choices } from '../looks.js';
 
 /** "Versión 1.0.0 · 12/12 18:40": the version and when it was deployed, in Argentina time (UTC-3, no Intl). */
 function versionLine() {
@@ -31,6 +32,42 @@ async function copyText(text) {
   return ok;
 }
 
+/** One of a few: a row of buttons, `items` as [value, label]. */
+function segmented(label, items, get, set) {
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': label });
+  const draw = () => seg.replaceChildren(...items.map(([v, text]) => h('button', {
+    type: 'button', class: get() === v ? 'on' : '', 'aria-pressed': String(get() === v), onclick: () => { sfx.button(); set(v); draw(); },
+  }, text)));
+  draw();
+  return seg;
+}
+
+/** What was come across so far, to change it or take it off. Null until there is something: nothing here tells that there could be. */
+function detailsGroup(onName) {
+  const looks = store.looks();
+  const rows = [];
+  if (choices(looks, 'board').length) rows.push(toggleRow('Colcha en el tablero', looks.board === 'colcha', (v) => store.wearLook('board', v ? 'colcha' : null), { icon: 'quilt' }));
+  const wear = choices(looks, 'wear');
+  if (wear.length) {
+    rows.push(h('div', { class: 'look-row' }, h('span', null, 'Tu michi lleva'),
+      segmented('Tu michi lleva', [[null, 'Nada'], ...wear.map((id) => [id, LOOKS[id].name])], () => store.looks().wear, (v) => store.wearLook('wear', v))));
+  }
+  const colours = choices(looks, 'name');
+  if (colours.length) {
+    const dots = h('div', { class: 'dots', role: 'group', 'aria-label': 'Color de tu nombre' });
+    const draw = () => {
+      const on = store.looks().name;
+      dots.replaceChildren(...[null, ...colours].map((id) => h('button', {
+        type: 'button', class: `dot${id ? ` nc-${id}` : ' none'}${on === id ? ' on' : ''}`, 'aria-pressed': String(on === id), 'aria-label': id ? NAME_COLOURS[id] : 'Sin color',
+        onclick: () => { sfx.button(); store.wearLook('name', id); api.syncProfile(); draw(); onName(); },
+      }, h('i'))));
+    };
+    draw();
+    rows.push(h('div', { class: 'look-row' }, h('span', null, 'Color de tu nombre'), dots));
+  }
+  return rows.length ? h('div', { class: 'group looks' }, h('h3', null, 'Detalles'), rows) : null;
+}
+
 export function openSettings() {
   const s = store.settings();
   const root = h('div', null, h('h2', null, 'Ajustes'));
@@ -42,22 +79,16 @@ export function openSettings() {
     toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v), { icon: 'clock' }),
   ));
 
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tema' });
-  const drawSeg = () => {
-    seg.replaceChildren();
-    for (const [v, label] of [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']]) {
-      seg.append(h('button', {
-        type: 'button', class: store.settings().theme === v ? 'on' : '', 'aria-pressed': String(store.settings().theme === v),
-        onclick: () => { sfx.button(); store.setSetting('theme', v); applyTheme(); drawSeg(); },
-      }, label));
-    }
-  };
-  drawSeg();
-  root.append(h('div', { class: 'field' }, 'Tema', seg));
+  root.append(h('div', { class: 'field' }, 'Tema', segmented('Tema', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']], () => store.settings().theme, (v) => { store.setSetting('theme', v); applyTheme(); })));
 
   const player = store.get().player;
+  let paintName = () => {};
+  const details = detailsGroup(() => paintName());
+  if (details) root.append(details);
   if (player) {
     const input = h('input', { class: 'text-input', maxlength: 16, value: player.name, autocomplete: 'off' });
+    paintName = () => { const id = store.looks().name; input.className = `text-input${id ? ` nc nc-${id}` : ''}`; };
+    paintName();
     input.addEventListener('change', async () => {
       const name = input.value.trim().slice(0, 16);
       if (!name) { input.value = player.name; return; }
