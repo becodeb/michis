@@ -13,7 +13,7 @@ const PLUM = '#5E2E48';
 // ---------------------------------------------------------------- colour + geometry helpers
 const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const toHex = (a) => '#' + a.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
-const mix = (a, b, t) => { const A = hx(a); const B = hx(b); return toHex(A.map((v, i) => v + (B[i] - v) * t)); };
+export const mix = (a, b, t) => { const A = hx(a); const B = hx(b); return toHex(A.map((v, i) => v + (B[i] - v) * t)); };
 const lighter = (c, t) => mix(c, '#FFFFFF', t);
 const darker = (c, t) => mix(c, '#2A1838', t);
 
@@ -228,17 +228,18 @@ function installSymbolsFor(s) {
     + `<symbol id="cat-${s.id}-normal" viewBox="0 0 100 100">${base.cb}</symbol>`;
 }
 
+/** `room` is the colour of the cat's scene on home and of its card in the collection: a tile colour that sets its fur off. */
 export const SKINS = [
-  { id: 'naranja', name: 'Naranja', base: '#E8914B', alt: '#B05A28', ear: '#EDA796', eye: '#D9A33A' },
-  { id: 'carbon', name: 'Carbón', base: '#38303A', alt: '#51454F', ear: '#8E6671', eye: '#E6C23E', light: true, dark: true },
-  { id: 'siames', name: 'Siamés', base: '#EFDFC5', alt: '#684B41', ear: '#A87A74', eye: '#6DB2E8', light: true },
-  { id: 'tricolor', name: 'Tricolor', base: '#FBF3E6', alt: '#E39339', alt2: '#3B343E', ear: '#F0B3AA', eye: DARK },
-  { id: 'nube', name: 'Nube', base: '#A9B2C5', alt: '#D8DEE9', ear: '#D6A3B3', eye: '#D8B65E' },
-  { id: 'copito', name: 'Copito', base: '#F6F1EA', alt: '#E9E2F0', ear: '#F7BCC8', eye: DARK },
-  { id: 'smoking', name: 'Smoking', base: '#37313C', alt: '#FBF8F4', ear: '#E0A0AE', eye: '#8FBF5A', light: true, dark: true },
-  { id: 'tigre', name: 'Tigre', base: '#A3A8B7', alt: '#4F566A', ear: '#D8A2B0', eye: '#BDB04A' },
-  { id: 'carey', name: 'Carey', base: '#3A2F35', alt: '#D9822F', alt2: '#B8561C', ear: '#C98A8C', eye: '#E3A53A', light: true, dark: true },
-  { id: 'miel', name: 'Miel', base: '#E9B96B', alt: '#C8924A', ear: '#F1A58C', eye: DARK },
+  { id: 'naranja', name: 'Naranja', room: '#79BCEB', base: '#E8914B', alt: '#B05A28', ear: '#EDA796', eye: '#D9A33A' },
+  { id: 'carbon', name: 'Carbón', room: '#F7B48E', base: '#38303A', alt: '#51454F', ear: '#8E6671', eye: '#E6C23E', light: true, dark: true },
+  { id: 'siames', name: 'Siamés', room: '#BCA7EE', base: '#EFDFC5', alt: '#684B41', ear: '#A87A74', eye: '#6DB2E8', light: true },
+  { id: 'tricolor', name: 'Tricolor', room: '#7DD3C8', base: '#FBF3E6', alt: '#E39339', alt2: '#3B343E', ear: '#F0B3AA', eye: DARK },
+  { id: 'nube', name: 'Nube', room: '#F6AECB', base: '#A9B2C5', alt: '#D8DEE9', ear: '#D6A3B3', eye: '#D8B65E' },
+  { id: 'copito', name: 'Copito', room: '#EF8E8E', base: '#F6F1EA', alt: '#E9E2F0', ear: '#F7BCC8', eye: DARK },
+  { id: 'smoking', name: 'Smoking', room: '#EBC35A', base: '#37313C', alt: '#FBF8F4', ear: '#E0A0AE', eye: '#8FBF5A', light: true, dark: true },
+  { id: 'tigre', name: 'Tigre', room: '#A9D99A', base: '#A3A8B7', alt: '#4F566A', ear: '#D8A2B0', eye: '#BDB04A' },
+  { id: 'carey', name: 'Carey', room: '#79BCEB', base: '#3A2F35', alt: '#D9822F', alt2: '#B8561C', ear: '#C98A8C', eye: '#E3A53A', light: true, dark: true },
+  { id: 'miel', name: 'Miel', room: '#BCA7EE', base: '#E9B96B', alt: '#C8924A', ear: '#F1A58C', eye: DARK },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
@@ -258,6 +259,7 @@ export const ICONS = {
   paw: '<g fill="currentColor"><ellipse cx="12" cy="16.2" rx="5" ry="4.2"/><ellipse cx="5.2" cy="11" rx="2.1" ry="2.8" transform="rotate(-18 5.2 11)"/><ellipse cx="9.5" cy="6.6" rx="2.1" ry="2.9"/><ellipse cx="14.5" cy="6.6" rx="2.1" ry="2.9"/><ellipse cx="18.8" cy="11" rx="2.1" ry="2.8" transform="rotate(18 18.8 11)"/></g>',
   friends: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5"/><circle cx="17" cy="10" r="2.5"/><path d="M16 14.2c2.6-.2 4.2 1.1 4.7 4"/></g>',
   share: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></g>',
+  calendar: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3.4"/><path d="M8.5 3.5v4M15.5 3.5v4M8.8 14l2.3 2.2 4.2-4.4"/></g>',
   plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
 };
 

@@ -85,6 +85,19 @@ export function streakNow(today) {
   return { cur: 0, playedToday: false };
 }
 
+/** This week (Monday to Sunday) for the streak strip: which days belong to the streak that is alive, and which one is today. */
+export function streakWeek(today) {
+  const num = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000);
+  const now = num(today);
+  const monday = now - ((now + 3) % 7); // day 0 (1970-01-01) was a Thursday
+  const { cur } = streakNow(today);
+  const last = cur ? num(data.streak.last) : 0;
+  return Array.from({ length: 7 }, (_, k) => {
+    const d = monday + k;
+    return { played: cur > 0 && d <= last && d > last - cur, today: d === now, future: d > now };
+  });
+}
+
 /**
  * One-time upgrade of saves from the 200-level campaign: K solved old ids -> next = min(K, campaign) + 1.
  * Skins that were unlocked by finishing old chapters (20 levels each) are kept.

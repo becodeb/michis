@@ -28,7 +28,7 @@ shown to the owner first, as pictures, and are not implemented.
 - [x] R1 Board: cats readable at small sizes (simplified face below ~44 px: bigger eyes, thinner die-cut, no whiskers), crossed cells step
   back so open cells and cats stand out, board uses the full width, a strip with one small cat per row that fills as cats are placed,
   new toolbar. Check: before/after at 5x5 and 10x10, light and dark.
-- [ ] R2 Home: scene with the cat, week strip of the day streak, a path of 5 levels that shows the hard one coming, "Jugar" with the level,
+- [x] R2 Home: scene with the cat, week strip of the day streak, a path of 5 levels that shows the hard one coming, "Jugar" with the level,
   daily and friends as two coloured tiles. Check: before/after, new player and level 213, short phone (360x640).
 - [ ] R3 Win sheet: the cat in use peeks over the sheet, one main action, crown only without hints and errors, and it adds to a total.
   Old wins that showed a crown (0 hints, errors never recorded) keep it. Check: unit tests for the count, before/after.
@@ -51,3 +51,4 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 ## Progress
 - 2026-12-24: before set captured, plan written. Previous unit: 0251b09 (errors on the win sheet).
 - R1 done (v1.8.0): reduced face under 44 px, crossed tiles 66% / 50% (light / dark), 10x10 cells 28 -> 30 px and faces ~22 -> 28 px, strip and toolbar. Discarded: darker crosses and translucent crosses (worse in one theme), a board edge to edge (a drag from the first column would trigger Android's back gesture). Unit 104/104; smoke 28, features 83, hard 12, daily 11, cross-look 4 (features and hard failed once with the Pi under load 18, green on rerun).
+- R2 done (v1.9.0): scene in the cat's room colour (also the phone's status bar), path with the hard level's flame, week strip, daily and friends tiles; the friends nudge now lives in the friends tile. No scroll at 360x640 with every line on. Unit 106/106; smoke 28 (failed once under load, green on rerun), features 84, hard 13, daily 11, offline green. The checks for theme-color and the hard line of home changed with the design.

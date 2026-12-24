@@ -1,5 +1,5 @@
 // Hard endless levels (T37): BASE=http://localhost:3000 NODE_PATH=/tmp/pw/node_modules node scripts/check-hard.mjs
-// The chip in the title, the win-sheet line, "Próximo: Difícil" on home, and a saved game that no longer matches its board.
+// The chip in the title, the win-sheet line, "Nivel difícil" on home, the flame on the path, and a saved game that no longer matches its board.
 import { chromium, BASE, doubleTap, tapCell, settled, quietInstall } from './lib.mjs';
 import fs from 'node:fs';
 
@@ -78,12 +78,14 @@ try {
   // home: the next level is hard
   await seed(65);
   await page.reload(); await page.waitForSelector('.home');
-  await page.waitForFunction(() => /Próximo: Difícil/.test(document.querySelector('.board-hint').textContent), null, { timeout: 8000 });
-  check('home says Próximo: Difícil', true, await page.textContent('.board-hint'));
+  await page.waitForFunction(() => /Nivel difícil/.test(document.querySelector('.board-hint').textContent), null, { timeout: 8000 });
+  check('home says Nivel difícil', true, await page.textContent('.board-hint'));
   await page.screenshot({ path: `${SHOTS}/t37-home.png` });
   await seed(66);
   await page.reload(); await page.waitForSelector('.home'); await page.waitForTimeout(600);
-  check('and nothing for an ordinary next level', !/Próximo/.test(await page.textContent('.board-hint')));
+  check('and nothing for an ordinary next level', !/difícil/i.test(await page.textContent('.board-hint')));
+  await page.waitForSelector('.path li.hard', { timeout: 8000 });
+  check('the path shows the hard level coming, the fifth of its block', (await page.locator('.path li').count()) === 5 && (await page.locator('.path li:nth-child(5).hard').count()) === 1 && (await page.locator('.path li.hard').count()) === 1);
   check('no console errors', errors.length === 0, errors.join(' | '));
 } catch (e) {
   console.log('FAIL  exception', e.message);

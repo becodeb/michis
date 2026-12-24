@@ -1,10 +1,12 @@
-// Home: the current level number, one big "Jugar", streak, next-michi progress and a friends nudge.
+// Home: the cat in its room, the path of five levels with the current one, the week's streak and the next michi, one big "Jugar", and the
+// daily challenge and friends as two tiles.
 import { h, btn } from '../ui.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
-import { catEl, setExpr, iconEl } from '../art.js';
+import { catEl, setExpr, iconEl, skinById, mix } from '../art.js';
 import { flameEl, medalEl } from '../badges.js';
-import { todayStr, levelByNumber, sizeHint } from '../levels.js';
+import { todayStr, levelByNumber, sizeHint, fmtTime } from '../levels.js';
+import { setBar } from '../theme.js';
 import { nextTarget, unseenSkins } from '../progress.js';
 import { sfx } from '../audio.js';
 import { go } from '../nav.js';
@@ -25,6 +27,9 @@ function wordmark() {
   return title;
 }
 
+const ROOM_DARK = 0.4; // how much of the room colour the dark theme keeps (--room-keep in styles.css)
+const PATH = 5; // levels come in blocks of five; from the endless ones on, the fifth is a hard one
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function homeScreen() {
@@ -33,6 +38,9 @@ export function homeScreen() {
   const doneToday = !!store.get().daily[today];
   const streak = store.streakNow(today);
   let dead = false;
+
+  const room = skinById(store.get().skin).room;
+  setBar({ light: room, dark: mix('#1C1A2B', room, ROOM_DARK) });
 
   // sleeping hero: a tap wakes it (cute meow) and then opens the collection, where the michi is picked
   const cat = catEl(store.get().skin, 'blink');
@@ -61,17 +69,38 @@ export function homeScreen() {
   const size = h('p', { class: 'board-hint' }, ' ');
   const setSize = () => { const n = sizeHint(num); size.textContent = n ? `Tablero ${n}×${n}` : ' '; };
   setSize();
-  levelByNumber(num).then((lv) => {
-    if (dead) return;
-    size.textContent = `Tablero ${lv.n}×${lv.n}`;
-    if (lv.hard) size.append(' · ', h('span', { class: `hard-tag h${lv.hard}` }, 'Próximo: ', lv.hard === 2 ? 'Muy difícil' : 'Difícil'));
-  }).catch(() => {});
 
-  const streakRow = streak.cur > 0
-    ? h('div', { class: 'streak' },
-      h('div', { class: 'streak-count' }, flameEl(), h('b', null, streak.cur), h('span', null, streak.cur === 1 ? 'día de racha' : 'días de racha')),
-      streak.playedToday ? null : h('p', null, 'Jugá hoy para no perder tu racha'))
-    : null;
+  // the path: the block of five levels the current one belongs to
+  const first = num - ((num - 1) % PATH);
+  const steps = Array.from({ length: PATH }, (_, k) => first + k);
+  const nodes = steps.map((n) => {
+    if (n === num) return h('li', { class: 'now' }, h('div', { class: 'level-no' }, h('span', null, 'Nivel'), h('b', { class: String(n).length > 3 ? 'long' : '' }, n)));
+    return h('li', { class: n < num ? 'done' : '' }, n < num ? iconEl('check') : h('span', null, n));
+  });
+  const path = h('ol', { class: 'path', 'aria-label': `Niveles ${first} a ${first + PATH - 1}` }, nodes);
+  // which ones are hard: the packs may not be there (offline), then the path simply does not tell
+  steps.forEach((n, k) => {
+    if (n < num) return;
+    levelByNumber(n).then((lv) => {
+      if (dead) return;
+      if (n === num) size.textContent = `Tablero ${lv.n}×${lv.n}`;
+      if (!lv.hard) return;
+      nodes[k].classList.add('hard', `h${lv.hard}`);
+      nodes[k].append(flameEl());
+      if (n === num) size.append(' · ', h('span', { class: `hard-tag h${lv.hard}` }, lv.hard === 2 ? 'Nivel muy difícil' : 'Nivel difícil'));
+      else nodes[k].setAttribute('aria-label', `Nivel ${n}, ${lv.hard === 2 ? 'muy difícil' : 'difícil'}`);
+    }).catch(() => {});
+  });
+
+  // the streak: how many days, and this week day by day
+  const week = h('div', { class: 'week', 'aria-hidden': 'true' }, store.streakWeek(today).map((d, k) => h('span', { class: `${d.played ? 'on' : ''}${d.today ? ' today' : ''}` },
+    h('small', null, 'LMMJVSD'[k]), h('i', null, d.played ? iconEl('paw') : null))));
+  const streakRow = h('div', { class: `streak${streak.cur ? '' : ' none'}`, role: 'group', 'aria-label': streak.cur ? `Racha de ${plural(streak.cur, 'día', 'días')}` : 'Racha' },
+    flameEl(),
+    h('div', { class: 'streak-count' },
+      h('p', null, h('b', null, streak.cur || ''), h('span', null, streak.cur ? (streak.cur === 1 ? 'día' : 'días') : 'Tu racha')),
+      h('small', { class: streak.playedToday ? '' : 'todo' }, !streak.cur ? 'Empieza hoy' : streak.playedToday ? 'de racha' : 'Jugá hoy para seguir la racha')),
+    week);
 
   // progress toward the next michi (or medal after the last one)
   const target = nextTarget();
@@ -82,14 +111,16 @@ export function homeScreen() {
       h('span', null, `${target.kind === 'skin' ? 'Próximo michi' : 'Próxima medalla'} en ${plural(target.remaining, 'nivel', 'niveles')}`),
       h('span', { class: 'meter' }, h('i', { style: `width:${Math.max(4, Math.round(target.ratio * 100))}%` }))));
 
-  const nudge = h('button', { class: 'nudge', type: 'button', hidden: true });
+  const nudge = h('span', { class: 'nudge', hidden: true });
+  const friendsBtn = h('button', { class: 'btn tile friends', type: 'button', onclick: () => { sfx.button(); go('#/friends'); } },
+    h('span', { class: 'tile-ic' }, iconEl('friends')), h('b', null, 'Amigos'), h('span', { class: 'tile-sub' }, store.get().player ? 'Mirá cómo van' : 'Jugá contra ellos'), nudge);
   const showNudge = (n) => {
     if (!n || dead) return;
     nudge.textContent = n.text;
-    nudge.classList.toggle('win', !!n.passed);
+    friendsBtn.classList.toggle('win', !!n.passed);
+    friendsBtn.classList.add('has-line');
     nudge.hidden = false;
-    nudge.onclick = () => { sfx.button(); go('#/friends'); };
-    if (n.passed) burst(nudge.getBoundingClientRect(), 24);
+    if (n.passed) burst(friendsBtn.getBoundingClientRect(), 24);
   };
   showNudge(store.get().nudge);
 
@@ -108,29 +139,23 @@ export function homeScreen() {
   };
   computeNudge().then((n) => { showNudge(n); if (!dead) paintDaily(); }).catch(() => {});
 
-  const dailyBtn = h('button', { class: 'btn sec', type: 'button', onclick: () => { sfx.button(); go('#/daily'); } },
-    h('span', null, 'Desafío del día'), doneToday ? h('span', { class: 'badge done' }, iconEl('check')) : null, dailyLine);
-  const friendsBtn = h('button', { class: 'btn sec', type: 'button', onclick: () => { sfx.button(); go('#/friends'); } },
-    h('span', null, 'Amigos'), iconEl('friends'));
+  const myTime = store.get().daily[today];
+  const dailyBtn = h('button', { class: 'btn tile daily', type: 'button', onclick: () => { sfx.button(); go('#/daily'); } },
+    h('span', { class: 'tile-ic' }, iconEl(doneToday ? 'check' : 'calendar')), h('b', null, 'Desafío del día'),
+    h('span', { class: 'tile-sub' }, doneToday ? `Listo en ${fmtTime(myTime.ms)}` : 'El mismo para todos'), dailyLine);
 
   paintDaily();
-  const el = h('main', { class: 'screen home' },
+  const el = h('main', { class: 'screen home', style: `--room:${room}` },
+    h('div', { class: 'scene' }, wordmark(), nap),
     installPill(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
-    h('div', { class: 'home-top' },
-      wordmark(),
-      nap,
-      h('div', { class: 'level-no' }, h('span', null, 'Nivel'), h('b', null, num)),
-      size,
-      streakRow,
-      nudge),
+    path, size,
     h('div', { class: 'home-actions' },
-      bar,
-      btn('Jugar', 'primary', () => go(`#/play/${num}`)),
-      dailyBtn,
-      friendsBtn));
+      h('div', { class: 'goals' }, streakRow, bar),
+      btn(`Jugar nivel ${num}`, 'primary', () => go(`#/play/${num}`)),
+      h('div', { class: 'tiles' }, dailyBtn, friendsBtn)));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
-  return { el, destroy() { dead = true; clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
+  return { el, destroy() { dead = true; setBar(null); clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
 }
 
 /**

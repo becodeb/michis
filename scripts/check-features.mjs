@@ -28,9 +28,14 @@ try {
   await page.click('.gear'); await page.waitForSelector('.seg');
   await page.click('.seg >> text=Oscuro');
   check('choosing Oscuro sets data-theme=dark', (await themeOf()) === 'dark');
-  check('theme-color meta follows the theme', (await page.getAttribute('meta[name="theme-color"]', 'content')) === '#1C1A2B');
+  // the status bar continues the screen under it: the cat's room (dark version) on home, the plain background elsewhere
+  const bar = () => page.getAttribute('meta[name="theme-color"]', 'content');
+  check('theme-color meta follows the theme, in the colour of the room on home', (await bar()) === '#415b78', await bar());
   await page.reload(); await page.waitForSelector('.home');
   check('Oscuro persists after reload', (await themeOf()) === 'dark');
+  await page.evaluate(() => { location.hash = '#/collection'; }); await page.waitForSelector('.skin-grid'); await page.waitForTimeout(200);
+  check('theme-color is the plain dark background outside home', (await bar()) === '#1C1A2B', await bar());
+  await page.goto(BASE + '/#/home'); await page.waitForSelector('.home'); await settled(page);
   await page.click('.gear'); await page.waitForSelector('.seg');
   await page.click('.seg >> text=Automático');
   check('back to Automático returns to light', (await themeOf()) === 'light');
