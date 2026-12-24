@@ -23,10 +23,10 @@ The normal campaign needs pairs of colours (T4) at level 9 and 7x7 boards at lev
 UI copy in Spanish like the rest of the game; code in English; no dependencies; no build step; the normal mode must not change.
 
 ## Tasks
-- [ ] C1 Pack: `tools/gen-calm.mjs`, `public/levels/calm.json`, `tools/calm.test.mjs`. Route: inline (one script and its test).
-- [ ] C2 Client: storage, progress, route, board input, tips, hint nudge, win sheet, home, settings, styles, service worker, unit
+- [x] C1 Pack: `tools/gen-calm.mjs`, `public/levels/calm.json`, `tools/calm.test.mjs`. Route: inline (one script and its test).
+- [x] C2 Client: storage, progress, route, board input, tips, hint nudge, win sheet, home, settings, styles, service worker, unit
       tests. Route: delegated direct (writer trigger: 2+ non-trivial files).
-- [ ] C3 Browser check `scripts/check-calm.mjs` (played as a player would), regressions of the existing checks, screenshots.
+- [x] C3 Browser check `scripts/check-calm.mjs` (played as a player would), regressions of the existing checks, screenshots.
 - [ ] C4 Version bump, merge into `feat/mvp`, deploy.
 
 ## Checks
@@ -34,3 +34,8 @@ TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs serve
 check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 authored lines (the pack is generated).
 
 ## Progress
+- 2026-12-24: C1 done (86ee52b): 300 levels, none repeated even turned, all solvable by small steps.
+- 2026-12-24: C2 and C3 done by a delegated writer, reviewed by the parent (diff and screenshots). Unit 169, check-calm, smoke,
+  check-features, check-hard and check-offline all pass. Cats and medals count from the larger of both modes. Never tried by a
+  real person, nor on a real phone: the pace (`STAGES`) and the 25 s of the hint nudge are guesses to adjust with feedback.
+- 2026-12-24: 1.16.0 merged and pushed to `feat/mvp`; the deploy is pending (the token could not be read from that session).
