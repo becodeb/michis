@@ -1,0 +1,36 @@
+# Calm mode ("Modo tranquilo")
+
+## Objective
+A switch in Settings that turns Michis into a game a 90-year-old can play and enjoy on their own (owner 2026-12-24: for their
+grandmother). It starts with much easier levels and gets harder far more slowly, so everything is discovered along the way.
+
+## Why
+The normal campaign needs pairs of colours (T4) at level 9 and 7x7 boards at level 11, and a cat needs a double tap within 300 ms.
+
+## Decisions
+- Off by default. Its own pack (`public/levels/calm.json`, ids `t001`...) and its own cursor (`calm.next`), so switching on or off
+  never touches the normal progress, the friends' ranking (the server only ever raises `levelsDone`) or `campaign.json`.
+- 300 levels: 4x4 to 8x8. Every level can be solved in small visible steps; never the lookahead technique (T5). Each fifth level
+  of a harder stage is a breather. After 300 the last stages repeat, turned or mirrored, so it never ends.
+- One tap places a cat, another removes it. A second touch on the same cell within half a second is ignored (shaky hands).
+  Crosses are drawn by the game, and go away with the cat that made them. A tap on such a cross shows which cat explains it.
+- One short rule at a time in the first levels. The hint button calls for attention after a while without a move, or when a
+  colour has no room left. The board still never says that a cat is wrong (owner's rule): only a hint does.
+- No clock, errors, crowns or challenge link; bigger text; home without the daily challenge and friends (both are for the hard game).
+- Cats and medals are earned in either mode with the same thresholds, and are kept in both.
+
+## Constraints
+UI copy in Spanish like the rest of the game; code in English; no dependencies; no build step; the normal mode must not change.
+
+## Tasks
+- [ ] C1 Pack: `tools/gen-calm.mjs`, `public/levels/calm.json`, `tools/calm.test.mjs`. Route: inline (one script and its test).
+- [ ] C2 Client: storage, progress, route, board input, tips, hint nudge, win sheet, home, settings, styles, service worker, unit
+      tests. Route: delegated direct (writer trigger: 2+ non-trivial files).
+- [ ] C3 Browser check `scripts/check-calm.mjs` (played as a player would), regressions of the existing checks, screenshots.
+- [ ] C4 Version bump, merge into `feat/mvp`, deploy.
+
+## Checks
+TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
+check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 authored lines (the pack is generated).
+
+## Progress

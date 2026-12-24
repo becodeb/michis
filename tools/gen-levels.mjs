@@ -172,14 +172,14 @@ function singletons(n, regions) {
  * Generates `count` unique, logically solvable boards of size n.
  * Count-based (no clock) so the output depends only on (n, count, seed).
  */
-export function generatePool(n, count, seed) {
+export function generatePool(n, count, seed, maxSingletons = MAX_SINGLETONS(n)) {
   const rnd = mulberry32(seed);
   const pool = [];
   const seen = new Set();
   for (let tries = 0; pool.length < count && tries < count * 200; tries++) {
     const sol = randomSolution(n, rnd);
     const regions = makeUnique(n, sol, rnd, n * n * 40);
-    if (!regions || seen.has(regions) || singletons(n, regions) > MAX_SINGLETONS(n)) continue;
+    if (!regions || seen.has(regions) || singletons(n, regions) > maxSingletons) continue;
     if (countSolutions(n, regions, 2) !== 1) continue;
     const res = logicalSolve(n, regions);
     if (!res.solved) continue;
@@ -461,4 +461,4 @@ async function main() {
   console.log(`\ntotal runtime ${((Date.now() - t0) / 1000).toFixed(1)}s (${cpus().length} cores)`);
 }
 
-main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(); // tools/gen-calm.mjs imports the pool generator
