@@ -42,7 +42,7 @@ Changes made while building (S5), and why:
 - [x] S4 Name colour, server included.
 - [x] S5 The five puzzles and their clues.
 - [x] S5b One more of another kind, asked by the owner (2026-12-24: varied puzzles, different things unlocked in different ways, nothing random): the cupboard with the lock. Its numbers come from the lists the room is drawn with (`LOCK` in room.js), so they cannot drift apart. It stays open afterwards.
-- [ ] S6 Checks: scripts/check-secretos.mjs, both themes, 5x5 to 10x10.
+- [x] S6 Checks: scripts/check-secretos.mjs, both themes, 5x5 to 10x10.
 
 ## Checks
 TDD off. Runner: `node --test tools/*.test.mjs server.test.mjs`; browser: smoke, check-features, check-hard, check-casa, check-offline, check-secretos. RDD off.
@@ -52,3 +52,4 @@ Delegated direct, one writer in the worktree michis-casa, branch feat/secrets. O
 
 ## Progress
 - 2026-12-24: plan written.
+- 2026-12-24: S1-S6 done for 1.15.0. On the final code: unit 149, check-secretos 83, smoke 28, check-features 86, check-hard 13, check-daily 11, check-casa 37, check-sounds 33, check-offline 18, all pass. A tap on a 10x10 with the quilt costs the same as without it (perf-marks, two alternated runs each, inside the noise). Not tried on a real phone.
