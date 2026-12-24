@@ -117,7 +117,7 @@ if (await page.locator('.home').count()) {
   await page.mouse.click(200, 30);
   const loaded = await until(() => page.evaluate(() => { const a = window.__michisAudio; return a && a.total && Object.keys(a.loaded).length === a.total ? { n: a.total, files: a.files } : null; }), 12000);
   check('down: every sound decodes from the cache', !!loaded, loaded ? `${loaded.n} files` : 'not all loaded');
-  if (loaded) check('down: the files are the defaults', ['x/q-1.mp3', 'win/a.mp3'].every((f) => loaded.files.includes(f)) && !loaded.files.some((f) => /^ambient\//.test(f)), loaded.files.join(' '));
+  if (loaded) check('down: the files are the defaults', ['x/q-1.mp3', 'win/f.mp3'].every((f) => loaded.files.includes(f)) && !loaded.files.some((f) => /^ambient\//.test(f)), loaded.files.join(' '));
   await open('#/daily'); await page.waitForSelector('.board .cell', { timeout: 8000 }); await settled(page);
   await page.waitForTimeout(1200); // the server rejects times under one second
   await solve(await levels('(m) => m.dailyLevel()'));

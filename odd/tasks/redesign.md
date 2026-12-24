@@ -67,5 +67,7 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 - [x] R9 Nothing gets lost on the new colours (owner 2026-12-24: crosses and cats must not blend in, and all must still show). The palette now also stays away from the fur of the 14 cats (closest 6.9; before, the orange tile was the orange cat's own colour) and is deep enough for the white crosses. Closest pair of tiles 12.2 light / 11.4 dark, 7.1 with deuteranopia. Tiles under 50 px show a little more of themselves around the cat. Looked at: every cat on the first six tiles, levels 19 and 213, both themes.
 - [x] R10 Piano for the win too (owner: next to the new music the marimba sounded artificial). New win set "f", a real upright piano (VSCO 2 CE, CC0), each note its own recording; the streak notes and the final chord use the same piano. The three background pieces take turns, with a breath between them; a piece picked on /sonidos.html loops alone. The owner approved the music by ear; nobody has heard the new win sound yet.
 
+- 2026-12-24 deployed with the owner's OK ("anda subiendo a medida que puedas"): v1.14.0, feat/mvp pushed, build e6a21e558c. R7 to R10 and the cat house. Before it: unit 130, smoke 28, features 86, hard 13, daily 11, cross-look 4, casa 37, sounds 33, offline 18 green. Production: served files equal to the repo, smoke 28 green; a short 502 while the container was replaced, stable afterwards. Not tried on a real phone.
+
 ## Next step
 Owner plays it on the phone. The cat house was approved on 2026-12-24 as an Easter egg: see odd/tasks/cat-house.md.
