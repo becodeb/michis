@@ -14,6 +14,7 @@ Small, discreet puzzles hidden around the game that unlock looks, never advantag
 - Quilt board (concept B, liked by the owner): stitched fabric over the same region colours; pattern only where the tile has room, seams always.
 - Accessories for the chosen cat: on home, win sheet, house, collection and friends.
 - A colour for the player's name, seen by friends.
+- Small fish as the confetti of a win: same count and cost, paws and hearts stay.
 
 ## Secrets
 | Where | Puzzle | Clue | Look |
@@ -23,6 +24,7 @@ Small, discreet puzzles hidden around the game that unlock looks, never advantag
 | A level, before anything else | Cross exactly the four corners first | A page pinned to the wall of the house (a board with its four corners crossed), which can be looked at close | Bow tie |
 | House, the frame | With the frame close, touch the heart, the star, the cup and the fish: a rising chord | The spines of the books carry those four drawings, in that order on the shelf | Flower crown |
 | Home, the sleeping cat | Stroke it slowly from side to side until it purrs | Cats purr when petted in the house; here two passes make it smile and four say "Prr" | Scarf |
+| House, a small cupboard on the wall between the frame and the odd fish | A lock with three wheels, 0 to 9: turn each one to how many of what is drawn over it there are in the room (four books, a cushion with a paw, two curtains) | The drawings over the wheels; the things are in sight at any hour, date and progress | Fish instead of paper in the confetti |
 
 The writer may change a puzzle that does not work in the hand, keeping one clue each.
 
@@ -39,6 +41,7 @@ Changes made while building (S5), and why:
 - [x] S3 Accessories.
 - [x] S4 Name colour, server included.
 - [x] S5 The five puzzles and their clues.
+- [x] S5b One more of another kind, asked by the owner (2026-12-24: varied puzzles, different things unlocked in different ways, nothing random): the cupboard with the lock. Its numbers come from the lists the room is drawn with (`LOCK` in room.js), so they cannot drift apart. It stays open afterwards.
 - [ ] S6 Checks: scripts/check-secretos.mjs, both themes, 5x5 to 10x10.
 
 ## Checks

@@ -25,7 +25,7 @@ async function open({ hash = '#/home', query = '', size = [390, 844], theme = 'l
   if (hash === '#/casa') await page.waitForFunction(() => { const c = document.querySelectorAll('.casa-room.ready .cat'); return c.length && [...c].every((x) => x.classList.contains('here')); }, null, { timeout: 30000 });
   return { context, page, shot: (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` }) };
 }
-const looks = (page) => page.evaluate(() => ({ found: [], news: [], board: null, wear: null, name: null, ...JSON.parse(localStorage.getItem('michis.v1')).looks }));
+const looks = (page) => page.evaluate(() => ({ found: [], news: [], board: null, wear: null, name: null, party: null, ...JSON.parse(localStorage.getItem('michis.v1')).looks }));
 const has = (page, sel) => page.evaluate((s) => !!document.querySelector(s), sel);
 const settings = async (page) => { await page.locator('.gear').tap(); await page.waitForSelector('.sheet-back.in'); await page.waitForTimeout(350); };
 const home = async (page) => { await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForSelector('.home .nap'); await settled(page); };
@@ -249,6 +249,55 @@ const pane = (page, i) => page.evaluate((i) => { const r = document.querySelecto
   check('and the chosen cat has them on', await until(() => has(page, '.casa .look[src]'), 8000));
   await page.waitForTimeout(900);
   await shot('flores');
+  await context.close();
+}
+
+// ---- the small cupboard on the wall, and the fish in it
+{
+  const { context, page, shot } = await open({ hash: '#/casa', query: '?hoy=2026-06-10&hora=22', size: [360, 640], next: 2 });
+  await shot('alacena-pared');
+  await touch(page, 192, 305); await page.waitForTimeout(900);
+  check('the cupboard comes near', await near(page, '.safe') > 200, String(await near(page, '.safe')));
+  check('its wheels are for a finger, at 0', await page.evaluate(() => { const w = [...document.querySelectorAll('.casa .wheel')]; return w.length === 3 && w.every((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && e.textContent === '0'; }); }));
+  const turn = async (i, times) => { for (let k = 0; k < times; k++) { await touch(page, 46 + 60 + i * 74, 398); await page.waitForTimeout(110); } };
+  const digits = () => page.evaluate(() => [...document.querySelectorAll('.casa .wheel b')].map((e) => e.textContent).join(''));
+  await turn(0, 2); await turn(1, 3); await turn(2, 4);
+  await page.waitForTimeout(900);
+  check('another combination is nothing, and nothing says so', (await digits()) === '234' && !(await looks(page)).found.length && await near(page, '.safe') > 200 && !(await has(page, '.safe.open')), await digits());
+  await shot('alacena-cerca');
+  await turn(0, 2); await turn(1, 8);
+  check('two of the three are not enough, and a wheel goes round after 9', (await digits()) === '414' && !(await looks(page)).found.length, await digits());
+  await touch(page, 180, 700); await page.waitForTimeout(500);
+  await touch(page, 192, 305); await page.waitForTimeout(700);
+  check('it goes back and stays as it was left', (await digits()) === '414', await digits());
+  await turn(2, 8);
+  check('how many of each there are in the room opens it', await until(async () => (await looks(page)).found.join() === 'peces') && await has(page, '.safe.open'), await digits());
+  await page.waitForTimeout(700);
+  await shot('alacena-abierta');
+  check('and it goes back to the wall', await until(async () => !(await near(page, '.safe'))));
+  await home(page);
+  check('home tells about the confetti', /pececitos/.test(await told(page)));
+  await page.evaluate(() => { location.hash = '#/casa'; });
+  await page.waitForSelector('.casa-room.ready', { timeout: 30000 }); await page.waitForTimeout(600);
+  await touch(page, 192, 305); await page.waitForTimeout(900);
+  check('another day it is still open', await has(page, '.safe.near.open'));
+  await context.close();
+}
+for (const [party, theme] of [['peces', 'light'], ['peces', 'dark'], [null, 'light']]) {
+  const { context, page, shot } = await open({ hash: '#/play/2', next: 2, theme, save: { looks: { found: ['peces'], party } } });
+  const { n, sol } = await page.evaluate(async () => { const v = `/v/${document.querySelector('meta[name="build"]').content}/js/levels.js`; const l = await (await import(v)).levelByNumber(2); return { n: Math.sqrt(document.querySelectorAll('.cell').length), sol: l.solution }; });
+  for (let r = 0; r < n; r++) { await doubleTap(page, r * n + sol[r]); await page.waitForTimeout(140); }
+  check(`a win throws ${party ? 'fish' : 'paper'} (${theme})`, await until(() => page.evaluate((p) => window.__michisFx.lastBurst > 0 && window.__michisFx.paper === p, party ? 'fish' : 'conf')), await page.evaluate(() => window.__michisFx));
+  await page.waitForTimeout(450);
+  await shot(`confeti-${party ?? 'papel'}-${theme}`);
+  await context.close();
+}
+{
+  const { context, page, shot } = await open({ save: { looks: { found: ['peces'], party: 'peces' } } });
+  await settings(page);
+  await shot('ajustes-pececitos');
+  await page.locator('.looks .toggle').tap();
+  check('the fish come off in settings', (await looks(page)).party === null);
   await context.close();
 }
 
