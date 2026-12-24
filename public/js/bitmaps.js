@@ -8,7 +8,7 @@
 import { flags } from './flags.js';
 
 const OVER = 1.25;
-const specs = new Map(); // name -> { sel, svg, w, h, tint, uri, key }
+const specs = new Map(); // name -> { sel, svg, w, h, uri, key }
 const ready = new Map(); // name -> { url, key }
 let el = null;
 let queued = false;
@@ -17,7 +17,7 @@ let dirty = false;
 
 export const dprCap = () => Math.min(3, window.devicePixelRatio || 1);
 const uri = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-const keyOf = (s) => `${s.w.toFixed(1)}x${s.h.toFixed(1)}@${dprCap()}${s.tint || ''}`;
+const keyOf = (s) => `${s.w.toFixed(1)}x${s.h.toFixed(1)}@${dprCap()}`;
 
 /** CSS for a picture: its bitmap when there is one of the right size, else the SVG. */
 const pictureOf = (name, s) => {
@@ -34,11 +34,11 @@ function flushSoon() { if (!dirty) { dirty = true; queueMicrotask(flush); } }
 
 /**
  * Registers (or updates) a picture: `sel` is the selector that gets it as a background, `svg` a standalone SVG document string,
- * `w` x `h` its size on screen in CSS px, `tint` (optional) a colour that replaces its colours but keeps its alpha (silhouettes).
+ * `w` x `h` its size on screen in CSS px.
  */
-export function pic(name, sel, svg, w, h, tint = '') {
+export function pic(name, sel, svg, w, h) {
   const old = specs.get(name);
-  const s = { sel, svg, w, h, tint, uri: old && old.svg === svg ? old.uri : uri(svg) };
+  const s = { sel, svg, w, h, uri: old && old.svg === svg ? old.uri : uri(svg) };
   s.key = keyOf(s);
   specs.set(name, s);
   if (!old || old.sel !== sel || old.svg !== svg) flushSoon();
@@ -72,7 +72,6 @@ async function bake(name, s) {
     cv.width = w; cv.height = h;
     const c = cv.getContext('2d');
     c.drawImage(img, 0, 0, w, h);
-    if (s.tint) { c.globalCompositeOperation = 'source-in'; c.fillStyle = s.tint; c.fillRect(0, 0, w, h); }
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     if (!blob) return false;
     const old = ready.get(name);

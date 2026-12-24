@@ -5,7 +5,9 @@
 import { flags } from './flags.js';
 import { pic } from './bitmaps.js';
 const f = (v) => +(+v).toFixed(1);
-const BW = 4.2; // die-cut border width
+const CUT = 4.2; // die-cut border width
+const CUT_SMALL = 3.4; // and on the reduced face, which is also drawn larger in its box
+const SMALL_PX = 44; // below this size on screen a cat uses the reduced face: bigger eyes and nose, no whiskers, no shading
 const DARK = '#2E2438';
 const PLUM = '#5E2E48';
 // ---------------------------------------------------------------- colour + geometry helpers
@@ -69,12 +71,11 @@ const lens = (x, y, w, h) => `M${f(x - w)} ${f(y)}Q${f(x)} ${f(y - h * 2)} ${f(x
 const dropMarkup = (x, y, s, stroke = '#fff') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 0C1.5 4 5 6.5 5 10A5 5 0 0 1 -5 10C-5 6.5 -1.5 4 0 0Z" fill="#8CCBF0" stroke="${stroke}" stroke-width="${f(1.3 / s)}" stroke-linejoin="round"/>`;
 
 /** One eye. side = -1 left, 1 right. */
-function eye(id, c, x, y, side, expr, scale = 1) {
+function eye(id, c, x, y, side, expr, scale = 1, lw = 2.4) {
   const E = EYE[id];
   const w0 = E.w * scale; const h0 = E.h * scale;
   const rot = (E.rot || 0) * -side;
   const tr = rot ? ` transform="rotate(${rot} ${x} ${y})"` : '';
-  const lw = 2.4;
   if (expr === 'blink') return `<path d="M${f(x - w0)} ${f(y - 0.4)}q${f(w0)} ${f(h0 * 0.95)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw}" stroke-linecap="round" fill="none"${tr}/>`;
   if (expr === 'happy') return `<path d="M${f(x - w0)} ${f(y + h0 * 0.35)}q${f(w0)} ${f(-h0 * 1.55)} ${f(w0 * 2)} 0" stroke="${c.closed}" stroke-width="${lw + 0.3}" stroke-linecap="round" fill="none"${tr}/>`;
   const k = expr === 'worried' ? 1.1 : 1;
@@ -86,7 +87,7 @@ function eye(id, c, x, y, side, expr, scale = 1) {
       ? `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.5)}" ry="${f(h * 0.55)}" fill="${DARK}"${tr}/>`
       : `<ellipse cx="${x}" cy="${y}" rx="${f(w * 0.24)}" ry="${f(h * 0.88)}" fill="${DARK}"${tr}/>`;
   }
-    s += `<circle cx="${f(x + w * 0.3)}" cy="${f(y - h * 0.34)}" r="1.15" fill="#fff"${tr}/>`;
+    s += `<circle cx="${f(x + w * 0.3)}" cy="${f(y - h * 0.34)}" r="${f(1.15 * scale)}" fill="#fff"${tr}/>`;
     const lid = c.dark ? lighter(c.fur, 0.1) : DARK;
     s += `<path d="M${f(x - w - 0.3)} ${f(y + 0.4)}A${f(w + 0.3)} ${f(h + 0.4)} 0 0 1 ${f(x + w + 0.3)} ${f(y + 0.4)}" stroke="${c.dark ? '#14101A' : lid}" stroke-width="2.1" stroke-linecap="round" fill="none"${tr}/>`;
     s += `<path d="M${f(x - side * (w + 0.3))} ${f(y + 0.4)}l${f(-side * 2.2)} -1.7" stroke="${c.dark ? '#14101A' : lid}" stroke-width="1.8" stroke-linecap="round"${tr}/>`;
@@ -103,8 +104,8 @@ function browsMarkup(c, lx, rx, y, w) {
   return `<path d="${leaf(lx - w * 1.4, y - 6.5, lx + w * 0.7, y - 10.5, 2.8, 0.4)}${leaf(rx + w * 1.4, y - 6.5, rx - w * 0.7, y - 10.5, 2.8, -0.4)}" fill="${col}"/>`;
 }
 
-function mouthMarkup(c, expr, x, y) {
-  const st = `stroke="${c.line}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+function mouthMarkup(c, expr, x, y, lw = 1.9) {
+  const st = `stroke="${c.line}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
   if (expr === 'happy') {
     return `<path d="M${x - 4.8} ${y}A4.8 4.8 0 0 0 ${x + 4.8} ${y}Z" fill="${PLUM}" stroke="${PLUM}" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="${x}" cy="${y + 3.4}" rx="2.3" ry="1.3" fill="#F58BA6"/>`;
   }
@@ -118,11 +119,11 @@ const noseMarkup = (c, x, y, s = 1) => `<path d="M${f(x - 4.6 * s)} ${f(y - 1.8 
 function faceMarkup(id, c, expr, L) {
   const ex = L.ex + (EYE[id].gap || 0);
   const lx = ex; const rx = 100 - ex; const y = L.ey;
-  let s = eye(id, c, lx, y, -1, expr, L.es || 1) + eye(id, c, rx, y, 1, expr, L.es || 1);
+  let s = eye(id, c, lx, y, -1, expr, L.es || 1, L.lw) + eye(id, c, rx, y, 1, expr, L.es || 1, L.lw);
   if (expr === 'worried') {
     s += browsMarkup(c, lx, rx, y - (EYE[id].h || 6) * 0.2, EYE[id].w * 0.8);
   }
-  s += noseMarkup(c, 50, L.ny, L.ns || 1) + mouthMarkup(c, expr, 50, L.ny + (L.my || 6.2));
+  s += noseMarkup(c, 50, L.ny, L.ns || 1) + mouthMarkup(c, expr, 50, L.ny + (L.my || 6.2), L.lw && L.lw * 0.75);
   if (L.whisk) {
     s += `<g stroke="${c.dark ? '#B9AEC0' : darker(c.fur, 0.4)}" stroke-width="1" stroke-linecap="round" fill="none" opacity=".55">${L.whisk.map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1}Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 1.4} ${x2} ${y2}"/>`).join('')}</g>`;
   }
@@ -132,7 +133,8 @@ function faceMarkup(id, c, expr, L) {
 
 // ---------------------------------------------------------------- layer assembly
 function layers(o) {
-  const { S, uid } = o;
+  const { S, uid, small } = o;
+  const BW = small ? CUT_SMALL : CUT;
   const sh = (dx, dy, op, w) => `<path d="${S}" transform="translate(${dx} ${dy})" fill="#2B1A3C" stroke="#2B1A3C" stroke-linejoin="round" stroke-width="${w}" opacity="${op}"/>`;
   const cut = (dx, dy) => `<path d="${S}" transform="translate(${dx} ${dy})" fill="#fff" stroke="#fff" stroke-width="${BW * 2}" stroke-linejoin="round"/>`;
   const bg = sh(2.4, 3.8, 0.1, BW * 2 + 2.4) + sh(1.8, 2.8, 0.14, BW * 2 + 1.2)
@@ -201,9 +203,9 @@ function marks2(id, c, uid) {
   }
 }
 
-function draw2(id, expr, uid) {
+function draw2(id, expr, uid, small = false) {
   const c = PAL[id]; const g = v2Geo(id);
-  const L = { ex: 33, ey: 56, ny: 66, my: 6.4, dx: 78, dy: 38, ds: 0.75, whisk: [[36, 70, 18, 67], [36, 73, 19, 77], [64, 70, 82, 66], [64, 73, 81, 76]], es: 1.1 };
+  const L = small ? { ex: 31, ey: 56, ny: 70, ns: 1.35, my: 7, dx: 80, dy: 34, ds: 1, es: c.iris ? 1.6 : 1.3, lw: 3.6 } : { ex: 33, ey: 56, ny: 66, my: 6.4, dx: 78, dy: 38, ds: 0.75, whisk: [[36, 70, 18, 67], [36, 73, 19, 77], [64, 70, 82, 66], [64, 73, 81, 76]], es: 1.1 };
   const shadeCol = c.dark ? darker(c.fur, 0.45) : mix(c.fur, '#4B2E63', 0.2);
   const hiCol = c.dark ? lighter(c.fur, 0.22) : '#fff';
   const under = `<mask id="m${uid}"><path d="${g.head}" fill="#fff"/><path d="${g.head}" transform="translate(-3.4 -3.8)" fill="#000"/></mask>`;
@@ -211,13 +213,13 @@ function draw2(id, expr, uid) {
   const hi = P(leaf(27, 40, 38, 32, 3.6, 0.8), hiCol, `opacity="${c.dark ? 0.35 : 0.3}"`);
   const ec = earCols(id, c);
   return layers({
-    S: g.S, uid, head: g.head, earL: g.earL, earR: g.earR, earFill: ec, fur: c.fur,
+    S: g.S, uid, small, head: g.head, earL: g.earL, earR: g.earR, earFill: ec, fur: c.fur,
     innerL: P(g.innerL, c.ein), innerR: P(g.innerR, c.ein),
-    marks: marks2(id, c, uid) + shade + hi, face: faceMarkup(id, c, expr, L),
+    marks: marks2(id, c, uid) + (small ? '' : shade + hi), face: faceMarkup(id, c, expr, L),
   });
 }
 
-const DRAW = (id, expr) => draw2(id, expr, `${id}-${expr}`);
+const DRAW = (id, expr, small) => draw2(id, expr, `${id}-${expr}`, small);
 function installSymbolsFor(s) {
   const base = DRAW(s.id, 'normal');
   return `<symbol id="bg-${s.id}" viewBox="0 0 100 100">${base.bg}</symbol>`
@@ -305,23 +307,26 @@ function tilt() {
   return +(sign * (1.6 + r * 2.4)).toFixed(1);
 }
 
-/** The whole cat (die-cut, ears, face) as one standalone SVG document, with a little room around it (viewBox -4..104). */
-export function faceSvg(skinId, expr) {
-  const d = DRAW(skinId, expr);
-  return `<svg xmlns="${NS}" viewBox="-4 -4 108 108">${d.bg}${d.el}${d.er}${d.cb}</svg>`;
+/** The whole cat (die-cut, ears, face) as one standalone SVG document, with a little room around it (viewBox -4..104; the reduced face has none to spare). */
+export function faceSvg(skinId, expr, small = false) {
+  const d = DRAW(skinId, expr, small);
+  return `<svg xmlns="${NS}" viewBox="${small ? '1 0 98 98' : '-4 -4 108 108'}">${d.bg}${d.el}${d.er}${d.cb}</svg>`;
 }
+
+/** The cat's outline in one flat colour (a cat still to come). Drawn as such, so it never shows the cat before its bitmap is ready. */
+const silSvg = (skinId, colour) => `<svg xmlns="${NS}" viewBox="-4 -4 108 108"><g opacity="${colour.opacity}"><path d="${v2Geo(skinId).S}" fill="${colour.fill}" stroke="${colour.fill}" stroke-width="${CUT * 2}" stroke-linejoin="round"/></g></svg>`;
 
 // A face picture per (skin, expression, size, silhouette): its class and the rule that gives it a bitmap (see bitmaps.js).
 const faces = new Map();
 function faceClass(skinId, expr, px, sil) {
-  const tint = sil ? (document.documentElement.dataset.theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.15)') : '';
-  const key = `${skinId}|${expr}|${px}|${tint}`;
+  const colour = sil ? (document.documentElement.dataset.theme === 'dark' ? { fill: '#fff', opacity: 0.12 } : { fill: '#000', opacity: 0.15 }) : null;
+  const key = colour ? `${skinId}|sil|${px}|${colour.fill}` : `${skinId}|${expr}|${px}`;
   let id = faces.get(key);
   if (id == null) {
     id = faces.size;
     faces.set(key, id);
     const box = px * 1.08;
-    pic(`f${id}`, `.fc.f${id}`, faceSvg(skinId, expr), box, box, tint);
+    pic(`f${id}`, `.fc.f${id}`, colour ? silSvg(skinId, colour) : faceSvg(skinId, expr, px < SMALL_PX), box, box);
   }
   return `f${id}`;
 }

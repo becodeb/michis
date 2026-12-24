@@ -247,10 +247,12 @@ export class Board {
   }
 
   fit(w, h) {
-    const pad = 24; // card padding
+    const pad = 16; // card padding
     const size = Math.min(w, h, 540) - pad;
     this.cellPx = Math.max(24, Math.floor(size / (this.n + (this.n - 1) * 0.06)));
-    this.catPx = Math.round(this.cellPx * 0.8); // .board .cat is inset 10%
+    const inset = this.cellPx < 50 ? 0.05 : 0.09; // small tiles give more of themselves to the cat, and the tile colour still shows around it
+    this.catPx = Math.round(this.cellPx * (1 - 2 * inset));
+    this.board.style.setProperty('--cat-inset', `${inset * 100}%`);
     setCell(this.cellPx);
     warmFaces(this.skin, this.catPx);
     this.board.style.setProperty('--cell', `${this.cellPx}px`);
@@ -289,7 +291,8 @@ export class Board {
     this.released = new Set(allComplete(this.n, this.level.reg, this.marks)); // a saved board does not release again
   }
 
-  get catCount() { return this.viol().cats.length; }
+  /** Cats on the board that break no rule with another one (never compared with the solution). */
+  get goodCats() { const v = this.viol(); return v.cats.length - v.cats.filter((c) => v.bad.has(c)).length; }
   get canUndo() { return this.hist.length > 0; }
   get isEmpty() { return this.filled === 0; }
   /** Rule violations of the current marks, computed once per change however many callers ask. */
@@ -315,7 +318,9 @@ export class Board {
     if (old && !old.classList.contains('leaving')) this.retire(old, animate);
     this.els[i] = null;
     this.catEls.delete(i);
-    if (now === STITCH || now === AUTO) {
+    const crossed = now === STITCH || now === AUTO;
+    if (crossed !== (prev === STITCH || prev === AUTO)) cell.classList.toggle('mk', crossed); // a crossed tile steps back (styles.css)
+    if (crossed) {
       const auto = now === AUTO;
       if (!animate || reduced() || this.fast) {
         // a drag only stamps (the strokes and the shadow are already there): the settled cross itself does the stamp, one node
@@ -608,6 +613,7 @@ export class Board {
       cell.querySelectorAll('.st, .cat').forEach((el) => el.remove());
       this.catEls.delete(i);
       this.els[i] = null;
+      cell.classList.remove('mk');
       this.filled += (lt.orig !== EMPTY ? 1 : 0) - (this.marks[i] !== EMPTY ? 1 : 0);
       this.marks[i] = lt.orig;
       this.ver++;

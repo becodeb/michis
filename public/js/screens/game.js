@@ -17,6 +17,7 @@ import { rankToday, beatenBy, cacheFor } from '../daily-rank.js';
 import { dailyBlock } from '../daily-rank-view.js';
 
 const SAVE_MS = 400;
+const STRIP_H = 36; // the cat strip over the board (styles.css)
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -36,7 +37,8 @@ export function gameScreen(opts) {
   const sub = daily ? cap(longDate(opts.date)) : `Tablero ${level.n}×${level.n}`;
   const timerEl = h('span', { class: 'timer' }, '0:00');
   if (!store.settings().showTimer) timerEl.style.visibility = 'hidden';
-  const stage = h('div', { class: 'stage' });
+  const strip = catStrip(level.n);
+  const stage = h('div', { class: 'stage' }, strip.el);
 
   const undoBtn = tool('undo', 'Deshacer', () => { hintView.dismiss(); if (board.undo()) updateUi(); }, UI_HAPTICS.undo);
   const hintBtn = tool('hint', 'Pista', () => { if (hintView.press()) hintBtn.blur(); }, UI_HAPTICS.hint);
@@ -99,6 +101,7 @@ export function gameScreen(opts) {
   function updateUi() {
     undoBtn.disabled = !board.canUndo;
     clearBtn.disabled = board.isEmpty;
+    strip.set(board.goodCats);
   }
   updateUi();
 
@@ -133,7 +136,7 @@ export function gameScreen(opts) {
   // ---- fit ----
   const fit = () => {
     const r = stage.getBoundingClientRect();
-    board.fit(r.width - 8, r.height - 8);
+    board.fit(r.width - 8, r.height - 8 - STRIP_H);
   };
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
@@ -292,6 +295,24 @@ export function gameScreen(opts) {
   };
 }
 
+/** One small cat per row to find: the outline fills in as cats land on the board (the ones in conflict do not count). */
+function catStrip(n) {
+  const px = 24;
+  const slots = Array.from({ length: n }, () => h('span', null,
+    catEl(store.get().skin, 'blink', 'sil', { px, sil: true }), catEl(store.get().skin, 'normal', '', { px })));
+  const el = h('div', { class: 'cat-strip', role: 'img' }, slots);
+  let shown = -1;
+  return {
+    el,
+    set(k) {
+      if (k === shown) return;
+      shown = k;
+      slots.forEach((s, i) => s.classList.toggle('on', i < k));
+      el.setAttribute('aria-label', `${k} de ${n} michis`);
+    },
+  };
+}
+
 /** The small "Difícil" / "Muy difícil" chip next to a hard endless level's title (null for the others). */
 function hardChip(hard) {
   if (!hard) return null;
@@ -299,7 +320,7 @@ function hardChip(hard) {
 }
 
 function tool(icon, label, onclick, tap) {
-  const b = h('button', { class: 'tool', type: 'button', 'aria-label': label, onclick: () => { sfx.button(tap); onclick(); } },
+  const b = h('button', { class: `tool ${icon}`, type: 'button', 'aria-label': label, onclick: () => { sfx.button(tap); onclick(); } },
     h('span', { class: 'round' }, iconEl(icon)), h('span', null, label));
   return b;
 }

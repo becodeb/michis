@@ -1,0 +1,53 @@
+# Michis — redesign and motivation
+
+## Objective
+Make the game look better and give more reasons to come back, comparing before and after on every screen and keeping only what is better.
+Owner request (2026-12-24): redesign buttons, UI, sizes, cats; look for UX and motivation improvements. Ideas that change the game a lot are
+shown to the owner first, as pictures, and are not implemented.
+
+## What is wrong today (from screenshots at 360x780, light and dark)
+- Board: the white crosses are louder than the cats; on 10x10 a cat is ~26 px and unreadable; almost half of the screen is empty.
+- Home: four equal white cards read like a settings page; the streak, the next cat and the next hard level are hidden or faint.
+- Win sheet: a list of centred lines; the player's own cat is not there; "Siguiente nivel" and "Retar" weigh the same.
+- Motivation: two new cats between levels 150 and 400; the crown is shown once and never counted.
+
+## Constraints kept
+- Owner decisions: natural sticker cats without blush or sparkle eyes; the tile colour stays visible around a board cat; chunky crosses;
+  no lives and no penalty during play; the board never tells that a cat is off the solution; minimal chrome while playing.
+- Performance rules of T25-T29: one bitmap per picture, only transform/opacity animate, no layout in a tap.
+- Copy in short Spanish (voseo, as the app already uses); code, comments and docs in English. AA contrast in both themes. Reduced motion respected.
+- No new modules without modulepreload and service worker precache.
+
+## Design direction
+- Colour: plum ink #4A3A5C, yarn #FFC94A for the one main action, tile colours of the board reused as the accents of the UI.
+  The home scene takes a colour of its own from the cat in use (each cat has its room colour).
+- Type: Fredoka only; three clear sizes per screen.
+- Boldness goes in the cat and its scene. Everything else stays quiet.
+
+## Tasks
+- [x] R1 Board: cats readable at small sizes (simplified face below ~44 px: bigger eyes, thinner die-cut, no whiskers), crossed cells step
+  back so open cells and cats stand out, board uses the full width, a strip with one small cat per row that fills as cats are placed,
+  new toolbar. Check: before/after at 5x5 and 10x10, light and dark.
+- [ ] R2 Home: scene with the cat, week strip of the day streak, a path of 5 levels that shows the hard one coming, "Jugar" with the level,
+  daily and friends as two coloured tiles. Check: before/after, new player and level 213, short phone (360x640).
+- [ ] R3 Win sheet: the cat in use peeks over the sheet, one main action, crown only without hints and errors, and it adds to a total.
+  Old wins that showed a crown (0 hints, errors never recorded) keep it. Check: unit tests for the count, before/after.
+- [ ] R4 Four new cats (Bengala 200, Esfinge 300, Canela 350, Luna 500), collection with room colours, crowns and what is missing.
+  Check: unit tests for the order of unlocks, gallery at 31/48/80 px.
+- [ ] R5 Buttons, sheets, settings and friends in the same language. Check: before/after.
+- [ ] R6 Concepts for the owner (pictures only, outside the repo).
+
+## Checks
+- TDD: off (no project config, no user choice). Runner: `node --test tools/*.test.mjs server.test.mjs`; browser: scripts/check-features.mjs, smoke.mjs,
+  check-hard.mjs, check-daily.mjs, check-cross-look.mjs.
+- RDD: off (global), no native review.
+
+## Routes
+- R1-R5: delegated direct, one writer (2+ non-trivial files each). R6: delegated direct, no repo writes, in parallel.
+
+## Delivery
+Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and deploy are the owner's decision. Forecast: ~700 authored lines.
+
+## Progress
+- 2026-12-24: before set captured, plan written. Previous unit: 0251b09 (errors on the win sheet).
+- R1 done (v1.8.0): reduced face under 44 px, crossed tiles 66% / 50% (light / dark), 10x10 cells 28 -> 30 px and faces ~22 -> 28 px, strip and toolbar. Discarded: darker crosses and translucent crosses (worse in one theme), a board edge to edge (a drag from the first column would trigger Android's back gesture). Unit 104/104; smoke 28, features 83, hard 12, daily 11, cross-look 4 (features and hard failed once with the Pi under load 18, green on rerun).
