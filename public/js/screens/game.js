@@ -6,7 +6,7 @@ import { catEl, iconEl } from '../art.js';
 import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
-import { fmtTime, longDate, shortDate, todayStr, boardSig, isEndless } from '../levels.js';
+import { fmtTime, solveLine, longDate, shortDate, todayStr, boardSig, isEndless } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
 import { burst } from '../fx.js';
 import { sfx, haptic, hapticPatterns } from '../audio.js';
@@ -79,7 +79,7 @@ export function gameScreen(opts) {
   const sig = boardSig(level);
   let saved = alreadySolved ? null : store.getBoard(key);
   if (saved && (saved.sig ? saved.sig !== sig : isEndless(level))) { store.dropBoard(key); saved = null; }
-  if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0); }
+  if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0, saved.errors || 0); }
 
   // The board is written to localStorage (the whole store, as JSON) at most once per burst of marks, never on every one: a
   // drag or a quick run of taps costs one write. It is flushed at once when the page is hidden or left, and for a hint.
@@ -94,7 +94,7 @@ export function gameScreen(opts) {
     saveTimer = 0;
     if (finished) return;
     sync();
-    store.putBoard(key, { sig, marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints });
+    store.putBoard(key, { sig, marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints, errors: board.errors });
   }
   function updateUi() {
     undoBtn.disabled = !board.canUndo;
@@ -148,7 +148,7 @@ export function gameScreen(opts) {
     finished = true;
     hintView.dismiss();
     const ms = Math.max(1000, Math.round(elapsed));
-    const hints = board.hints;
+    const { hints, errors } = board;
     store.dropBoard(key);
     let res;
     let posted = null; // the daily time on its way to the server (the friends block waits for it, never the sheet)
@@ -162,10 +162,10 @@ export function gameScreen(opts) {
     }
     api.syncProfile();
     await board.celebrate();
-    showWin({ ms, hints, posted, ...res });
+    showWin({ ms, hints, errors, posted, ...res });
   }
 
-  function showWin({ ms, hints, posted, prev, advanced, newSkin, milestone, streak }) {
+  function showWin({ ms, hints, errors, posted, prev, advanced, newSkin, milestone, streak }) {
     const best = prev ? Math.min(prev.ms, ms) : ms;
     const root = h('div', null,
       h('h2', null, '¡Resuelto!', hints === 0 ? iconEl('crown', 'crown-big') : null));
@@ -182,7 +182,7 @@ export function gameScreen(opts) {
       h('div', { class: 'win-stats' },
         h('div', null, h('b', null, fmtTime(ms)), h('span', null, 'Tu tiempo')),
         h('div', null, h('b', null, fmtTime(best)), h('span', null, best === ms && !(prev && prev.ms === ms) ? 'Récord' : 'Mejor tiempo'))),
-      h('p', { class: 'lead' }, hints === 0 ? 'Sin pistas, bien ahí.' : hints === 1 ? 'Con una pista.' : `Con ${hints} pistas.`));
+      h('p', { class: 'lead' }, solveLine(hints, errors)));
 
     if (challenge) {
       const they = challenge.de || 'Tu amigo';

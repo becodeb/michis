@@ -157,8 +157,19 @@ try {
   await page.click('.btn.primary'); await page.waitForSelector('.board .cell'); await settled(page);
   const playNum = parseInt(page.url().split('#/play/')[1], 10);
   if (await page.locator('.cell .cat, .cell .st').count()) { await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(300); }
-  await solve(await lv(playNum));
+  // errors: every cat off the solution counts, and neither Borrar, a reload nor taking it out forgets it
+  const played = await lv(playNum);
+  const wrong = (played.solution[0] + 1) % played.n;
+  await doubleTap(page, wrong); await page.waitForTimeout(400);
+  await page.click('button[aria-label="Borrar"]'); await page.click('.popover .btn.primary'); await page.waitForTimeout(600);
+  await page.reload(); await page.waitForSelector('.board .cell'); await settled(page);
+  await doubleTap(page, wrong); await page.waitForTimeout(400);
+  await page.click('button[aria-label="Deshacer"]'); await page.waitForTimeout(400);
+  await solve(played);
   await page.waitForSelector('.sheet .btn.primary', { timeout: 10000 }); await page.waitForTimeout(600);
+  const solvedLine = await page.textContent('.sheet .lead');
+  check('the win sheet counts the misplaced cats', solvedLine === 'Sin pistas, con 2 errores.', solvedLine);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.click('.sheet .btn.primary');
   await page.waitForFunction((n) => location.hash === `#/play/${n}`, playNum + 1);
   await page.goBack(); await page.waitForTimeout(500);

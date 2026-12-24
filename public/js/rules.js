@@ -7,6 +7,9 @@ export function parseLevel(lv) {
   return { id: lv.id, n, reg, solution: lv.solution.slice() };
 }
 
+/** A cat in cell `i` is a mistake when the level's (only) solution has none there, whether or not it clashes with another one. */
+export const isMistake = (n, solution, i) => solution[(i / n) | 0] !== i % n;
+
 /** Violations for the cats in `marks` (value 2 = cat). */
 export function violations(n, reg, marks) {
   const cats = [];

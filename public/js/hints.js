@@ -1,6 +1,6 @@
 // Teaching hints: the next logical deduction from the player's CURRENT board, with the evidence to look at.
 // Pure logic (no DOM). marks: 0 empty, 1 X, 2 cat, 3 auto X.
-import { parseLevel, relatedCells } from './rules.js';
+import { parseLevel, relatedCells, isMistake } from './rules.js';
 
 const popcount = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
 const plural = (k, one, many) => (k === 1 ? one : many);
@@ -37,7 +37,7 @@ export function nextHint(level, marks) {
 
   // 0. mistakes (opt-in help, so the stored solution may be consulted)
   for (let i = 0; i < N; i++) {
-    if (marks[i] === 2 && solution[row(i)] !== col(i)) {
+    if (marks[i] === 2 && isMistake(n, solution, i)) {
       return { kind: 'mistake', text: 'Este gato no va acá.', focus: focusOf({ cells: [i] }), targets: [{ i, mark: 'remove' }] };
     }
   }

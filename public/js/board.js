@@ -1,5 +1,5 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
-import { parseLevel, violations, relatedCells, clashCells } from './rules.js';
+import { parseLevel, violations, relatedCells, clashCells, isMistake } from './rules.js';
 import { catEl, setExpr, warmFaces, FABRICS } from './art.js';
 import { sfx, haptic, hapticPatterns } from './audio.js';
 import { UI_HAPTICS } from './haptic-sets.js';
@@ -192,6 +192,7 @@ export class Board {
     this.marks = new Uint8Array(n * n);
     this.hist = [];
     this.hints = 0;
+    this.errors = 0; // cats the player put off the solution; undoing or clearing never takes one back
     this.locked = false;
     this.cells = [];
     this.els = []; // the mark element (cross or cat) of each cell, so nothing is looked up by selector
@@ -276,8 +277,9 @@ export class Board {
   // ---- state ----
   serialize() { return Array.from(this.marks).join(''); }
 
-  load(str, hints = 0) {
+  load(str, hints = 0, errors = 0) {
     this.hints = hints;
+    this.errors = errors;
     for (let i = 0; i < this.marks.length; i++) {
       const v = +(str[i] || 0);
       this.setRaw(i, v, { animate: false });
@@ -610,6 +612,7 @@ export class Board {
       this.marks[i] = lt.orig;
       this.ver++;
       this.put(i, CAT);
+      if (isMistake(this.n, this.level.solution, i)) this.errors++;
       mark('cat', this.tapT);
       this.meow(i);
       if (this.opts.settings && this.opts.settings().autoX) {
