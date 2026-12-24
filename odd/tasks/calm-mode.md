@@ -27,7 +27,7 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C2 Client: storage, progress, route, board input, tips, hint nudge, win sheet, home, settings, styles, service worker, unit
       tests. Route: delegated direct (writer trigger: 2+ non-trivial files).
 - [x] C3 Browser check `scripts/check-calm.mjs` (played as a player would), regressions of the existing checks, screenshots.
-- [ ] C4 Version bump, merge into `feat/mvp`, deploy.
+- [x] C4 Version bump, merge into `feat/mvp`, deploy.
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -38,4 +38,7 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
 - 2026-12-24: C2 and C3 done by a delegated writer, reviewed by the parent (diff and screenshots). Unit 169, check-calm, smoke,
   check-features, check-hard and check-offline all pass. Cats and medals count from the larger of both modes. Never tried by a
   real person, nor on a real phone: the pace (`STAGES`) and the 25 s of the hint nudge are guesses to adjust with feedback.
-- 2026-12-24: 1.16.0 merged and pushed to `feat/mvp`; the deploy is pending (the token could not be read from that session).
+- 2026-12-24: 1.16.0 deployed (build f5adbd54ea, commit 3a0e79a): /health 200, served files identical to the repo, smoke and
+  check-calm green against production.
+- 2026-12-24: auto-deploy (owner's request): a GitHub push webhook on `becodeb/michis` calls Coolify's manual webhook, signed with
+  the secret stored in Coolify. From now on every push to `feat/mvp` goes to production; work in progress belongs on other branches.
