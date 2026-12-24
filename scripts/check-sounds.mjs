@@ -134,7 +134,7 @@ await page.mouse.click(200, 400);
 await page.waitForFunction(() => { const a = window.__michisAudio; return a && Object.keys(a.loaded).length === a.total; }, null, { timeout: 8000 });
 let files = await page.evaluate(() => window.__michisAudio.files);
 assert.ok(files.includes('cat/f-1.mp3') && files.includes('x/f-1.mp3') && files.includes('win/c.mp3'), files.join());
-assert.ok(!files.some((f) => /^cat\/g-|^x\/q-|^win\/a/.test(f)), 'only the chosen sets are fetched');
+assert.ok(!files.some((f) => /^cat\/g-|^x\/q-|^win\/f/.test(f)), 'only the chosen sets are fetched');
 ok('game loads exactly the chosen sets after reload (cat F, x F, win C)');
 
 // unknown ids are ignored, then reset
