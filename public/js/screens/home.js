@@ -66,6 +66,8 @@ export function homeScreen() {
     opening = setTimeout(() => go('#/collection'), 300);
   });
 
+  const flap = catFlap();
+
   const size = h('p', { class: 'board-hint' }, ' ');
   const setSize = () => { const n = sizeHint(num); size.textContent = n ? `Tablero ${n}×${n}` : ' '; };
   setSize();
@@ -146,7 +148,7 @@ export function homeScreen() {
 
   paintDaily();
   const el = h('main', { class: 'screen home', style: `--room:${room}` },
-    h('div', { class: 'scene' }, wordmark(), nap),
+    h('div', { class: 'scene' }, wordmark(), flap, nap),
     installPill(),
     crownChip(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
@@ -157,6 +159,21 @@ export function homeScreen() {
       h('div', { class: 'tiles' }, dailyBtn, friendsBtn)));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
   return { el, destroy() { dead = true; setBar(null); clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
+}
+
+/** The cat's own door, in a corner of the wall. It is just there: the first touch swings it, the second wakes somebody up, the third... */
+function catFlap() {
+  let touches = 0;
+  const el = h('button', { class: 'cat-flap', type: 'button', 'aria-label': 'Gatera' }, h('span', { class: 'hole' }, h('i'), h('i')), h('span', { class: 'leaf' }, iconEl('paw')));
+  el.onclick = () => {
+    touches += 1;
+    if (touches > 2) { sfx.button(); go('#/casa'); return; }
+    if (touches === 1) sfx.button(); else sfx.meow(4);
+    el.classList.remove('swing', 'awake');
+    void el.offsetWidth;
+    el.classList.add(touches === 1 ? 'swing' : 'awake');
+  };
+  return el;
 }
 
 /** How many crowns so far (a level without hints or errors is one); it opens the collection. Nothing until the first. */

@@ -122,6 +122,18 @@ input { font: inherit; }
 .scene::before { content: ''; position: absolute; left: 50%; bottom: 34px; width: 330px; height: 330px; margin-left: -165px; border-radius: 50%; background: var(--lamp); }
 .wordmark { position: relative; width: 104px; height: 34px; flex: none; color: var(--plum); }
 .wordmark svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* the cat's door, in a corner of the wall and in the wall's own colour */
+.cat-flap { position: absolute; left: 14px; bottom: 58px; width: 48px; height: 52px; padding: 0; }
+.cat-flap .hole { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 36px; border-radius: 15px 15px 3px 3px; background: #2b2440; box-shadow: 0 0 0 3px color-mix(in srgb, var(--plum) 16%, transparent); overflow: hidden; }
+.cat-flap .hole i { position: absolute; top: 13px; left: 6px; width: 7px; height: 8px; border-radius: 50%; background: linear-gradient(90deg, #ffd98a 38%, #2b2440 38% 62%, #ffd98a 62%); opacity: 0; }
+.cat-flap .hole i + i { left: auto; right: 6px; }
+.cat-flap .leaf { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 36px; border-radius: 15px 15px 3px 3px; transform-origin: 50% 0; background: color-mix(in srgb, var(--plum) 13%, color-mix(in srgb, var(--room) var(--room-keep), var(--bg))); }
+.cat-flap .leaf .ic { position: absolute; left: 7px; top: 9px; width: 16px; height: 16px; color: color-mix(in srgb, var(--plum) 26%, transparent); }
+.cat-flap.swing .leaf { animation: flap-swing 1.1s ease-in-out; }
+.cat-flap.awake .leaf { transform: scaleY(0.34); transition: transform 0.25s ease-out; }
+.cat-flap.awake .hole i { opacity: 1; animation: flap-blink 2.8s 0.3s linear infinite; }
+@keyframes flap-swing { 0%, 100% { transform: none; } 20% { transform: scaleY(0.45); } 45% { transform: scaleY(0.95); } 60% { transform: scaleY(0.72); } 80% { transform: scaleY(0.98); } }
+@keyframes flap-blink { 0%, 44%, 52%, 100% { transform: none; } 48% { transform: scaleY(0.1); } }
 .nap { position: relative; margin: auto 0 0; width: min(224px, 27vh); aspect-ratio: 1 / 0.93; flex: none; cursor: pointer; }
 .nap .patch { position: absolute; left: -7%; right: -7%; bottom: -5%; height: 31%; border-radius: 50%; background: var(--cushion); box-shadow: inset 0 -9px 0 rgba(74, 58, 92, 0.13), 0 8px 0 rgba(74, 58, 92, 0.12); }
 .nap .cat { position: absolute; left: 5%; top: 0; right: auto; bottom: auto; width: 90%; height: auto; aspect-ratio: 1; }
@@ -525,7 +537,7 @@ html[data-theme='dark'] .skin .new-tag { color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cat-strip .cat, .peeker, .paws { transition: none !important; }
-  .swap-badge .disc, .swap-badge .dot, .skin.nope, .cat.drop, .cat.hop, .unlock .cat, .cat.drop .el, .cat.drop .er, .cat.twitch-l .el, .cat.twitch-r .er, .cat.bm.twitch-l, .cat.bm.twitch-r, .zz { animation: none !important; }
+  .swap-badge .disc, .swap-badge .dot, .skin.nope, .cat.drop, .cat.hop, .unlock .cat, .cat.drop .el, .cat.drop .er, .cat.twitch-l .el, .cat.twitch-r .er, .cat.bm.twitch-l, .cat.bm.twitch-r, .zz, .cat-flap .leaf, .cat-flap .hole i { animation: none !important; }
   .screen { animation-duration: 0.01s; }
   .sheet { transition-duration: 0.01s; }
   .st:not(.still), .st .shd, .st .stk { animation-duration: 0.01s !important; animation-delay: 0s !important; }
