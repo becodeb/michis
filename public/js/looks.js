@@ -9,13 +9,14 @@ export const LOOKS = {
   flores: { slot: 'wear', name: 'Flores', line: 'Encontraste una coronita de flores' },
   bufanda: { slot: 'wear', name: 'Bufanda', line: 'Encontraste una bufanda' },
   color: { slot: 'name', name: 'Color', line: 'Encontraste colores para tu nombre' },
+  peces: { slot: 'party', name: 'Pececitos', line: 'Encontraste confeti de pececitos' },
 };
 
 /** The colours a name can have, id -> label. The colours themselves are `--name-<id>` in styles.css, one per theme. */
 export const NAME_COLOURS = { rosa: 'Rosa', violeta: 'Violeta', azul: 'Azul', verde: 'Verde', naranja: 'Naranja' };
 export const isNameColour = (id) => typeof id === 'string' && Object.hasOwn(NAME_COLOURS, id);
 
-export const SLOTS = ['board', 'wear', 'name'];
+export const SLOTS = ['board', 'wear', 'name', 'party'];
 const known = (id) => typeof id === 'string' && Object.hasOwn(LOOKS, id);
 
 /** Can `value` go in `slot`, with these looks found? Nothing (null) always can. */

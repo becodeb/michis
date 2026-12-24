@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inOrder, onlyCorners, strokes } from '../public/js/puzzles.js';
+import { dials, inOrder, onlyCorners, strokes } from '../public/js/puzzles.js';
+import { LOCK } from '../public/js/casa/room.js';
 import { BUILDING, SECRETS, SPINES, doodleAt, windows } from '../public/js/casa/secrets.js';
 
 test('an order with a note that comes twice', () => {
@@ -75,4 +76,19 @@ test('the drawings on the spines can be told apart in the frame, and only the on
     assert.notEqual(doodleAt(all.filter((k) => k !== id), x + 8, y + 8), id);
   }
   assert.equal(doodleAt([], 40, 40), null);
+});
+
+test('the lock opens on its numbers only, goes round after 9 and stays open', () => {
+  const turn = dials([4, 1, 2]);
+  const by = (i, times) => { let r; for (let k = 0; k < times; k++) r = turn(i); return r; };
+  assert.deepEqual(by(0, 4), { at: [4, 0, 0], open: false });
+  assert.deepEqual(by(2, 1), { at: [4, 0, 1], open: false });
+  assert.deepEqual(by(1, 10), { at: [4, 0, 1], open: false });
+  assert.equal(by(1, 1).open, false);
+  assert.deepEqual(by(2, 1), { at: [4, 1, 2], open: true });
+  assert.deepEqual(turn(0), { at: [4, 1, 2], open: true });
+});
+
+test('the numbers of the cupboard are what the room draws: four books, a cushion with a paw, two curtains', () => {
+  assert.deepEqual(LOCK, [['book', 4], ['cushion', 1], ['curtain', 2]]); // each one comes from the list the room is drawn with
 });

@@ -95,12 +95,51 @@ export function pageDoc() {
   return doc(0, 0, 88, 92, `<g transform="rotate(-3 44 46)"><path d="M5 7h76v68l-9 10H5z" fill="#FFFAF0"/><path d="M81 75l-9 10V75z" fill="#DDD0BA"/>${Array.from({ length: 25 }, (_, i) => cell(i)).join('')}</g><circle cx="43" cy="8" r="4.500" fill="#E8587F"/><circle cx="41.500" cy="6.500" r="1.400" fill="#fff" opacity=".7"/>`);
 }
 
+const CURTAINS = ['M184 86H226C222 130 206 160 196 196C200 230 200 250 198 284H182Z', 'M350 86H320C322 130 334 160 342 196C338 230 340 250 342 284H354Z'];
+/** Where the cushions with a paw are. */
+export const CUSHIONS = [[52, 428]];
+/** The three wheels of the small cupboard, each with what is drawn over it and how many of those there are in the room: always, whatever the hour, the date and the player. */
+export const LOCK = [['book', Object.keys(SPINES).length], ['cushion', CUSHIONS.length], ['curtain', CURTAINS.length]];
+
 export function windowDoc() {
-  const curtain = (d) => `<path d="${d}" fill="#E9A33B"/>`;
   return doc(170, 70, 190, 220, `<path d="M212 92h112a12 12 0 0 1 12 12v146a12 12 0 0 1-12 12h-112a12 12 0 0 1-12-12v-146a12 12 0 0 1 12-12zM212 104v146h112v-146z" fill="#F6EFE2" fill-rule="evenodd"/><path d="M268 104v146M212 172h112" stroke="#F6EFE2" stroke-width="6"/>
 ${R(190, 254, 156, 14, 5, '#FFFAF0')}${R(190, 264, 156, 5, 2, '#CDBFA6')}${R(178, 82, 176, 6, 3, '#C98F2E')}<circle cx="178" cy="85" r="6" fill="#E0A728"/><circle cx="354" cy="85" r="6" fill="#E0A728"/>
-${curtain('M184 86H226C222 130 206 160 196 196C200 230 200 250 198 284H182Z')}${curtain('M350 86H320C322 130 334 160 342 196C338 230 340 250 342 284H354Z')}
+${CURTAINS.map((d) => `<path d="${d}" fill="#E9A33B"/>`).join('')}
 <g stroke="#B97716" stroke-width="2" opacity=".5" fill="none"><path d="M196 90C196 130 190 160 188 196M210 90C206 130 198 160 193 192M340 90C342 130 346 160 348 196"/></g>${R(184, 192, 16, 6, 3, '#FFF1CE')}${R(338, 192, 16, 6, 3, '#FFF1CE')}`);
+}
+
+// ---- the small cupboard on the wall, 268 x 290: what is inside, and its door with a wheel under each drawing
+export const SAFE = { w: 268, h: 290, x: 25, y: 128, c: 74, wheel: 70, tall: 82 };
+const swim = (x, y, k, f, deg = 0) => `<g transform="translate(${x} ${y}) rotate(${deg}) scale(${k})"><path d="M8 12C11 5.500 19 5 23 12C19 19 11 18.500 8 12L1.500 5.500C3 10 3 14 1.500 18.500Z" fill="${f}"/><circle cx="18.600" cy="10.600" r="1.400" fill="#3A2F35"/></g>`;
+const OVER = {
+  book: '<rect x="13" y="4" width="26" height="46" rx="4" fill="#C8506A"/><path d="M13 12h26M13 42h26" stroke="#fff" stroke-opacity=".5" stroke-width="3"/><rect x="17" y="19" width="18" height="16" rx="2.500" fill="#FFF8EA"/><path d="M21 24.500h10M21 29.500h7" stroke="#C8506A" stroke-width="2.200" stroke-linecap="round"/>',
+  cushion: `<g transform="rotate(-10 26 28)"><rect x="6" y="8" width="40" height="40" rx="9" fill="#F0C04C"/><g transform="translate(15 17) scale(.92)" fill="#A8720F">${PAW}</g></g>`,
+  curtain: '<path d="M8 4h36v5H8z" fill="#8E5730"/><path d="M12 9h29C39 20 28 26 23 32C26 38 26 44 25 50H12Z" fill="#E9A33B"/><path d="M19 9c0 10-2 16-4 22M29 9c-2 9-6 14-10 21" fill="none" stroke="#B97716" stroke-width="2.200"/><rect x="11" y="30" width="15" height="5" rx="2.500" fill="#FFF1CE"/>',
+};
+export function safeDoc() {
+  const { w, h } = SAFE;
+  return doc(0, 0, w, h, `${R(4, 10, w - 4, h - 10, 20, '#1B2A33', 'opacity=".28"')}${R(0, 0, w, h - 6, 20, '#8E5730')}${R(4, 4, w - 8, h - 16, 17, '#B97A45')}${R(16, 16, w - 32, h - 40, 9, '#4A2E1C')}${R(16, 16, w - 32, 16, 9, '#2F1C10', 'opacity=".55"')}
+${R(16, 150, w - 32, 10, 0, '#8E5730')}${R(16, 158, w - 32, 5, 0, '#2F1C10', 'opacity=".5"')}
+<g transform="translate(43 0)"><path d="M92 92c-14 6-16 16-16 26v20a12 12 0 0 0 12 12h92a12 12 0 0 0 12-12v-20c0-10-2-20-16-26z" fill="#D9F0F7" opacity=".28"/>${swim(98, 112, 1.500, '#F3C246', -14)}${swim(132, 98, 1.400, '#FF9DBB', 12)}${swim(138, 122, 1.300, '#79BCEB', -6)}${swim(82, 96, 1.150, '#7DD3C8', 18)}
+${R(86, 74, 96, 20, 8, '#E8587F')}${R(86, 87, 96, 7, 3, '#B53A60')}<path d="M88 104c-4 8-4 18-3 28" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/></g>
+${swim(36, 216, 1.900, '#79BCEB', 8)}${swim(88, 226, 1.600, '#F3C246', -10)}${swim(136, 212, 1.900, '#FF9DBB', 4)}${swim(188, 220, 1.900, '#7DD3C8', -14)}`);
+}
+/** The door. `numbers` paints the wheels with a 0, for the small one on the wall; close, the numbers are really there. */
+export function safeDoorDoc(numbers) {
+  const { w, h, x, y, c, wheel, tall } = SAFE;
+  let s = `${R(8, 8, w - 16, h - 24, 14, '#35507F')}${R(8, 8, w - 16, h - 28, 14, '#5377B4')}${R(17, 17, w - 34, h - 46, 9, 'none', 'stroke="#fff" stroke-opacity=".22" stroke-width="2.500"')}${R(2, 46, 12, 34, 5, '#E0A728')}${R(2, 202, 12, 34, 5, '#E0A728')}`;
+  LOCK.forEach(([pic], i) => {
+    const wx = x + i * c;
+    s += `${R(wx + 2, 44, wheel - 4, 72, 12, '#FFFAF0')}<g transform="translate(${wx + wheel / 2 - 29.1} 50) scale(1.12)">${OVER[pic]}</g>${R(wx, y, wheel, tall, 12, '#263A5E')}${R(wx + 5, y + 5, wheel - 10, tall - 10, 8, '#F6EFE2')}`;
+    if (numbers) s += `<text x="${wx + wheel / 2}" y="${y + tall / 2 + 17}" text-anchor="middle" ${FONT} font-weight="700" font-size="48" fill="#4A3A5C">0</text>`;
+  });
+  return doc(0, 0, w, h, `${s}${R(w / 2 - 24, 228, 48, 14, 7, '#35507F')}${R(w / 2 - 24, 225, 48, 13, 6.500, '#E0A728')}${R(w / 2 - 19, 227.500, 38, 4, 2, '#fff', 'opacity=".45"')}`);
+}
+/** On the wall: shut, or as it was left. */
+export function safeOnWallDoc(open) {
+  const { w, h } = SAFE;
+  const inner = (svg) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'));
+  return doc(0, 0, w, h, inner(safeDoc()) + (open ? `<path d="M8 8L46-4V282L8 262Z" fill="#35507F"/><path d="M8 8L40-2V276L8 258Z" fill="#5377B4"/>` : inner(safeDoorDoc(true))));
 }
 
 // ---- the medals the player really has, on their strip

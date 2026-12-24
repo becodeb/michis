@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOKS, NAME_COLOURS, SLOTS, allowed, choices, choose, cleanLooks, discover, isNameColour } from '../public/js/looks.js';
 
-const NONE = { found: [], news: [], board: null, wear: null, name: null };
+const NONE = { found: [], news: [], board: null, wear: null, name: null, party: null };
 
 test('an old, missing or broken save has nothing found and nothing on', () => {
   for (const raw of [undefined, null, 'x', 7, [], {}, { found: 'mono' }, { found: null, wear: 'mono' }, { found: [3, {}, null] }]) assert.deepEqual(cleanLooks(raw), NONE);
 });
 
 test('only what was found can be on, and only in its place', () => {
-  assert.deepEqual(cleanLooks({ found: ['mono', 'mono'], wear: 'mono', board: 'mono', name: 'rosa', news: ['mono', 'colcha'] }), { found: ['mono'], news: ['mono'], board: null, wear: 'mono', name: null });
+  assert.deepEqual(cleanLooks({ found: ['mono', 'mono'], wear: 'mono', board: 'mono', name: 'rosa', news: ['mono', 'colcha'] }), { found: ['mono'], news: ['mono'], board: null, wear: 'mono', name: null, party: null });
   assert.equal(cleanLooks({ found: ['color'], name: '__proto__' }).name, null);
   assert.equal(cleanLooks({ found: ['color'], name: 'azul' }).name, 'azul');
   assert.equal(allowed(['mono'], 'wear', 'bufanda'), false);
@@ -18,7 +18,7 @@ test('only what was found can be on, and only in its place', () => {
 
 test('an id of a newer version is kept, not worn', () => {
   const s = cleanLooks({ found: ['galera', 'mono'], wear: 'galera', news: ['galera'] });
-  assert.deepEqual(s, { found: ['galera', 'mono'], news: [], board: null, wear: null, name: null });
+  assert.deepEqual(s, { found: ['galera', 'mono'], news: [], board: null, wear: null, name: null, party: null });
   assert.deepEqual(choices(s, 'wear'), ['mono']);
 });
 
@@ -41,7 +41,7 @@ test('choosing never puts on what is not there', () => {
   assert.equal(choose(s, 'wear', 'flores'), s);
   assert.equal(choose(s, 'found', null), s);
   assert.equal(choose(s, 'name', 'azul'), s);
-  assert.deepEqual(SLOTS.map((slot) => choices(s, slot)), [[], ['mono'], []]);
+  assert.deepEqual(SLOTS.map((slot) => choices(s, slot)), [[], ['mono'], [], []]);
 });
 
 test('name colours are a closed list', () => {

@@ -1,4 +1,5 @@
-// The rules of the small games around the game: things touched in an order, a cat stroked the right way, four crosses in the corners.
+// The rules of the small games around the game: things touched in an order, a cat stroked the right way, four crosses in the corners,
+// a lock with wheels.
 // Pure functions, no DOM.
 
 /** Taps that only count when they come in this order; a wrong one starts over (and counts itself when it is the first). */
@@ -24,6 +25,16 @@ export function strokes({ span = 44, slow = 110, rest = 1500 } = {}) {
     if ((x - end) * dir > 0) { end = x; at = t; } else if ((end - x) * dir > 8) { from = end; since = at; dir = -dir; end = x; at = t; counted = false; }
     if (!counted && Math.abs(end - from) >= span) { counted = true; n = t - since >= slow ? n + 1 : 0; }
     return n;
+  };
+}
+
+/** A lock with a wheel per number of `answer`, all at 0. Each turn moves one on by one, round after 9; once it opens it stays like that. */
+export function dials(answer) {
+  const at = answer.map(() => 0);
+  const open = () => at.every((v, i) => v === answer[i]);
+  return (i) => {
+    if (!open()) at[i] = (at[i] + 1) % 10;
+    return { at: [...at], open: open() };
   };
 }
 

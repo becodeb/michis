@@ -1,8 +1,9 @@
 // What happens when the things of the house are touched: the secrets.
-import { sfx } from '../audio.js';
+import { sfx, haptic } from '../audio.js';
 import { burst } from '../fx.js';
 import { SPINES, doodleAt, inOrder, insist, windows } from './secrets.js';
-import { CLOSE } from './room.js';
+import { CLOSE, LOCK, SAFE } from './room.js';
+import { dials } from '../puzzles.js';
 import { depth } from './cat.js';
 
 const BOOKS = ['bookWhite', 'bookYellow', 'bookRed', 'bookBlue']; // from the shortest to the tallest
@@ -276,6 +277,36 @@ export function secrets(house) {
 
   // ---- so does the page on the wall
   house.zone(282, 276, 50, 52, 331, () => house.bring(house.page, () => false));
+
+  // ---- the small cupboard: a wheel per drawing, and each number is how many of those there are in the room
+  const turn = dials(LOCK.map(([, n]) => n));
+  house.zone(171, 282, 42, 46, 331, () => {
+    sfx.note(-5, 0, 0.3);
+    const box = house.makeSafe();
+    box.getBoundingClientRect(); // it starts from the wall
+    house.bring(box, (x, y) => {
+      const [px, py] = [x - 46, y - 228];
+      if (px < 0 || py < 0 || px > SAFE.w || py > SAFE.h) return false;
+      const i = Math.floor((px - SAFE.x + 2) / SAFE.c);
+      if (house.opened || i < 0 || i >= LOCK.length || py < 40 || py > SAFE.y + SAFE.tall + 6) return true;
+      const { at, open } = turn(i);
+      const n = box.wheels[i];
+      n.textContent = at[i];
+      sfx.untick();
+      haptic(8);
+      stage.run(n, [{ transform: 'translateY(-46px)' }, { transform: 'none' }], 130, 'ease-out');
+      if (!open) return true;
+      house.openSafe();
+      house.look('peces');
+      sleep(350).then(async () => {
+        [12, 16, 19, 24].forEach((s, j) => sfx.note(s, j * 0.11, 0.45));
+        burst(box.getBoundingClientRect(), 40);
+        await sleep(2400);
+        if (box.classList.contains('near')) house.bring(null);
+      });
+      return true;
+    });
+  });
 
   // ---- the building across the street, at night: its windows are a small board, with the rules of all of them
   const dark = ['dusk', 'night'].includes(house.now.sky);

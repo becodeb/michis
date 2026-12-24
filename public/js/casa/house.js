@@ -3,8 +3,8 @@ import { Stage } from './stage.js';
 import { Cat, SPOT, depth } from './cat.js';
 import { director } from './scenes.js';
 import { secrets } from './touch.js';
-import { BUILDING, frameDoc } from './secrets.js';
-import { CLOSE, GLASS, ROOM, THINGS, buildingDoc, facadeDoc, litDoc, medalsDoc, pageDoc, roomDoc, skyDoc, windowDoc } from './room.js';
+import { BUILDING, SPINES, frameDoc } from './secrets.js';
+import { CLOSE, CUSHIONS, GLASS, LOCK, ROOM, SAFE, THINGS, buildingDoc, facadeDoc, litDoc, medalsDoc, pageDoc, roomDoc, safeDoc, safeDoorDoc, safeOnWallDoc, skyDoc, windowDoc } from './room.js';
 
 const VOICES = [0, -3, 2, 5, -5, 3, -2];
 // how the cats are found on arrival: where, how, with which face
@@ -73,8 +73,8 @@ export function createHouse(el, { cats: ids, wear = null, medals, now, found, on
   things.flower = place('flower', 321, 226, 3, { cls: 'flower' });
   things.pot = place('pot', 320, 256, 5);
   let bx = 15;
-  for (const b of ['bookRed', 'bookYellow', 'bookBlue', 'bookWhite']) { things[b] = place(b, bx + THINGS[b].w / 2, 244, 243); bx += THINGS[b].w + 1; }
-  things.cushion = place('cushion', 52, 428, 436);
+  for (const b of Object.keys(SPINES)) { things[b] = place(b, bx + THINGS[b].w / 2, 244, 243); bx += THINGS[b].w + 1; }
+  [things.cushion] = CUSHIONS.map(([x, y]) => place('cushion', x, y, 436));
   things.mug = place('mug', 278, 412, 412);
   things.spill = place('spill', 238, 520, 481, { cls: 'gone' });
   things.boxBack = place('boxBack', 64, 752, 745);
@@ -146,6 +146,36 @@ export function createHouse(el, { cats: ids, wear = null, medals, now, found, on
     });
     return wall;
   };
+
+  // ---- the small cupboard: on the wall, and close, made the first time too
+  let onWall = null;
+  house.opened = looks.includes('peces');
+  const hangSafe = () => {
+    const old = onWall;
+    const pic = onWall = stage.img('cupboard', world, safeOnWallDoc(house.opened), 32, 34.6, { over: 1.5, soon: !!old });
+    pic.style.zIndex = 5;
+    pic.ready.then(() => old?.remove());
+  };
+  hangSafe();
+  house.safe = null;
+  house.makeSafe = () => {
+    if (house.safe) return house.safe;
+    const box = house.safe = stage.make('safe');
+    const fill = `left:0;top:0;width:${SAFE.w}px;height:${SAFE.h}px`;
+    stage.img('', box, safeDoc(), SAFE.w, SAFE.h, { soon: true }).style.cssText = fill;
+    const door = stage.make('door', box);
+    stage.img('', door, safeDoorDoc(false), SAFE.w, SAFE.h, { soon: true }).style.cssText = fill;
+    box.wheels = LOCK.map((_, i) => {
+      const w = stage.make('wheel', door);
+      w.style.cssText = `left:${SAFE.x + i * SAFE.c + 5}px;top:${SAFE.y + 5}px;width:${SAFE.wheel - 10}px;height:${SAFE.tall - 10}px;line-height:${SAFE.tall - 10}px`;
+      const n = stage.make('', w, 'b');
+      n.textContent = '0';
+      return n;
+    });
+    box.classList.toggle('open', house.opened);
+    return box;
+  };
+  house.openSafe = () => { house.opened = true; house.safe.classList.add('open'); hangSafe(); };
 
   /** A secret was found. The house says nothing: there is one more drawing on the wall. */
   house.find = (id) => {

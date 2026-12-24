@@ -47,6 +47,7 @@ function detailsGroup(onName) {
   const looks = store.looks();
   const rows = [];
   if (choices(looks, 'board').length) rows.push(toggleRow('Colcha en el tablero', looks.board === 'colcha', (v) => store.wearLook('board', v ? 'colcha' : null), { icon: 'quilt' }));
+  if (choices(looks, 'party').length) rows.push(toggleRow('Pececitos al ganar', looks.party === 'peces', (v) => store.wearLook('party', v ? 'peces' : null), { icon: 'fish' }));
   const wear = choices(looks, 'wear');
   if (wear.length) {
     rows.push(h('div', { class: 'look-row' }, h('span', null, 'Tu michi lleva'),

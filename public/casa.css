@@ -37,13 +37,20 @@ html[data-theme='dark'] .casa-stage.sky-night .dim { opacity: 0.32; }
 .casa-stage .eyes { position: absolute; left: 0; top: 0; z-index: 2100; pointer-events: none; }
 .casa-stage .eyes svg { position: absolute; left: -50px; top: -20px; width: 100px; height: 40px; animation: casa-glint 5s linear infinite; animation-delay: inherit; }
 
-/* the frame and the page on the wall, and the building across the street: as they are, and close */
+/* the frame, the page and the cupboard on the wall, and the building across the street: as they are, and close */
 .casa-stage .frame { left: 76px; top: 270px; width: 92px; height: 66px; transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
 .casa-stage .frame.near { transform: translate(58px, 70px) scale(3.4); }
 .casa-stage .page { left: 291px; top: 287px; width: 32px; height: 33.5px; transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
 .casa-stage .page.near { transform: translate(-127px, 69px) scale(6.4); }
 .casa-stage .facade { position: absolute; left: 46px; top: 176px; opacity: 0; pointer-events: none; transform: translate(114px, -174px) scale(0.16); transition: transform 0.35s cubic-bezier(0.3, 1.1, 0.5, 1), opacity 0.2s; }
 .casa-stage .facade.near { opacity: 1; transform: none; }
+.casa-stage .cupboard { left: 176px; top: 288px; width: 32px; height: 34.6px; }
+.casa-stage .safe { position: absolute; left: 46px; top: 228px; width: 268px; height: 290px; opacity: 0; pointer-events: none; transform: translate(12px, -68px) scale(0.12); transition: transform 0.35s cubic-bezier(0.3, 1.1, 0.5, 1), opacity 0.2s; }
+.casa-stage .safe.near { opacity: 1; transform: none; }
+.casa-stage .door { position: absolute; inset: 0; transform-origin: 8px 50%; transform: perspective(900px) rotateY(0deg); transition: transform 0.55s cubic-bezier(0.4, 0, 0.3, 1); }
+.casa-stage .open .door { transform: perspective(900px) rotateY(-76deg); }
+.casa-stage .wheel { position: absolute; overflow: hidden; border-radius: 8px; text-align: center; font-size: 48px; font-weight: 700; color: #4a3a5c; }
+.casa-stage .wheel b { display: block; font-weight: inherit; }
 .casa-stage .pane { opacity: 0; transition: opacity 0.18s; }
 .casa-stage .pane.lit { opacity: 1; }
 .casa-stage .glow { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; z-index: 3001; pointer-events: none; opacity: 0; transition: opacity 0.25s; background: radial-gradient(closest-side, rgba(255, 214, 90, 0.75), rgba(255, 214, 90, 0)); mix-blend-mode: multiply; }
@@ -147,5 +154,5 @@ html[data-theme='dark'] .casa-stage.sky-night .dim { opacity: 0.32; }
 @media (prefers-reduced-motion: reduce) {
   .casa-stage *, .casa-stage .eyes svg { animation: none !important; }
   .casa-stage .zz b { opacity: 0.9; }
-  .casa-stage .head, .casa-stage .headbox, .casa-stage .leg, .casa-stage .flip, .casa-stage .frame, .casa-stage .page, .casa-stage .facade { transition: none; }
+  .casa-stage .head, .casa-stage .headbox, .casa-stage .leg, .casa-stage .flip, .casa-stage .frame, .casa-stage .page, .casa-stage .facade, .casa-stage .safe, .casa-stage .door { transition: none; }
 }

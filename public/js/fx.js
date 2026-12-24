@@ -4,10 +4,11 @@
 // opacity (the thump scales one cell, never anything bigger) so nothing big is ever re-rastered at a new scale.
 import { flags } from './flags.js';
 import { eased } from './perf.js';
+import { looks } from './storage.js';
 
 export const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-window.__michisFx = { lastBurst: 0 }; // debug/test hook: the size of the last win burst
+window.__michisFx = { lastBurst: 0, paper: 'conf' }; // debug/test hook: the size of the last win burst, and what its confetti was
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const COLORS = ['#FFC94A', '#F6AECB', '#7DD3C8', '#79BCEB', '#BCA7EE', '#F7B48E'];
@@ -17,7 +18,11 @@ function shape(kind) {
   if (SHAPES[kind]) return SHAPES[kind];
   const p = new Path2D();
   if (kind === 'heart') p.addPath(new Path2D('M12 20.5C5 15.5 3 12 3 8.6A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 9 1.6c0 3.4-2 6.9-9 11.9z'));
-  else {
+  else if (kind === 'fish') { // the eye is a hole: the other way round
+    p.addPath(new Path2D('M8 12C11 5.500 19 5 23 12C19 19 11 18.500 8 12L1.500 5.500C3 10 3 14 1.500 18.500Z'));
+    p.moveTo(20, 10.6);
+    p.arc(18.6, 10.6, 1.4, 0, Math.PI * 2, true);
+  } else {
     const e = (cx, cy, rx, ry, rot = 0) => { p.moveTo(cx + rx, cy); p.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); };
     e(12, 16.2, 5, 4.2); e(5.2, 11, 2.1, 2.8, -0.314); e(9.5, 6.6, 2.1, 2.9); e(14.5, 6.6, 2.1, 2.9); e(18.8, 11, 2.1, 2.8, 0.314);
   }
@@ -116,7 +121,7 @@ function frame(t) {
 
 const add = (delay, dur, draw) => { parts.push({ t0: now() + delay, dur, draw }); kick(); };
 
-/** Draws `kind` ('paw' | 'heart') centred at 0,0 in a `size` px box, in the current colour. */
+/** Draws `kind` ('paw' | 'heart' | 'fish') centred at 0,0 in a `size` px box, in the current colour. */
 function glyph(c, kind, size, color) {
   const k = size / 24;
   c.scale(k, k);
@@ -178,13 +183,14 @@ function fly(kind, color, size, w, h, x, y, dx, up, fall, rot, delay, dur) {
 /** Particle count multiplier: the flag, and half (eased tier) or `lowK` (the canvas had to drop to 1x) when the device struggles. */
 function scaleCount(lowK) { return flags.particles * (eased() ? 0.5 : lowRes ? lowK : 1); }
 
-/** Burst of paws, hearts and yarn-coloured confetti from a rect. */
+/** Burst of paws, hearts and yarn-coloured confetti from a rect; the confetti is small fish for who found them (looks.js). */
 export function burst(rect, count = 60) {
   if (reduced()) return;
   count = Math.round(count * scaleCount(0.65));
-  window.__michisFx.lastBurst = count;
+  const paper = looks().party === 'peces' ? 'fish' : 'conf';
+  Object.assign(window.__michisFx, { lastBurst: count, paper });
   for (let i = 0; i < count; i++) {
-    const kind = i % 5 === 0 ? 'paw' : i % 5 === 1 ? 'heart' : 'conf';
+    const kind = i % 5 === 0 ? 'paw' : i % 5 === 1 ? 'heart' : paper;
     fly(kind, COLORS[(Math.random() * COLORS.length) | 0], rand(18, 28), rand(7, 11), rand(11, 16),
       rect.left + rect.width * rand(0.15, 0.85), rect.top + rect.height * rand(0.45, 0.9),
       rand(-90, 90), rand(150, 340), rand(40, 140), rand(-260, 260), rand(0, 350), rand(1100, 1700));
