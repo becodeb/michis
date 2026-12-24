@@ -246,7 +246,7 @@ function installSymbolsFor(s) {
     + `<symbol id="cat-${s.id}-normal" viewBox="0 0 100 100">${base.cb}</symbol>`;
 }
 
-/** `room` is the colour of the cat's scene on home and of its card in the collection: a tile colour that sets its fur off. */
+/** `room` is the colour of the cat's scene on home and of its card in the collection: a soft colour that sets its fur off. */
 export const SKINS = [
   { id: 'naranja', name: 'Naranja', room: '#79BCEB', base: '#E8914B', alt: '#B05A28', ear: '#EDA796', eye: '#D9A33A' },
   { id: 'carbon', name: 'Carbón', room: '#F7B48E', base: '#38303A', alt: '#51454F', ear: '#8E6671', eye: '#E6C23E', light: true, dark: true },
@@ -433,9 +433,6 @@ export function iconEl(name, cls = '') {
   svg.appendChild(u);
   return svg;
 }
-
-// ---- tile palette: one distinct flat colour per region ----
-export const FABRICS = ['#EBC35A', '#F6AECB', '#79BCEB', '#A9D99A', '#BCA7EE', '#F7B48E', '#7DD3C8', '#EF8E8E', '#DCC7A8', '#D3E58A'];
 
 // Skin k (k >= 1) unlocks when chapter k is finished; skin 0 is free.
 export const CHAPTER_NAMES = ['Canasto', 'Sillón', 'Alféizar', 'Cajón de medias', 'Biblioteca', 'Lavadero', 'Tejado', 'Jardín', 'Cocina', 'La cama grande'];

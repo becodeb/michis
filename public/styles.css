@@ -33,7 +33,7 @@
   --hint-dim: rgba(70, 56, 100, 0.15); --hint-ring: #4a3a5c; --hint-under: rgba(255, 255, 255, 0.9);
   --tip-bg: #4a3a5c; --tip-fg: #ffffff;
   --silhouette: brightness(0) opacity(0.15);
-  --tile-keep: 100%; --tile-bg: #f1f4fb; --tile-crossed: 66%;
+  --tile-keep: 100%; --tile-bg: #f1f4fb;
   --edge: #d3d9ea; /* the side of a raised white key */
   --room-keep: 100%; --lamp: rgba(255, 255, 255, 0.3); --cushion: #fff8ea;
   --tile-tint: 100%; --tile-chip-ink: #4a3a5c; --tile-text: #4a3a5c;
@@ -54,7 +54,7 @@ html[data-theme='dark'] {
   --hint-dim: rgba(20, 17, 36, 0.66); --hint-ring: #fff; --hint-under: rgba(10, 8, 24, 0.6);
   --tip-bg: #f1ecf7; --tip-fg: #28253b;
   --silhouette: brightness(0) invert(1) opacity(0.12);
-  --tile-keep: 82%; --tile-bg: #1c1a2b; --tile-crossed: 50%; --edge: #221f33;
+  --tile-keep: 92%; --tile-bg: #1c1a2b; --edge: #221f33;
   --room-keep: 40%; --lamp: rgba(255, 255, 255, 0.07); --cushion: #4b4564;
   --tile-tint: 24%; --tile-chip-ink: #2b2440; --tile-text: #cfc7de;
   --ok-soft: #2b4a45; --hard: #ffc08a; --hard-soft: #523627; --rose: #ff8aa8; --red: #ff6f80;
@@ -266,7 +266,6 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .board { position: relative; display: grid; grid-template-columns: repeat(var(--n), var(--cell)); grid-auto-rows: var(--cell); gap: var(--gap, 4px); touch-action: none; user-select: none; -webkit-user-select: none; }
 .cell { position: relative; contain: layout style; background: color-mix(in srgb, var(--c) var(--tile-keep), var(--tile-bg)); border-radius: calc(var(--cell) * 0.14); }
 .cell .sh { position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; z-index: 3; } /* a sheen film: only exists while it plays */
-.cell.mk { background: color-mix(in srgb, var(--c) var(--tile-crossed), var(--card)); } /* a crossed tile steps back, so the open ones and the cats stand out */
 .cell.hx { box-shadow: inset 0 0 0 3px var(--hx); background: color-mix(in srgb, var(--red) 30%, color-mix(in srgb, var(--c) var(--tile-keep), var(--tile-bg))); }
 .cell .clash { position: absolute; inset: 0; border-radius: inherit; background: var(--red); opacity: 0; pointer-events: none; }
 

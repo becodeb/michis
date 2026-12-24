@@ -1,6 +1,7 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
 import { parseLevel, violations, relatedCells, clashCells, isMistake } from './rules.js';
-import { catEl, setExpr, warmFaces, FABRICS } from './art.js';
+import { catEl, setExpr, warmFaces } from './art.js';
+import { regionColours } from './palette.js';
 import { sfx, haptic, hapticPatterns } from './audio.js';
 import { UI_HAPTICS } from './haptic-sets.js';
 import { puff, burst, reduced, ring, sparkles, thump, flash, glow, lightCells, fadeLights } from './fx.js';
@@ -226,10 +227,7 @@ export class Board {
     board.style.setProperty('--n', n);
     board.setAttribute('role', 'grid');
     installStyles();
-    // one distinct flat colour per region, shuffled with a fixed per-level seed (stable across reloads)
-    const seed = [...raw.id].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
-    const order = FABRICS.map((_, i) => i).sort((x, y) => hash(x, seed) - hash(y, seed));
-    for (let k = 0; k < n; k++) board.style.setProperty(`--c${k}`, FABRICS[order[k]]);
+    regionColours(raw.id, reg, n).forEach((c, k) => board.style.setProperty(`--c${k}`, c)); // one per region, the same on every visit
     for (let i = 0; i < n * n; i++) {
       const k = reg[i];
       const cell = document.createElement('div');
@@ -319,7 +317,6 @@ export class Board {
     this.els[i] = null;
     this.catEls.delete(i);
     const crossed = now === STITCH || now === AUTO;
-    if (crossed !== (prev === STITCH || prev === AUTO)) cell.classList.toggle('mk', crossed); // a crossed tile steps back (styles.css)
     if (crossed) {
       const auto = now === AUTO;
       if (!animate || reduced() || this.fast) {
@@ -613,7 +610,6 @@ export class Board {
       cell.querySelectorAll('.st, .cat').forEach((el) => el.remove());
       this.catEls.delete(i);
       this.els[i] = null;
-      cell.classList.remove('mk');
       this.filled += (lt.orig !== EMPTY ? 1 : 0) - (this.marks[i] !== EMPTY ? 1 : 0);
       this.marks[i] = lt.orig;
       this.ver++;

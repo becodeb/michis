@@ -1,6 +1,7 @@
 // Gallery of the final cat art (gatos.html): all 10 skins on light and dark tiles, the four expressions, and sizes.
 // It only uses the game's own art module, so what you see here is exactly what ships.
-import { SKINS, FABRICS, EXPRESSIONS, catEl, setExpr, installSprites } from './art.js';
+import { FABRICS } from './palette.js';
+import { SKINS, EXPRESSIONS, catEl, setExpr, installSprites } from './art.js';
 
 installSprites();
 const STILL = new URLSearchParams(location.search).has('still');

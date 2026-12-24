@@ -59,5 +59,8 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 - Parent review 2026-12-24: every screen looked at in light and dark; check-telemetry passed 21/21 once and timed out twice waiting for the win with the Pi under load 15 (other projects), as the base commit also does. Not tried on a real phone.
 - 2026-12-24 deployed (owner: only the redesign for now): feat/mvp fast-forwarded to 4a23141 and pushed, Coolify deploy finished, build f63d19fd44. Before it, on an idle Pi: unit 115, smoke 28, features 86, hard 13, daily 11 green; check-telemetry 21/21 once and 20/21 once (effects tier lowered, the Pi has no GPU). Production: health 200, served files equal to the repo, smoke green.
 
+- 2026-12-24 owner feedback (dark, level 19): region colours too alike, and crossed tiles so dimmed that their colour got lost. Measured in OKLab: closest pair 5.7 open and 3.2 crossed in dark. R1's crossed-tile dimming was the mistake and is gone; the colour under a cross is information.
+- [x] R7 Colours that can be told apart (v1.12.1): crossed tiles keep the full colour; new palette (js/palette.js), closest pair 12.9 light / 12.2 dark / 8.2 with deuteranopia; each level picks, among 80 fixed shuffles, the one with the largest gap, above all between regions that touch (campaign: 12 or more). tools/palette.test.mjs keeps the floors. Unit 120, smoke, features, hard and cross-look green; levels 3, 19 and 213 looked at in both themes.
+
 ## Next step
-Owner plays it on the phone. The cat house stays as an idea, not approved for implementation.
+Owner plays it on the phone. The cat house was approved on 2026-12-24 as an Easter egg: see odd/tasks/cat-house.md.
