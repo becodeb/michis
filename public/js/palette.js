@@ -1,7 +1,8 @@
 // The colours of the regions. Which colour a tile has is part of the puzzle, so they are chosen to be told apart (open, crossed,
-// under a cat, in both themes and with the common colour blindness), not only to look nice together. tools/palette.test.mjs keeps the floor.
+// in both themes and with the common colour blindness), to stay away from every cat's fur and to be deep enough for the white crosses.
+// tools/palette.test.mjs keeps the floors.
 
-export const FABRICS = ['#F3C246', '#E79DD0', '#68BCF6', '#74CD90', '#8F85DA', '#E68E48', '#3BA3A7', '#D16773', '#D7CCC1', '#BDF29B'];
+export const FABRICS = ['#F5CB38', '#F99FDD', '#6DBBEB', '#62B896', '#8A85E5', '#F77F6F', '#3195A6', '#C9617F', '#C4BAA2', '#97DE78'];
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const linear = (hex) => [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));

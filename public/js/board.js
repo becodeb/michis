@@ -248,7 +248,7 @@ export class Board {
     const pad = 16; // card padding
     const size = Math.min(w, h, 540) - pad;
     this.cellPx = Math.max(24, Math.floor(size / (this.n + (this.n - 1) * 0.06)));
-    const inset = this.cellPx < 50 ? 0.05 : 0.09; // small tiles give more of themselves to the cat, and the tile colour still shows around it
+    const inset = this.cellPx < 50 ? 0.075 : 0.09; // small tiles give more of themselves to the cat, and the tile colour still shows around it
     this.catPx = Math.round(this.cellPx * (1 - 2 * inset));
     this.board.style.setProperty('--cat-inset', `${inset * 100}%`);
     setCell(this.cellPx);
