@@ -16,6 +16,7 @@ const defaults = () => ({
   player: null,
   friends: null, // cached { me, friends } for offline
   install: { last: 0, done: false }, // last time the install sheet opened; done once installed
+  casa: [], // ids of the secrets found in the cat house (js/casa/secrets.js); this phone only
   ahead: [], // ids of friends who were ahead of me at the last check (to spot a pass)
 });
 
@@ -27,6 +28,7 @@ try {
   data.streak = { ...defaults().streak, ...data.streak };
   data.install = { ...defaults().install, ...data.install };
   if (!Array.isArray(data.seen)) data.seen = [...new Set(['naranja', data.skin])];
+  if (!Array.isArray(data.casa)) data.casa = [];
 } catch {
   data = defaults();
   data.seen = ['naranja'];
@@ -156,6 +158,8 @@ export function markSeen(ids) {
   const add = ids.filter((id) => !data.seen.includes(id));
   if (add.length) { data.seen.push(...add); save(); }
 }
+export const casaFound = () => data.casa;
+export function addCasa(id) { if (!data.casa.includes(id)) { data.casa.push(id); save(); } }
 export function setPlayer(p) { data.player = p; save(); }
 export function setFriends(f) { data.friends = f; save(); }
 export function setAhead(ids) { data.ahead = ids; save(); }

@@ -40,6 +40,8 @@ export async function casaScreen() {
       cats: guests(unlockedSkins().map((s) => s.id), store.get().skin),
       medals: medals(),
       now: moment(new Date(), location.search),
+      found: store.casaFound(),
+      onFind: store.addCasa,
     });
     el.house = made.house; // for the checks
   });

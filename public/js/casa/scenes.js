@@ -34,6 +34,7 @@ export function scenes(house) {
       await c.bat(-78, 240); await roll(-out, 690, 1600);
       c.look(0); c.face('happy'); await sleep(1200); c.face('normal');
     }),
+    taza: () => (spots.table || things.mug.busy ? false : house.borrow(1, onFloor, ([c]) => house.pushMug(c))),
     pared: () => house.borrow(3, onFloor, async ([a, b, d]) => { // three cats looking at a wall. Nobody knows what they see
       house.focus = [226, 512];
       await a.walk(230, 490); await a.setPose('back'); await sleep(1500);

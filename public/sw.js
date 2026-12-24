@@ -21,7 +21,7 @@ const SHELL = [
     'js/screens/home.js', 'js/screens/game.js', 'js/screens/friends.js',
     'js/screens/settings.js', 'js/screens/collection.js',
     'js/sound-sets.js', 'js/haptic-sets.js', 'js/daily-rank.js', 'js/daily-rank-view.js', 'js/streak.js', 'js/crosses.js', 'js/palette.js', 'js/perf.js', 'js/telemetry.js', 'js/flags.js', 'js/bitmaps.js',
-    'casa.css', 'js/screens/casa.js', 'js/casa/house.js', 'js/casa/stage.js', 'js/casa/cat.js', 'js/casa/rig.js', 'js/casa/room.js', 'js/casa/scenes.js', 'js/casa/when.js', 'js/casa/guests.js',
+    'casa.css', 'js/screens/casa.js', 'js/casa/house.js', 'js/casa/stage.js', 'js/casa/cat.js', 'js/casa/rig.js', 'js/casa/room.js', 'js/casa/scenes.js', 'js/casa/touch.js', 'js/casa/secrets.js', 'js/casa/when.js', 'js/casa/guests.js',
     ...DEFAULT_SOUNDS.map((f) => 'sounds/' + f),
     'levels/index.json', 'levels/campaign.json', 'levels/daily.json',
     'levels/endless-0.json', 'levels/endless-1.json', 'levels/endless-2.json', 'levels/endless-3.json',

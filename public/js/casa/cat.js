@@ -205,6 +205,7 @@ export class Cat {
     this.petting = true;
     const still = this.waiting && !this.claimed; // nobody leaves in the middle of this
     if (still) this.claim();
+    this.house.find('mimos');
     const f = this.f;
     if (f === 'normal' || f === 'blink') this.face('happy');
     while (this.hold && this.pose !== 'walk') {
@@ -253,6 +254,7 @@ export class Cat {
   /** Deep in the night a touch does not wake it: it shows what it is dreaming of. */
   async dream() {
     const { svg, w, h } = THINGS.dream;
+    this.house.find('suenio');
     const b = this.st.img('float', this.root, svg, w * 2, h * 2, { soon: true });
     b.style.cssText = `width:${w * 2}px;height:${h * 2}px;left:64px;top:10px`;
     await b.ready;

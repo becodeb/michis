@@ -2,6 +2,8 @@
 import { Stage } from './stage.js';
 import { Cat, SPOT, depth } from './cat.js';
 import { director } from './scenes.js';
+import { secrets } from './touch.js';
+import { frameDoc } from './secrets.js';
 import { GLASS, ROOM, THINGS, medalsDoc, roomDoc, skyDoc, windowDoc } from './room.js';
 
 const VOICES = [0, -3, 2, 5, -5, 3, -2];
@@ -12,9 +14,10 @@ const FLOOR = { rug: [180, 640], near: [262, 722], left: [92, 588] };
 const CANVAS = { w: 360, h: 780 };
 
 /**
- * `el` is the box it fills, `cats` the ids of who is home (the chosen one first), `medals` the ones won, `now` a moment (when.js).
+ * `el` is the box it fills, `cats` the ids of who is home (the chosen one first), `medals` the ones won, `now` a moment (when.js),
+ * `found` the ids of the secrets known so far, and `onFind(id)` hears about each one, known or not.
  */
-export function createHouse(el, { cats: ids, medals, now }) {
+export function createHouse(el, { cats: ids, medals, now, found, onFind }) {
   const box = el.getBoundingClientRect();
   const scale = Math.min(box.width / CANVAS.w, box.height / CANVAS.h);
   const world = document.createElement('div');
@@ -27,6 +30,7 @@ export function createHouse(el, { cats: ids, medals, now }) {
   const things = {};
   const out = (box.width / scale - CANVAS.w) / 2 + 60; // how far to the side nothing is seen any more
   const house = { out, stage, world, cats, things, now, spots: {}, focus: null, hush: false };
+  const known = new Set(found);
 
   // ---- the room and its things. `x, y` is where a thing stands: the middle of its base
   const layer = (cls, svg, { x, y, w, h }, z, parent) => { const i = stage.img(cls, parent, svg, w, h); i.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}`; return i; };
@@ -83,6 +87,28 @@ export function createHouse(el, { cats: ids, medals, now }) {
     things.cake = place('cake', 230, 514, 505);
     things.flame = place('flame', 230, 480, 506, { cls: 'flicker' });
   }
+
+  // ---- the frame with the drawings
+  let frame = null;
+  let near = false;
+  const hangFrame = () => {
+    const old = frame;
+    const pic = stage.img('frame', world, frameDoc([...known]), 92, 66, { over: 2.4 }); // it is also seen from close
+    pic.style.zIndex = 5;
+    frame = pic;
+    return pic.ready.then(() => { old?.remove(); });
+  };
+  hangFrame();
+  house.showFrame = (on) => { near = on; frame.classList.toggle('near', on); frame.style.zIndex = on ? 3000 : 5; veil.classList.toggle('on', on); };
+  const veil = stage.make('veil');
+  veil.addEventListener('pointerdown', () => house.showFrame(false));
+  /** A secret was found. The house says nothing: there is one more drawing on the wall. */
+  house.find = (id) => {
+    onFind(id);
+    if (known.has(id)) return;
+    known.add(id);
+    hangFrame().then(() => { if (!near) stage.run(frame, [{ rotate: '0deg' }, { rotate: '-4deg' }, { rotate: '3deg' }, { rotate: '0deg' }], 700, 'ease-in-out'); });
+  };
 
   /** An invisible place to touch. */
   house.zone = (x, y, w, h, z, fn) => {
@@ -173,6 +199,7 @@ export function createHouse(el, { cats: ids, medals, now }) {
     });
     if (!stage.calm) director(house);
   };
+  secrets(house);
   begin();
 
   const onHide = () => stage.hold(document.hidden);
