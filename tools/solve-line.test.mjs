@@ -4,7 +4,7 @@ import { solveLine } from '../public/js/levels.js';
 import { isMistake } from '../public/js/rules.js';
 
 test('the win line tells hints and errors, in singular and plural', () => {
-  assert.equal(solveLine(0, 0), 'Sin pistas ni errores, bien ahí.');
+  assert.equal(solveLine(0, 0), 'Sin pistas ni errores.');
   assert.equal(solveLine(0, 1), 'Sin pistas, con un error.');
   assert.equal(solveLine(0, 3), 'Sin pistas, con 3 errores.');
   assert.equal(solveLine(1, 0), 'Con una pista, sin errores.');

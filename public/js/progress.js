@@ -33,9 +33,9 @@ export function nextTarget() {
 }
 
 /** Records a finished level (called once per solve) and reports everything the win sheet shows. */
-export function recordSolve(num, ms, hints) {
+export function recordSolve(num, ms, hints, errors = 0) {
   const before = solvedCount();
-  const { prev, advanced } = store.recordLevel(num, ms, hints);
+  const { prev, advanced } = store.recordLevel(num, ms, hints, errors);
   const out = { prev, advanced, newSkin: null, milestone: null };
   if (advanced) {
     SKIN_AT.forEach((t, i) => { if (i > 0 && t === num) out.newSkin = SKINS[i]; });

@@ -128,7 +128,8 @@ try {
   for (let r = 0; r < n; r++) { const i = r * n + level.solution[r]; await doubleTap(page, i); }
   await page.waitForSelector('.sheet h2', { timeout: 8000 });
   const title = await page.textContent('.sheet h2');
-  check('win sheet appears', /Resuelto/.test(title), title.trim());
+  const missed = Number(await page.textContent('.sheet .stat.errors b'));
+  check('win sheet appears; the cats misplaced before clearing still count, so it is no perfect win', /Resuelto/.test(title) && missed > 0 && (await page.locator('.sheet .crown-big').count()) === 0, `${title.trim()} ${missed}`);
   const buttons = await page.locator('.sheet .btn').allTextContents();
   check('win sheet offers next level and challenge', buttons.includes('Siguiente nivel') && buttons.includes('Retar a un amigo'), buttons.join(','));
   await page.screenshot({ path: 'shots/win.png' });

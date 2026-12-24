@@ -241,6 +241,17 @@ export const SKINS = [
   { id: 'carey', name: 'Carey', room: '#79BCEB', base: '#3A2F35', alt: '#D9822F', alt2: '#B8561C', ear: '#C98A8C', eye: '#E3A53A', light: true, dark: true },
   { id: 'miel', name: 'Miel', room: '#BCA7EE', base: '#E9B96B', alt: '#C8924A', ear: '#F1A58C', eye: DARK },
 ];
+/** The two paws of a cat that leans on an edge (the win sheet). */
+export function pawsEl(skinId) {
+  const c = PAL[skinId] || PAL.naranja;
+  const fill = { siames: c.dk, smoking: c.lt }[skinId] || c.fur;
+  const paw = (x) => `<rect x="${x}" y="4" width="30" height="24" rx="12" fill="${fill}" stroke="#fff" stroke-width="4"/><path d="M${x + 11} 19v6M${x + 19} 19v6" stroke="${c.dark && fill === c.fur ? '#8d8090' : darker(fill, 0.45)}" stroke-width="2" stroke-linecap="round"/>`;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 120 32');
+  svg.setAttribute('class', 'paws');
+  svg.innerHTML = paw(8) + paw(82);
+  return svg;
+}
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
 export const EXPRESSIONS = ['normal', 'blink', 'happy', 'worried'];
@@ -259,6 +270,7 @@ export const ICONS = {
   paw: '<g fill="currentColor"><ellipse cx="12" cy="16.2" rx="5" ry="4.2"/><ellipse cx="5.2" cy="11" rx="2.1" ry="2.8" transform="rotate(-18 5.2 11)"/><ellipse cx="9.5" cy="6.6" rx="2.1" ry="2.9"/><ellipse cx="14.5" cy="6.6" rx="2.1" ry="2.9"/><ellipse cx="18.8" cy="11" rx="2.1" ry="2.8" transform="rotate(18 18.8 11)"/></g>',
   friends: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5"/><circle cx="17" cy="10" r="2.5"/><path d="M16 14.2c2.6-.2 4.2 1.1 4.7 4"/></g>',
   share: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></g>',
+  miss: '<path d="M5 20.2C3.6 18.6 3 16.7 3 14.4V5.2L8 8.4a10.6 10.6 0 0 1 8 0l5-3.2v9.2c0 2.3-.6 4.2-2 5.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13.4l6 6M15 13.4l-6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   calendar: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3.4"/><path d="M8.5 3.5v4M15.5 3.5v4M8.8 14l2.3 2.2 4.2-4.4"/></g>',
   plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
 };

@@ -32,12 +32,12 @@ export function toast(msg) {
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 250); }, 2200);
 }
 
-/** Bottom sheet. Returns {el, close}. `content` is a node. */
-export function openSheet(content, { dismissible = true, onClose, cls = '' } = {}) {
+/** Bottom sheet. Returns {el, close}. `content` is a node; `peek` (optional) nodes for the space above it (a cat that comes up from behind). */
+export function openSheet(content, { dismissible = true, onClose, cls = '', peek = null } = {}) {
   haptic(UI_HAPTICS.sheet);
   const back = h('div', { class: 'sheet-back' });
   const sheet = h('div', { class: `sheet ${cls}`, role: 'dialog' }, h('div', { class: 'sheet-grip' }), content);
-  back.appendChild(sheet);
+  back.appendChild(peek ? h('div', { class: 'sheet-wrap' }, h('div', { class: 'peek', 'aria-hidden': 'true' }, ...peek), sheet) : sheet);
   document.body.appendChild(back);
   requestAnimationFrame(() => back.classList.add('in'));
   let closed = false;
@@ -48,7 +48,7 @@ export function openSheet(content, { dismissible = true, onClose, cls = '' } = {
     setTimeout(() => back.remove(), 260);
     onClose && onClose();
   };
-  if (dismissible) back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
+  if (dismissible) back.addEventListener('pointerdown', (e) => { if (!sheet.contains(e.target)) close(); });
   return { el: sheet, close };
 }
 

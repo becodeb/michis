@@ -172,8 +172,9 @@ try {
   await page.click('button[aria-label="Deshacer"]'); await page.waitForTimeout(400);
   await solve(played);
   await page.waitForSelector('.sheet .btn.primary', { timeout: 10000 }); await page.waitForTimeout(600);
-  const solvedLine = await page.textContent('.sheet .lead');
-  check('the win sheet counts the misplaced cats', solvedLine === 'Sin pistas, con 2 errores.', solvedLine);
+  const seen = await page.evaluate(() => { const q = (s) => document.querySelector(`.sheet .stat.${s}`); return { hints: q('hints').querySelector('b').textContent, good: q('hints').classList.contains('zero'), errors: q('errors').querySelector('b').textContent, bad: !q('errors').classList.contains('zero'), label: document.querySelector('.sheet .win-stats').getAttribute('aria-label'), title: document.querySelector('.sheet h2').textContent, crown: !!document.querySelector('.sheet .crown-big, .sheet .crown-line'), stored: JSON.parse(localStorage.getItem('michis.v1')).progress.best }; });
+  check('the win sheet shows 0 hints (as good news) and the 2 misplaced cats', seen.hints === '0' && seen.good && seen.errors === '2' && seen.bad && /Sin pistas, con 2 errores\.$/.test(seen.label), JSON.stringify(seen));
+  check('with errors there is no crown, neither shown nor stored', !seen.crown && /Resuelto/.test(seen.title) && seen.stored[playNum].errors === 2 && seen.stored[playNum].crown === false);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.click('.sheet .btn.primary');
   await page.waitForFunction((n) => location.hash === `#/play/${n}`, playNum + 1);
@@ -216,6 +217,8 @@ try {
   await page.waitForTimeout(900);
   check('win sheet counts the level up to 11', (await page.textContent('.sheet .lvl-count b')).trim() === '11');
   check('first solve of the day shows the streak line', /Racha: 1 día/.test(await page.textContent('.sheet .streak-line')));
+  const clean = await page.evaluate(() => ({ title: document.querySelector('.sheet h2').textContent, zeros: document.querySelectorAll('.sheet .stat.zero').length, line: (document.querySelector('.sheet .crown-line') || {}).textContent, best: Object.values(JSON.parse(localStorage.getItem('michis.v1')).progress.best).pop() }));
+  check('a win without hints or errors is perfect and gives a crown', /Perfecto/.test(clean.title) && clean.zeros === 2 && /corona/.test(clean.line || '') && clean.best.crown === true, JSON.stringify(clean));
   check('solving persists the next level', (await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')).progress.next)) === 11);
   await page.click('.sheet >> text=Volver'); await page.waitForSelector('.home'); await settled(page);
   check('home shows Nivel 11 after solving', (await page.textContent('.level-no b')).trim() === '11');

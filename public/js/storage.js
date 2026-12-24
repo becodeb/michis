@@ -49,11 +49,22 @@ export const nextLevel = () => data.progress.next;
 export const levelsDone = () => data.progress.next - 1;
 export const bestOf = (num) => data.progress.best[num] || null;
 
+// ---- crowns: a level or a daily solved without hints and without a misplaced cat ----
+export const isPerfect = (hints, errors) => !hints && !errors;
+/** Does a stored solve ({ ms, hints, errors?, crown? }) have its crown? Before errors were counted the sheet gave it for zero hints: those keep it. */
+export const hasCrown = (solve) => !!solve && (solve.crown === undefined ? solve.errors === undefined && solve.hints === 0 : solve.crown);
+export const countCrowns = (d) => [...Object.values(d.progress.best), ...Object.values(d.daily)].filter(hasCrown).length;
+export const crowns = () => countCrowns(data);
+/** The stored solve after a new one: the best time wins, and a crown can be gained on a replay but is never lost. */
+export function mergeSolve(prev, ms, hints, errors) {
+  const crown = hasCrown(prev) || isPerfect(hints, errors);
+  return prev && prev.ms <= ms ? { ...prev, crown } : { ms, hints, errors, crown };
+}
+
 /** Records a finished level. Only solving the current level advances `next`. */
-export function recordLevel(num, ms, hints) {
+export function recordLevel(num, ms, hints, errors = 0) {
   const prev = data.progress.best[num] || null;
-  const better = !prev || ms < prev.ms;
-  data.progress.best[num] = { ms: better ? ms : prev.ms, hints: better ? hints : Math.min(prev.hints, hints) };
+  data.progress.best[num] = mergeSolve(prev, ms, hints, errors);
   const advanced = num === data.progress.next;
   if (advanced) data.progress.next = num + 1;
   save();
@@ -151,8 +162,7 @@ export function setAhead(ids) { data.ahead = ids; save(); }
 export function setInstall(p) { data.install = { ...data.install, ...p }; save(); }
 export function setNudge(n) { data.nudge = n; save(); }
 
-export function recordDaily(date, ms, hints) {
-  const prev = data.daily[date];
-  data.daily[date] = prev && prev.ms <= ms ? prev : { ms, hints };
+export function recordDaily(date, ms, hints, errors = 0) {
+  data.daily[date] = mergeSolve(data.daily[date], ms, hints, errors);
   save();
 }

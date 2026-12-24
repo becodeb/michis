@@ -101,11 +101,11 @@ export function longDate(date) {
   return new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00Z`));
 }
 
-/** The win sheet's line about how the level was solved: the hints asked for and the cats misplaced. */
+/** How the level was solved, in words (the shared text, screen readers): the hints asked for and the cats misplaced. */
 export function solveLine(hints, errors) {
   const h = hints === 1 ? 'una pista' : `${hints} pistas`;
   const e = errors === 1 ? 'un error' : `${errors} errores`;
-  if (!hints) return errors ? `Sin pistas, con ${e}.` : 'Sin pistas ni errores, bien ahí.';
+  if (!hints) return errors ? `Sin pistas, con ${e}.` : 'Sin pistas ni errores.';
   return errors ? `Con ${h} y ${e}.` : `Con ${h}, sin errores.`;
 }
 

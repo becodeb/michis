@@ -148,6 +148,7 @@ export function homeScreen() {
   const el = h('main', { class: 'screen home', style: `--room:${room}` },
     h('div', { class: 'scene' }, wordmark(), nap),
     installPill(),
+    crownChip(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
     path, size,
     h('div', { class: 'home-actions' },
@@ -156,6 +157,12 @@ export function homeScreen() {
       h('div', { class: 'tiles' }, dailyBtn, friendsBtn)));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
   return { el, destroy() { dead = true; setBar(null); clearTimeout(t); clearTimeout(opening); clearTimeout(autoT); } };
+}
+
+/** How many crowns so far (a level without hints or errors is one); it opens the collection. Nothing until the first. */
+function crownChip() {
+  const k = store.crowns();
+  return k ? h('button', { class: 'crown-chip', type: 'button', 'aria-label': plural(k, 'corona', 'coronas'), onclick: () => { sfx.button(); go('#/collection'); } }, iconEl('crown'), h('b', null, k)) : null;
 }
 
 /**

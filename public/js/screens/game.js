@@ -2,7 +2,7 @@
 import { h, openSheet, btn, ask, share } from '../ui.js';
 import { Board } from '../board.js';
 import { HintView } from '../hint-view.js';
-import { catEl, iconEl } from '../art.js';
+import { catEl, iconEl, pawsEl, setSkin } from '../art.js';
 import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
 import * as api from '../api.js';
@@ -157,11 +157,11 @@ export function gameScreen(opts) {
     let posted = null; // the daily time on its way to the server (the friends block waits for it, never the sheet)
     if (daily) {
       const prev = store.get().daily[opts.date] || null;
-      store.recordDaily(opts.date, ms, hints);
+      store.recordDaily(opts.date, ms, hints, errors);
       if (store.get().player) posted = api.postDaily(opts.date, ms, hints).catch(() => {});
       res = { prev, advanced: false, newSkin: null, milestone: null, streak: store.touchStreak(todayStr()) };
     } else {
-      res = recordSolve(num, ms, hints);
+      res = recordSolve(num, ms, hints, errors);
     }
     api.syncProfile();
     await board.celebrate();
@@ -169,9 +169,12 @@ export function gameScreen(opts) {
   }
 
   function showWin({ ms, hints, errors, posted, prev, advanced, newSkin, milestone, streak }) {
-    const best = prev ? Math.min(prev.ms, ms) : ms;
-    const root = h('div', null,
-      h('h2', null, '¡Resuelto!', hints === 0 ? iconEl('crown', 'crown-big') : null));
+    const perfect = store.isPerfect(hints, errors);
+    const root = h('div', { class: 'win' },
+      h('h2', null, perfect ? '¡Perfecto!' : '¡Resuelto!', perfect ? iconEl('crown', 'crown-big') : null));
+    // the cat in use looks over the sheet
+    const me = catEl(store.get().skin, 'happy', '', { px: 112 });
+    let paws = pawsEl(store.get().skin);
     let count = null;
     if (!daily && advanced) {
       count = h('b', null, num);
@@ -179,13 +182,21 @@ export function gameScreen(opts) {
       setTimeout(() => { count.textContent = num + 1; count.classList.add('bump'); sfx.button(); }, 650);
     }
     if (!daily && level.hard) root.append(h('div', { class: 'hard-win' }, flameEl(), h('b', null, level.hard === 2 ? '¡Superaste un nivel muy difícil!' : '¡Superaste un nivel difícil!')));
-    if (milestone === 'tenth') root.append(h('div', { class: 'tenth' }, `¡Nivel ${num}!`));
+    // time, hints and errors at a glance: a zero is good news (green, with a check), more than that is just a number
+    const stat = (kind, value, label, icon) => h('div', { class: `stat ${kind}${icon && !value ? ' zero' : ''}` },
+      h('b', null, icon ? iconEl(icon) : null, h('span', null, value), icon && !value ? h('i', null, iconEl('check')) : null), h('small', null, label));
+    const record = prev && ms < prev.ms;
+    root.append(h('div', { class: 'win-stats', role: 'group', 'aria-label': `Tiempo ${fmtTime(ms)}. ${solveLine(hints, errors)}` },
+      stat('time', fmtTime(ms), record ? '¡Récord!' : 'Tiempo'),
+      prev && !record ? stat('best', fmtTime(prev.ms), 'Mejor') : null,
+      stat('hints', hints, hints === 1 ? 'Pista' : 'Pistas', 'hint'),
+      stat('errors', errors, errors === 1 ? 'Error' : 'Errores', 'miss')));
+    const extras = h('div', { class: 'extras' });
+    if (perfect && !store.hasCrown(prev)) { const k = store.crowns(); extras.append(h('div', { class: 'crown-line' }, iconEl('crown'), k === 1 ? '¡Tu primera corona!' : `¡${k} coronas!`)); }
+    if (streak && streak.extended) extras.append(h('div', { class: 'streak-line' }, flameEl('bump'), `Racha: ${streak.cur} ${streak.cur === 1 ? 'día' : 'días'}`));
+    if (milestone === 'tenth') extras.append(h('div', { class: 'tenth' }, `¡Nivel ${num}!`));
+    if (extras.childElementCount) root.append(extras);
     if (milestone === 'medal') root.append(h('div', { class: 'medal-card' }, medalEl(num), h('div', null, h('b', null, `Medalla: nivel ${num}`), h('span', null, 'Quedó guardada en tu colección'))));
-    root.append(
-      h('div', { class: 'win-stats' },
-        h('div', null, h('b', null, fmtTime(ms)), h('span', null, 'Tu tiempo')),
-        h('div', null, h('b', null, fmtTime(best)), h('span', null, best === ms && !(prev && prev.ms === ms) ? 'Récord' : 'Mejor tiempo'))),
-      h('p', { class: 'lead' }, solveLine(hints, errors)));
 
     if (challenge) {
       const they = challenge.de || 'Tu amigo';
@@ -193,9 +204,6 @@ export function gameScreen(opts) {
       const msg = ms < challenge.t ? `¡Le ganaste a ${they} por ${Math.max(1, Math.round(diff / 1000))} s!`
         : ms === challenge.t ? `Empate con ${they}.` : `${they} ganó esta vez por ${Math.max(1, Math.round(diff / 1000))} s.`;
       root.append(h('p', { class: 'who' }, msg));
-    }
-    if (streak && streak.extended) {
-      root.append(h('div', { class: 'streak-line' }, flameEl('bump'), h('b', null, `Racha: ${streak.cur} ${streak.cur === 1 ? 'día' : 'días'}`)));
     }
     if (newSkin) {
       const c = catEl(newSkin.id, 'happy', '', { px: 92 });
@@ -208,7 +216,7 @@ export function gameScreen(opts) {
       paint(store.get().skin === newSkin.id);
       use.addEventListener('click', () => {
         if (use.classList.contains('on')) return;
-        store.setSkin(newSkin.id); api.syncProfile(); sfx.cat(); haptic(hapticPatterns().cat); paint(true);
+        store.setSkin(newSkin.id); api.syncProfile(); sfx.cat(); haptic(hapticPatterns().cat); paint(true); setSkin(me, newSkin.id); const p = pawsEl(newSkin.id); paws.replaceWith(p); paws = p;
         c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop');
       });
       root.append(h('div', { class: 'unlock' }, c,
@@ -225,23 +233,25 @@ export function gameScreen(opts) {
     if (daily && store.get().player) attachDailyBlock(root, prev, posted);
 
     const actions = h('div', { class: 'actions' });
+    const side = h('div', { class: 'side' });
     if (daily) {
       actions.append(btn('Compartir resultado', 'primary', () => {
-        const text = `Michis · desafío del ${shortDate(opts.date)} · ${fmtTime(ms)} ${hints === 0 ? 'sin pistas' : `con ${hints} ${hints === 1 ? 'pista' : 'pistas'}`} 🐱 https://michis.becode.com.ar`;
+        const text = `Michis · desafío del ${shortDate(opts.date)} · ${fmtTime(ms)} ${errors ? solveLine(hints, errors).slice(0, -1).toLowerCase() : hints === 0 ? 'sin pistas' : `con ${hints} ${hints === 1 ? 'pista' : 'pistas'}`} 🐱 https://michis.becode.com.ar`;
         share({ title: 'Michis', text, url: 'https://michis.becode.com.ar' });
       }, 'share'));
     } else {
       const nextNum = advanced ? num + 1 : store.nextLevel();
       actions.append(btn(advanced ? 'Siguiente nivel' : `Jugar nivel ${nextNum}`, 'primary', () => { sheet.close(); go(`#/play/${nextNum}`, { replace: true }); }));
-      actions.append(btn('Retar a un amigo', 'rose', () => {
+      side.append(btn('Retar a un amigo', 'sec', () => {
         const de = store.get().player ? store.get().player.name : '';
         const url = `${location.origin}/?reto=${num}&t=${ms}${de ? `&de=${encodeURIComponent(de)}` : ''}`;
         share({ title: 'Michis', text: `Resolví el nivel ${num} en ${fmtTime(ms)}. ¿Me ganás?`, url });
       }, 'share'));
     }
-    actions.append(btn('Volver', 'ghost', () => { sheet.close(); back(); }));
+    side.append(btn('Volver', 'ghost', () => { sheet.close(); back(); }));
+    actions.append(side);
     root.append(actions);
-    const sheet = openSheet(root, { dismissible: false });
+    const sheet = openSheet(root, { dismissible: false, cls: 'win-sheet', peek: [h('div', { class: 'peeker' }, me), paws] });
     tele.winSheet();
     if (!daily && level.hard) burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, level.hard === 2 ? 110 : 70);
     if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);
