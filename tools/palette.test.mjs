@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SKINS } from '../public/js/art.js';
+import { NAME_COLOURS } from '../public/js/looks.js';
 import { FABRICS, difference, differenceDeutan, neighbours, regionColours } from '../public/js/palette.js';
 
 const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
@@ -27,6 +28,19 @@ test('no cat is the colour of a tile, and a white cross shows on all of them', (
 
 test('a crossed tile keeps the colour of its region', () => {
   assert.doesNotMatch(css, /\.cell\.mk\b|--tile-crossed/);
+});
+
+const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+test('every name colour reads on a card and on my own row, in both themes', () => {
+  const blocks = css.split('--name-rosa:').length - 1;
+  assert.equal(blocks, 2);
+  const value = (name) => [...css.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]);
+  for (const id of Object.keys(NAME_COLOURS)) {
+    const [light, dark] = value(`name-${id}`);
+    for (const [c, i] of [[light, 0], [dark, 1]]) for (const bg of ['card', 'hl']) assert.ok(contrast(c, value(bg)[i]) >= 4.5, `${id} on ${bg} ${i}: ${contrast(c, value(bg)[i]).toFixed(2)}`);
+  }
 });
 
 test('regions that touch', () => {

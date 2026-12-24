@@ -5,6 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { isNameColour } from './public/js/looks.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(ROOT, 'public'));
@@ -133,6 +134,7 @@ function streakOf(player, today) {
 
 const publicPlayer = (p, today) => ({
   id: p.id, name: p.name, catSkin: p.catSkin, levelsDone: p.levelsDone, streak: streakOf(p, today),
+  ...(isNameColour(p.nameColor) ? { nameColor: p.nameColor } : {}), // only for who chose one
 });
 
 // ---------- field telemetry ----------
@@ -323,6 +325,12 @@ function handleApi(method, url, body) {
         throw new HttpError(400, 'invalid catSkin');
       }
       p.catSkin = body.catSkin;
+    }
+    // the colour of the name: one of the list the app has, or null for none
+    if (body.nameColor !== undefined) {
+      if (body.nameColor === null) delete p.nameColor;
+      else if (isNameColour(body.nameColor)) p.nameColor = body.nameColor;
+      else throw new HttpError(400, 'invalid nameColor');
     }
     scheduleSave();
     return { ok: true };

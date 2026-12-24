@@ -250,6 +250,29 @@ test('friends: invite is private, adding is mutual, instant and idempotent', asy
   assert.equal((await call('GET', '/api/friends?token=nope')).status, 401);
 });
 
+test('name colour: from the list only, seen by friends, taken off with null, absent for whoever has none', async () => {
+  const s = await start(fs.mkdtempSync(path.join(tmp, 'nc-')));
+  const c = api(s);
+  const a = (await c('POST', '/api/players', { name: 'Ana' })).json;
+  const b = (await c('POST', '/api/players', { name: 'Beto' })).json;
+  const patch = (body) => c('PATCH', '/api/players/me', { token: a.token, ...body });
+  const seen = async () => (await c('GET', `/api/friends?token=${b.token}`)).json.friends[0];
+  await c('POST', '/api/friends', { token: b.token, invite: a.invite });
+  assert.equal('nameColor' in await seen(), false);
+  assert.equal((await patch({ nameColor: 'verde' })).status, 200);
+  assert.equal((await seen()).nameColor, 'verde');
+  const mine = (await c('GET', `/api/friends?token=${a.token}`)).json;
+  assert.equal(mine.me.nameColor, 'verde');
+  assert.equal('nameColor' in mine.friends[0], false);
+  for (const bad of ['red', '#ff0000', '', 'toString', '__proto__', 'verde ', 7, true, {}, ['verde']]) assert.equal((await patch({ nameColor: bad })).status, 400, JSON.stringify(bad));
+  assert.equal((await seen()).nameColor, 'verde');
+  assert.equal((await patch({ levelsDone: 3 })).status, 200); // an app without colours leaves it alone
+  assert.equal((await seen()).nameColor, 'verde');
+  assert.equal((await patch({ nameColor: null })).status, 200);
+  assert.equal('nameColor' in await seen(), false);
+  await stop(s);
+});
+
 test('friends: self-invite, unknown invite, bad token', async () => {
   assert.equal((await call('POST', '/api/friends', { token: ana.token, invite: ana.invite })).status, 400);
   assert.equal((await call('POST', '/api/friends', { token: ana.token, invite: 'ZZZZZZZZ' })).status, 404);

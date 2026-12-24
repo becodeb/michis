@@ -58,7 +58,7 @@ function syncDailies() {
 }
 
 let timer = null;
-/** Debounced push of levelsDone, catSkin, the day streak and recent daily times; failures wait for the next sync. */
+/** Debounced push of levelsDone, catSkin, the colour of the name (once there is a choice), the day streak and recent daily times; failures wait for the next sync. */
 export function syncProfile() {
   if (!token()) return;
   clearTimeout(timer);
@@ -71,6 +71,7 @@ export function syncProfile() {
       // a lapsed streak is reported as 0 so the server never sees a date outside its window
       if (age <= 1) { fields.streak = d.streak.cur; fields.streakDate = d.streak.last; } else { fields.streak = 0; fields.streakDate = today; }
     }
+    if (d.looks.found.includes('color')) fields.nameColor = d.looks.name;
     patchMe(fields).catch(() => {});
     syncDailies();
   }, 1500);

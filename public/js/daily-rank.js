@@ -10,10 +10,11 @@ export const mss = (ms) => { const s = Math.floor(ms / 1000); return `${Math.flo
  * over a stale server time (it falls back to the server's when this device has none). `friends` is the server list.
  */
 export function rankToday(me, friends, meDaily = null) {
+  const colour = (p) => (p.nameColor ? { nameColor: p.nameColor } : {});
   const list = [];
   const mine = meDaily || (me && me.daily) || null;
-  if (me && mine) list.push({ id: me.id, name: me.name, catSkin: me.catSkin, ms: mine.ms, hints: mine.hints || 0, isMe: true });
-  for (const f of friends || []) if (f && f.daily && f.daily.ms > 0) list.push({ id: f.id, name: f.name, catSkin: f.catSkin, ms: f.daily.ms, hints: f.daily.hints || 0, isMe: false });
+  if (me && mine) list.push({ id: me.id, name: me.name, catSkin: me.catSkin, ms: mine.ms, hints: mine.hints || 0, isMe: true, ...colour(me) });
+  for (const f of friends || []) if (f && f.daily && f.daily.ms > 0) list.push({ id: f.id, name: f.name, catSkin: f.catSkin, ms: f.daily.ms, hints: f.daily.hints || 0, isMe: false, ...colour(f) });
   list.sort((a, b) => a.ms - b.ms || a.hints - b.hints || (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0));
   let pos = 0;
   return list.map((r, i) => {

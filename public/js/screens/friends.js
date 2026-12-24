@@ -9,7 +9,7 @@ import { todayStr } from '../levels.js';
 import { sfx } from '../audio.js';
 import { go, back, pending } from '../nav.js';
 import { rankToday, cacheFor } from '../daily-rank.js';
-import { rankList, avatar } from '../daily-rank-view.js';
+import { rankList, avatar, nameEl } from '../daily-rank-view.js';
 
 const topbar = (title, backTo, sub) => h('header', { class: 'topbar' },
   h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => back(backTo) }, iconEl('back')),
@@ -121,7 +121,7 @@ export function friendsScreen() {
   function row(m, isMe) {
     const r = h('div', { class: `member${isMe ? ' me' : ''}` },
       avatar(m, 46, isMe),
-      h('div', { class: 'name' }, m.name + (isMe ? ' (vos)' : ''),
+      h('div', { class: 'name' }, nameEl(m, isMe),
         m.streak > 0 ? h('small', { class: 'streak-chip' }, flameEl(), m.streak === 1 ? '1 día seguido' : `${m.streak} días seguidos`) : null),
       h('div', { class: 'val' }, m.levelsDone, h('small', null, m.levelsDone === 1 ? 'nivel' : 'niveles')));
     if (!isMe) hold(r, () => removeSheet(m));
