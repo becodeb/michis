@@ -2,7 +2,7 @@
 import { h } from '../ui.js';
 import * as store from '../storage.js';
 import { iconEl } from '../art.js';
-import { unlockedSkins, isMedalLevel, solvedCount } from '../progress.js';
+import { unlockedSkins, isMedalLevel, bestDone } from '../progress.js';
 import { setBar } from '../theme.js';
 import { sfx } from '../audio.js';
 import { back } from '../nav.js';
@@ -20,11 +20,11 @@ const styled = () => new Promise((done, fail) => {
   document.head.append(link);
 });
 
-/** The medals won: the stored ones, or the ones the levels say for an old save. */
+/** The medals won: the stored ones, or the ones the levels say for an old save (the larger of the two modes' counts). */
 function medals() {
   const won = store.get().medals;
   if (won.length) return [...won].sort((a, b) => a - b);
-  return Array.from({ length: solvedCount() }, (_, i) => i + 1).filter(isMedalLevel);
+  return Array.from({ length: bestDone() }, (_, i) => i + 1).filter(isMedalLevel);
 }
 
 export async function casaScreen() {

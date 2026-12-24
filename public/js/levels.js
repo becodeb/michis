@@ -1,5 +1,5 @@
 // Level packs: the numbered sequence (campaign, then endless laps) and the daily challenge.
-import { locate, lapLevel } from './sequence.js';
+import { locate, locateCalm, lapLevel } from './sequence.js';
 
 export const DAILY_EPOCH = '2026-12-01';
 
@@ -8,6 +8,7 @@ const URLS = {
   campaign: new URL('../levels/campaign.json', import.meta.url),
   daily: new URL('../levels/daily.json', import.meta.url),
   chunk: (i) => new URL(`../levels/endless-${i}.json`, import.meta.url),
+  calm: new URL('../levels/calm.json', import.meta.url),
 };
 
 let counts = { campaign: 0, endless: 0, endlessChunk: 250 };
@@ -82,6 +83,26 @@ export function sizeHint(num) {
   const loc = locate(num, counts);
   if (loc.pack === 'campaign') return campaign[loc.index]?.n;
   return chunks.get(loc.chunk)?.[loc.index]?.n;
+}
+
+// ---- calm mode: its own pack, loaded the first time it is played (never by a player who keeps it off) ----
+let calmPack = null;
+
+/** The board of calm level `num`: the pack up to its last level, then its last stages again, turned or mirrored. Throws offline without the pack. */
+export async function calmLevel(num) {
+  if (!calmPack) {
+    calmPack = await loadPack(URLS.calm); // a failure is not kept: the next try asks again
+    if (!calmPack) throw new Error('calm pack unavailable');
+  }
+  const { index, lap } = locateCalm(num, calmPack.length);
+  return { ...lapLevel(calmPack[index], lap), num };
+}
+
+/** Board size of a calm level without loading the pack when it is not there yet (best effort). */
+export function calmSizeHint(num) {
+  if (!calmPack) return undefined;
+  const { index } = locateCalm(num, calmPack.length);
+  return calmPack[index]?.n;
 }
 
 // ---- daily ----

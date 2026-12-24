@@ -5,12 +5,13 @@ const KEY = 'michis.v1';
 
 const defaults = () => ({
   progress: { next: 1, best: {} },
+  calm: { next: 1 }, // the calm mode's own cursor: the normal progress, the ranking and the server never see it
   medals: [],
   unlocked: [],
   streak: { cur: 0, best: 0, last: null },
   nudge: null,
   boards: {},
-  settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto', music: false },
+  settings: { sound: true, haptics: true, autoX: false, showTimer: true, theme: 'auto', music: false, calm: false },
   skin: 'naranja',
   seen: null, // skin ids the player has already looked at (null = old save: start from the free cat + the one in use)
   daily: {},
@@ -28,6 +29,7 @@ try {
   data.settings = { ...defaults().settings, ...data.settings };
   data.progress = { ...defaults().progress, ...data.progress };
   data.streak = { ...defaults().streak, ...data.streak };
+  data.calm = { ...defaults().calm, ...data.calm };
   data.install = { ...defaults().install, ...data.install };
   if (!Array.isArray(data.seen)) data.seen = [...new Set(['naranja', data.skin])];
   if (!Array.isArray(data.casa)) data.casa = [];
@@ -53,6 +55,18 @@ export function setSetting(k, v) { data.settings[k] = v; save(); }
 export const nextLevel = () => data.progress.next;
 export const levelsDone = () => data.progress.next - 1;
 export const bestOf = (num) => data.progress.best[num] || null;
+
+// ---- calm mode: its own cursor, never sent anywhere (api.js, friends and the ranking only know the normal progress) ----
+export const calmOn = () => !!data.settings.calm;
+export const calmNext = () => data.calm.next;
+export const calmDone = () => data.calm.next - 1;
+/** Records a finished calm level. Only solving the current one advances the cursor. */
+export function recordCalm(num) {
+  const advanced = num === data.calm.next;
+  if (advanced) data.calm.next = num + 1;
+  save();
+  return { prev: null, advanced };
+}
 
 // ---- crowns: a level or a daily solved without hints and without a misplaced cat ----
 export const isPerfect = (hints, errors) => !hints && !errors;

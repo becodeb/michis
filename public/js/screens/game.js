@@ -9,6 +9,7 @@ import * as store from '../storage.js';
 import * as api from '../api.js';
 import { fmtTime, solveLine, longDate, shortDate, todayStr, boardSig, isEndless } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
+import { tipFor, isStuck } from '../calm.js';
 import { burst } from '../fx.js';
 import { sfx, haptic, hapticPatterns } from '../audio.js';
 import { UI_HAPTICS } from '../haptic-sets.js';
@@ -19,30 +20,32 @@ import { dailyBlock } from '../daily-rank-view.js';
 
 const SAVE_MS = 400;
 const STRIP_H = 36; // the cat strip over the board (styles.css)
+const NUDGE_MS = 25000; // calm mode: this long without a change on the board and the hint button calls for attention
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * opts: { level, mode: 'campaign' | 'daily', date?, challenge?: {t, de} }
+ * opts: { level, mode: 'campaign' | 'daily' | 'calm', date?, challenge?: {t, de} }
  */
 export function gameScreen(opts) {
   const { level, mode } = opts;
   const daily = mode === 'daily';
+  const calm = mode === 'calm'; // its own cursor, no clock, no crowns, no challenge
   const num = level.num;
-  const key = daily ? `d:${opts.date}` : `n:${num}`;
+  const key = daily ? `d:${opts.date}` : calm ? `t:${num}` : `n:${num}`;
   const challenge = opts.challenge || null;
   // a level already behind us (replayed from a challenge link) never moves progress
-  const alreadySolved = daily ? !!store.get().daily[opts.date] : num < store.nextLevel();
+  const alreadySolved = daily ? !!store.get().daily[opts.date] : num < (calm ? store.calmNext() : store.nextLevel());
 
   const teleLevel = tele.level({ num: daily ? 0 : num, mode, n: level.n });
   const title = daily ? 'Desafío del día' : `Nivel ${num}`;
   const sub = daily ? cap(longDate(opts.date)) : `Tablero ${level.n}×${level.n}`;
-  const timerEl = h('span', { class: 'timer' }, '0:00');
-  if (!store.settings().showTimer) timerEl.style.visibility = 'hidden';
+  const timerEl = calm ? h('span') : h('span', { class: 'timer' }, '0:00'); // calm mode shows no clock (the third column of the bar stays)
+  if (!calm && !store.settings().showTimer) timerEl.style.visibility = 'hidden';
   const strip = catStrip(level.n);
   const stage = h('div', { class: 'stage' }, strip.el);
 
   const undoBtn = tool('undo', 'Deshacer', () => { hintView.dismiss(); if (board.undo()) updateUi(); }, UI_HAPTICS.undo);
-  const hintBtn = tool('hint', 'Pista', () => { if (hintView.press()) hintBtn.blur(); }, UI_HAPTICS.hint);
+  const hintBtn = tool('hint', 'Pista', () => { nudgeOff(); if (hintView.press()) hintBtn.blur(); }, UI_HAPTICS.hint);
   const clearBtn = tool('trash', 'Borrar', () => {
     if (board.isEmpty) return;
     // Borrar starts the level over, clock included: the time saved and shown goes back to 0:00
@@ -65,6 +68,7 @@ export function gameScreen(opts) {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => { sfx.button(); back(); } }, iconEl('back')),
       h('div', { class: 'mid' }, h('h2', null, title, hardChip(level.hard)), h('p', { class: 'sub' }, sub)),
       timerEl),
+    tipFor(num) && calm ? h('p', { class: 'calm-tip' }, tipFor(num)) : null,
     stage, toolbar);
 
   // ---- board and state ----
@@ -77,8 +81,9 @@ export function gameScreen(opts) {
     skin: store.get().skin,
     settings: store.settings,
     quilt: store.looks().board === 'colcha',
-    onCorners: () => store.findLook('mono'), // home tells, never the board
-    onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
+    // calm mode: one tap per cat and the crosses always drawn; the corners trick belongs to the hard game
+    ...(calm ? { calm: true, settings: () => ({ ...store.settings(), autoX: true }) } : { onCorners: () => store.findLook('mono') }), // home tells, never the board
+    onChange: () => { hintView.notify(); save(); updateUi(); nudgeArm(); if (!finished && board.solved()) finish(); },
   });
   const hintView = new HintView(board, stage, { onShown: () => save(true) });
   // a saved game is only loaded for the board it was played on (endless boards were regenerated once; a changed board drops it)
@@ -109,6 +114,19 @@ export function gameScreen(opts) {
   }
   updateUi();
 
+  // Calm mode: the hint button asks for a tap after a while without a change, or at once when a colour, row or column has no room left.
+  // The board never says a cat is wrong; only this nudge and a hint do. It goes away on the next change or when the hint is pressed.
+  let nudgeT = 0;
+  function nudgeOff() { clearTimeout(nudgeT); nudgeT = 0; hintBtn.classList.remove('nudge-hint'); }
+  function nudgeArm() {
+    if (!calm) return;
+    nudgeOff();
+    if (finished || document.hidden) return;
+    if (isStuck(board.n, board.level.reg, board.marks)) hintBtn.classList.add('nudge-hint');
+    else nudgeT = setTimeout(() => hintBtn.classList.add('nudge-hint'), NUDGE_MS);
+  }
+  nudgeArm();
+
   // `elapsed` is brought up to date from the clock only when somebody needs it (the label, a save, the win), so a hidden timer
   // costs nothing; the label wakes once per displayed second, not four times a second.
   let away = document.hidden;
@@ -126,10 +144,11 @@ export function gameScreen(opts) {
     if (text !== shown) { shown = text; timerEl.textContent = text; }
     if (timerOn && !away && !finished) timer = setTimeout(tick, 1000 - (elapsed % 1000) + 20);
   };
-  const timerOn = store.settings().showTimer;
+  const timerOn = !calm && store.settings().showTimer;
   const onVis = () => {
-    if (document.hidden) { sync(); away = true; clearTimeout(timer); timer = 0; flush(); return; }
+    if (document.hidden) { sync(); away = true; clearTimeout(timer); timer = 0; nudgeOff(); flush(); return; }
     away = false;
+    nudgeArm(); // the wait starts over when the page comes back
     last = performance.now();
     if (timerOn && !timer) tick();
   };
@@ -153,6 +172,7 @@ export function gameScreen(opts) {
     clearTimeout(saveTimer);
     clearTimeout(timer);
     finished = true;
+    nudgeOff();
     hintView.dismiss();
     const ms = Math.max(1000, Math.round(elapsed));
     const { hints, errors } = board;
@@ -165,7 +185,7 @@ export function gameScreen(opts) {
       if (store.get().player) posted = api.postDaily(opts.date, ms, hints).catch(() => {});
       res = { prev, advanced: false, newSkin: null, milestone: null, streak: store.touchStreak(todayStr()) };
     } else {
-      res = recordSolve(num, ms, hints, errors);
+      res = recordSolve(num, ms, hints, errors, calm);
     }
     api.syncProfile();
     await board.celebrate();
@@ -173,9 +193,9 @@ export function gameScreen(opts) {
   }
 
   function showWin({ ms, hints, errors, posted, prev, advanced, newSkin, milestone, streak }) {
-    const perfect = store.isPerfect(hints, errors);
+    const perfect = !calm && store.isPerfect(hints, errors); // calm mode has no crowns
     const root = h('div', { class: 'win' },
-      h('h2', null, perfect ? '¡Perfecto!' : '¡Resuelto!', perfect ? iconEl('crown', 'crown-big') : null));
+      h('h2', null, calm ? '¡Muy bien!' : perfect ? '¡Perfecto!' : '¡Resuelto!', perfect ? iconEl('crown', 'crown-big') : null));
     // the cat in use looks over the sheet
     const me = dress(catEl(store.get().skin, 'happy', '', { px: 112 }), wear);
     let paws = pawsEl(store.get().skin);
@@ -185,16 +205,18 @@ export function gameScreen(opts) {
       root.append(h('div', { class: 'lvl-count' }, h('span', null, 'Nivel'), count));
       setTimeout(() => { count.textContent = num + 1; count.classList.add('bump'); sfx.button(); }, 650);
     }
-    if (!daily && level.hard) root.append(h('div', { class: 'hard-win' }, flameEl(), h('b', null, level.hard === 2 ? '¡Superaste un nivel muy difícil!' : '¡Superaste un nivel difícil!')));
+    if (!daily && !calm && level.hard) root.append(h('div', { class: 'hard-win' }, flameEl(), h('b', null, level.hard === 2 ? '¡Superaste un nivel muy difícil!' : '¡Superaste un nivel difícil!')));
     // time, hints and errors at a glance: a zero is good news (green, with a check), more than that is just a number
     const stat = (kind, value, label, icon) => h('div', { class: `stat ${kind}${icon && !value ? ' zero' : ''}` },
       h('b', null, icon ? iconEl(icon) : null, h('span', null, value), icon && !value ? h('i', null, iconEl('check')) : null), h('small', null, label));
     const record = prev && ms < prev.ms;
-    root.append(h('div', { class: 'win-stats', role: 'group', 'aria-label': `Tiempo ${fmtTime(ms)}. ${solveLine(hints, errors)}` },
-      stat('time', fmtTime(ms), record ? '¡Récord!' : 'Tiempo'),
-      prev && !record ? stat('best', fmtTime(prev.ms), 'Mejor') : null,
-      stat('hints', hints, hints === 1 ? 'Pista' : 'Pistas', 'hint'),
-      stat('errors', errors, errors === 1 ? 'Error' : 'Errores', 'miss')));
+    if (!calm) {
+      root.append(h('div', { class: 'win-stats', role: 'group', 'aria-label': `Tiempo ${fmtTime(ms)}. ${solveLine(hints, errors)}` },
+        stat('time', fmtTime(ms), record ? '¡Récord!' : 'Tiempo'),
+        prev && !record ? stat('best', fmtTime(prev.ms), 'Mejor') : null,
+        stat('hints', hints, hints === 1 ? 'Pista' : 'Pistas', 'hint'),
+        stat('errors', errors, errors === 1 ? 'Error' : 'Errores', 'miss')));
+    }
     const extras = h('div', { class: 'extras' });
     if (perfect && !store.hasCrown(prev)) { const k = store.crowns(); extras.append(h('div', { class: 'crown-line' }, iconEl('crown'), k === 1 ? '¡Tu primera corona!' : `¡${k} coronas!`)); }
     if (streak && streak.extended) extras.append(h('div', { class: 'streak-line' }, flameEl('bump'), `Racha: ${streak.cur} ${streak.cur === 1 ? 'día' : 'días'}`));
@@ -244,20 +266,22 @@ export function gameScreen(opts) {
         share({ title: 'Michis', text, url: 'https://michis.becode.com.ar' });
       }, 'share'));
     } else {
-      const nextNum = advanced ? num + 1 : store.nextLevel();
-      actions.append(btn(advanced ? 'Siguiente nivel' : `Jugar nivel ${nextNum}`, 'primary', () => { sheet.close(); go(`#/play/${nextNum}`, { replace: true }); }));
-      side.append(btn('Retar a un amigo', 'sec', () => {
-        const de = store.get().player ? store.get().player.name : '';
-        const url = `${location.origin}/?reto=${num}&t=${ms}${de ? `&de=${encodeURIComponent(de)}` : ''}`;
-        share({ title: 'Michis', text: `Resolví el nivel ${num} en ${fmtTime(ms)}. ¿Me ganás?`, url });
-      }, 'share'));
+      const nextNum = advanced ? num + 1 : calm ? store.calmNext() : store.nextLevel();
+      actions.append(btn(advanced ? 'Siguiente nivel' : `Jugar nivel ${nextNum}`, 'primary', () => { sheet.close(); go(`#/${calm ? 'calm' : 'play'}/${nextNum}`, { replace: true }); }));
+      if (!calm) {
+        side.append(btn('Retar a un amigo', 'sec', () => {
+          const de = store.get().player ? store.get().player.name : '';
+          const url = `${location.origin}/?reto=${num}&t=${ms}${de ? `&de=${encodeURIComponent(de)}` : ''}`;
+          share({ title: 'Michis', text: `Resolví el nivel ${num} en ${fmtTime(ms)}. ¿Me ganás?`, url });
+        }, 'share'));
+      }
     }
     side.append(btn('Volver', 'ghost', () => { sheet.close(); back(); }));
     actions.append(side);
     root.append(actions);
     const sheet = openSheet(root, { dismissible: false, cls: 'win-sheet', peek: [h('div', { class: `peeker${wear && WEAR[wear].chin ? ' tall' : ''}` }, me), paws] });
     tele.winSheet();
-    if (!daily && level.hard) burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, level.hard === 2 ? 110 : 70);
+    if (!daily && !calm && level.hard) burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, level.hard === 2 ? 110 : 70);
     if (milestone === 'medal') burst({ left: 0, top: innerHeight * 0.35, width: innerWidth, height: innerHeight * 0.4 }, 140);
   }
 
@@ -298,6 +322,7 @@ export function gameScreen(opts) {
     el,
     destroy() {
       clearTimeout(timer);
+      clearTimeout(nudgeT);
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', flush);

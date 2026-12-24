@@ -43,6 +43,17 @@ export function locate(num, counts) {
   return { pack: 'endless', chunk: Math.floor(within / counts.endlessChunk), index: within % counts.endlessChunk, lap: Math.floor(k / e) };
 }
 
+/**
+ * Where calm level `num` lives in a pack of `count` boards: the first `count` are the pack itself, after that the last stages
+ * (from board index `from` on) repeat forever, each lap through its own symmetry. Returns { index, lap } (lap 0 = as stored).
+ */
+export function locateCalm(num, count, from = 170) {
+  if (num <= count) return { index: num - 1, lap: 0 };
+  const k = num - count - 1;
+  const span = count - from;
+  return { index: from + (k % span), lap: Math.floor(k / span) + 1 };
+}
+
 /** Applies the lap symmetry and gives the lap its own id (and therefore its own colours). */
 export function lapLevel(base, lap) {
   if (lap < 1) return base;

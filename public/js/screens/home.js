@@ -7,7 +7,7 @@ import { catEl, setExpr, iconEl, skinById, mix } from '../art.js';
 import { dress } from '../wear.js';
 import { wordmark, lap, teller } from '../home-toys.js';
 import { flameEl, medalEl } from '../badges.js';
-import { todayStr, levelByNumber, sizeHint, fmtTime } from '../levels.js';
+import { todayStr, levelByNumber, calmLevel, sizeHint, calmSizeHint, fmtTime } from '../levels.js';
 import { setBar } from '../theme.js';
 import { nextTarget, unseenSkins } from '../progress.js';
 import { sfx } from '../audio.js';
@@ -23,7 +23,8 @@ const PATH = 5; // levels come in blocks of five; from the endless ones on, the 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function homeScreen() {
-  const num = store.nextLevel();
+  const calm = store.calmOn(); // calm mode: its own level, and no daily challenge or friends (both are for the hard game)
+  const num = calm ? store.calmNext() : store.nextLevel();
   const today = todayStr();
   const doneToday = !!store.get().daily[today];
   const streak = store.streakNow(today);
@@ -61,7 +62,7 @@ export function homeScreen() {
   const flap = catFlap();
 
   const size = h('p', { class: 'board-hint' }, ' ');
-  const setSize = () => { const n = sizeHint(num); size.textContent = n ? `Tablero ${n}×${n}` : ' '; };
+  const setSize = () => { const n = calm ? calmSizeHint(num) : sizeHint(num); size.textContent = n ? `Tablero ${n}×${n}` : ' '; };
   setSize();
 
   // the path: the block of five levels the current one belongs to
@@ -75,7 +76,7 @@ export function homeScreen() {
   // which ones are hard: the packs may not be there (offline), then the path simply does not tell
   steps.forEach((n, k) => {
     if (n < num) return;
-    levelByNumber(n).then((lv) => {
+    (calm ? calmLevel(n) : levelByNumber(n)).then((lv) => {
       if (dead) return;
       if (n === num) size.textContent = `Tablero ${lv.n}×${lv.n}`;
       if (!lv.hard) return;
@@ -105,50 +106,55 @@ export function homeScreen() {
       h('span', null, `${target.kind === 'skin' ? 'Próximo michi' : 'Próxima medalla'} en ${plural(target.remaining, 'nivel', 'niveles')}`),
       h('span', { class: 'meter' }, h('i', { style: `width:${Math.max(4, Math.round(target.ratio * 100))}%` }))));
 
-  const nudge = h('span', { class: 'nudge', hidden: true });
-  const friendsBtn = h('button', { class: 'btn tile friends', type: 'button', onclick: () => { sfx.button(); go('#/friends'); } },
-    h('span', { class: 'tile-ic' }, iconEl('friends')), h('b', null, 'Amigos'), h('span', { class: 'tile-sub' }, store.get().player ? 'Mirá cómo van' : 'Jugá contra ellos'), nudge);
-  const showNudge = (n) => {
-    if (!n || dead) return;
-    nudge.textContent = n.text;
-    friendsBtn.classList.toggle('win', !!n.passed);
-    friendsBtn.classList.add('has-line');
-    nudge.hidden = false;
-    if (n.passed) burst(friendsBtn.getBoundingClientRect(), 24);
-  };
-  showNudge(store.get().nudge);
+  /** The daily challenge and friends tiles: only in the normal game. */
+  function makeTiles() {
+    const nudge = h('span', { class: 'nudge', hidden: true });
+    const friendsBtn = h('button', { class: 'btn tile friends', type: 'button', onclick: () => { sfx.button(); go('#/friends'); } },
+      h('span', { class: 'tile-ic' }, iconEl('friends')), h('b', null, 'Amigos'), h('span', { class: 'tile-sub' }, store.get().player ? 'Mirá cómo van' : 'Jugá contra ellos'), nudge);
+    const showNudge = (n) => {
+      if (!n || dead) return;
+      nudge.textContent = n.text;
+      friendsBtn.classList.toggle('win', !!n.passed);
+      friendsBtn.classList.add('has-line');
+      nudge.hidden = false;
+      if (n.passed) burst(friendsBtn.getBoundingClientRect(), 24);
+    };
+    showNudge(store.get().nudge);
 
-  // the second line of the daily button comes from the cached friends at once; the fetch the nudge already makes updates it in place
-  const dailyLine = h('span', { class: 'daily-line', hidden: true });
-  const paintDaily = () => {
-    const d = store.get();
-    const c = d.player ? cacheFor(d.friends, today) : null;
-    const me = d.player ? { id: d.player.id, name: d.player.name, catSkin: d.skin, daily: null } : null;
-    const line = c && c.friends.length ? homeLine(rankToday(me, c.friends, d.daily[today])) : null;
-    dailyLine.hidden = !line;
-    dailyLine.textContent = line ? line.text : '';
-    dailyLine.classList.toggle('invite', !!(line && line.invite));
-    dailyBtn.classList.toggle('has-line', !!line);
-    dailyBtn.classList.toggle('has-invite', !!(line && line.invite));
-  };
-  computeNudge().then((n) => { showNudge(n); if (!dead) paintDaily(); }).catch(() => {});
+    // the second line of the daily button comes from the cached friends at once; the fetch the nudge already makes updates it in place
+    const dailyLine = h('span', { class: 'daily-line', hidden: true });
+    const paintDaily = () => {
+      const d = store.get();
+      const c = d.player ? cacheFor(d.friends, today) : null;
+      const me = d.player ? { id: d.player.id, name: d.player.name, catSkin: d.skin, daily: null } : null;
+      const line = c && c.friends.length ? homeLine(rankToday(me, c.friends, d.daily[today])) : null;
+      dailyLine.hidden = !line;
+      dailyLine.textContent = line ? line.text : '';
+      dailyLine.classList.toggle('invite', !!(line && line.invite));
+      dailyBtn.classList.toggle('has-line', !!line);
+      dailyBtn.classList.toggle('has-invite', !!(line && line.invite));
+    };
+    computeNudge().then((n) => { showNudge(n); if (!dead) paintDaily(); }).catch(() => {});
 
-  const myTime = store.get().daily[today];
-  const dailyBtn = h('button', { class: 'btn tile daily', type: 'button', onclick: () => { sfx.button(); go('#/daily'); } },
-    h('span', { class: 'tile-ic' }, iconEl(doneToday ? 'check' : 'calendar')), h('b', null, 'Desafío del día'),
-    h('span', { class: 'tile-sub' }, doneToday ? `Listo en ${fmtTime(myTime.ms)}` : 'El mismo para todos'), dailyLine);
+    const myTime = store.get().daily[today];
+    const dailyBtn = h('button', { class: 'btn tile daily', type: 'button', onclick: () => { sfx.button(); go('#/daily'); } },
+      h('span', { class: 'tile-ic' }, iconEl(doneToday ? 'check' : 'calendar')), h('b', null, 'Desafío del día'),
+      h('span', { class: 'tile-sub' }, doneToday ? `Listo en ${fmtTime(myTime.ms)}` : 'El mismo para todos'), dailyLine);
 
-  paintDaily();
+    paintDaily();
+    return h('div', { class: 'tiles' }, dailyBtn, friendsBtn);
+  }
+
   const el = h('main', { class: 'screen home', style: `--room:${room}` },
     h('div', { class: 'scene' }, name.el, flap, nap),
     installPill(),
-    crownChip(),
+    calm ? null : crownChip(),
     h('button', { class: 'icon-btn gear', type: 'button', 'aria-label': 'Ajustes', onclick: () => { sfx.button(); openSettings(); } }, iconEl('gear')),
     path, size,
     h('div', { class: 'home-actions' },
       h('div', { class: 'goals' }, streakRow, bar),
-      btn(`Jugar nivel ${num}`, 'primary', () => go(`#/play/${num}`)),
-      h('div', { class: 'tiles' }, dailyBtn, friendsBtn)));
+      btn(`Jugar nivel ${num}`, 'primary', () => go(`#/${calm ? 'calm' : 'play'}/${num}`)),
+      calm ? null : makeTiles()));
   const autoT = setTimeout(maybeAutoOpen, 700); // after the win sheet has gone, never on top of another sheet
   news.tell(1000);
   return { el, destroy() { dead = true; undress(); setBar(null); news.stop(); letGo(); name.stop(); clearTimeout(opening); clearTimeout(autoT); } };

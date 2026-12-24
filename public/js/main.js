@@ -3,7 +3,7 @@ import { installSprites } from './art.js';
 import { initTheme } from './theme.js';
 import { startIdleLife, warmCrosses } from './board.js';
 import * as store from './storage.js';
-import { loadLevels, levelByNumber, dailyLevel, todayStr, fmtTime, campaignCount } from './levels.js';
+import { loadLevels, levelByNumber, calmLevel, dailyLevel, todayStr, fmtTime, campaignCount } from './levels.js';
 import { setEnabled, setMusic, unlock, warmup, soundsSettled } from './audio.js';
 import { h, openSheet, btn } from './ui.js';
 import { go, pending } from './nav.js';
@@ -23,7 +23,18 @@ let current = null;
 setEnabled(store.settings().sound);
 setMusic(store.settings().music);
 initTheme();
-store.subscribe((d) => { setEnabled(d.settings.sound); setMusic(d.settings.music); });
+// calm mode: a class on the page for its bigger text, and a home that is rebuilt (under the open settings sheet) when it flips
+let calmWas = store.calmOn();
+document.documentElement.classList.toggle('calm', calmWas);
+store.subscribe((d) => {
+  setEnabled(d.settings.sound);
+  setMusic(d.settings.music);
+  const calm = !!d.settings.calm;
+  document.documentElement.classList.toggle('calm', calm);
+  if (calm === calmWas) return; // any other save leaves the screen alone
+  calmWas = calm;
+  if (current && current.el.classList.contains('home')) render();
+});
 
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { once: false, passive: true });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
@@ -39,6 +50,15 @@ async function route() {
       if (!(num >= 1) || (!ch && num > store.nextLevel())) { history.replaceState(history.state, '', '#/home'); return homeScreen(); }
       const level = await levelByNumber(num);
       return gameScreen({ level, mode: 'campaign', challenge: ch });
+    }
+    case 'calm': {
+      const num = parseInt(arg, 10);
+      // like 'play': only the current calm level (or one behind it), and only while the mode is on
+      const home = () => { history.replaceState(history.state, '', '#/home'); return homeScreen(); };
+      if (!store.calmOn() || !(num >= 1) || num > store.calmNext()) return home();
+      let level;
+      try { level = await calmLevel(num); } catch (e) { console.error(e); return home(); } // offline without the pack: nothing happened here
+      return gameScreen({ level, mode: 'calm' });
     }
     case 'daily': return gameScreen({ level: dailyLevel(), mode: 'daily', date: todayStr() });
     case 'friends': return friendsScreen();

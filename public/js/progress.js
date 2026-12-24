@@ -13,8 +13,11 @@ export const isMedalLevel = (n) => MEDALS.includes(n) || (n > 1000 && n % 500 ==
 export const isTenth = (n) => n % 10 === 0;
 export const nextMedalAfter = (done) => MEDALS.find((m) => m > done) || (Math.floor(done / 500) + 1) * 500;
 
-export const solvedCount = () => store.levelsDone();
-export const skinUnlocked = (i) => i === 0 || store.get().unlocked.includes(i) || solvedCount() >= SKIN_AT[i];
+/** What the bars and the collection count from: the levels of the mode being played (the two modes keep their own cursor). */
+export const solvedCount = () => (store.calmOn() ? store.calmDone() : store.levelsDone());
+/** The most levels either mode has solved: cats and medals are earned in one and kept in the other. */
+export const bestDone = () => Math.max(store.levelsDone(), store.calmDone());
+export const skinUnlocked = (i) => i === 0 || store.get().unlocked.includes(i) || bestDone() >= SKIN_AT[i];
 export const unlockedSkins = () => SKINS.filter((_, i) => skinUnlocked(i));
 
 /** Unlocked cats the player has not looked at yet (the "Nuevo" marks). */
@@ -27,21 +30,24 @@ export function nextTarget() {
   if (k > 0) {
     const i = SKIN_ORDER[k];
     const from = SKIN_AT[SKIN_ORDER[k - 1]];
-    return { kind: 'skin', skin: SKINS[i], remaining: SKIN_AT[i] - done, ratio: Math.max(0, (done - from) / (SKIN_AT[i] - from)) };
+    // a cat the other mode already woke is skipped above, and this one is still asleep in both, so at least one level is missing
+    return { kind: 'skin', skin: SKINS[i], remaining: Math.max(1, SKIN_AT[i] - done), ratio: Math.min(1, Math.max(0, (done - from) / (SKIN_AT[i] - from))) };
   }
   const to = nextMedalAfter(done);
   const from = to > 1000 ? to - 500 : [0, ...MEDALS].filter((m) => m <= done).pop();
-  return { kind: 'medal', medal: to, remaining: to - done, ratio: (done - from) / (to - from) };
+  return { kind: 'medal', medal: to, remaining: to - done, ratio: Math.min(1, Math.max(0, (done - from) / (to - from))) };
 }
 
 /** Records a finished level (called once per solve) and reports everything the win sheet shows. */
-export function recordSolve(num, ms, hints, errors = 0) {
-  const before = solvedCount();
-  const { prev, advanced } = store.recordLevel(num, ms, hints, errors);
+export function recordSolve(num, ms, hints, errors = 0, calm = false) {
+  const before = calm ? store.calmDone() : store.levelsDone();
+  const other = calm ? store.levelsDone() : store.calmDone();
+  const { prev, advanced } = calm ? store.recordCalm(num) : store.recordLevel(num, ms, hints, errors);
   const out = { prev, advanced, newSkin: null, milestone: null };
   if (advanced) {
-    SKIN_AT.forEach((t, i) => { if (i > 0 && t === num) out.newSkin = SKINS[i]; });
-    if (isMedalLevel(num)) { store.addMedal(num); out.milestone = 'medal'; } else if (isTenth(num)) out.milestone = 'tenth';
+    // a cat or a medal the other mode already gave is not news again
+    SKIN_AT.forEach((t, i) => { if (i > 0 && t === num && other < t) out.newSkin = SKINS[i]; });
+    if (isMedalLevel(num) && !store.get().medals.includes(num)) { store.addMedal(num); out.milestone = 'medal'; } else if (isTenth(num)) out.milestone = 'tenth';
   }
   out.streak = store.touchStreak(todayStr());
   out.before = before;

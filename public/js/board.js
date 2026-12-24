@@ -13,6 +13,7 @@ import { lite, watchFrames } from './perf.js';
 import { mark } from './telemetry.js';
 import { flags } from './flags.js';
 import { pic, refresh } from './bitmaps.js';
+import { freedBy } from './calm.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const EMPTY = 0;
@@ -444,7 +445,8 @@ export class Board {
     if (this.locked) return false;
     this.begin();
     this.step.aided = true;
-    const autoX = this.opts.settings && this.opts.settings().autoX;
+    const calm = !!this.opts.calm;
+    const autoX = calm || (this.opts.settings && this.opts.settings().autoX); // calm mode always draws the crosses itself
     this.fast = targets.length > 3;
     let cat = -1;
     for (const { i, mark } of targets) {
@@ -454,7 +456,8 @@ export class Board {
         if (autoX) for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
       } else if (mark === 'x') {
         if (this.marks[i] === EMPTY) this.put(i, STITCH);
-      } else this.put(i, EMPTY);
+      } else if (calm && this.marks[i] === CAT) this.takeCat(i);
+      else this.put(i, EMPTY);
     }
     this.fast = false;
     if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); this.tick(); } else { sfx.remove(); haptic(UI_HAPTICS.remove); }
@@ -495,7 +498,6 @@ export class Board {
   /** The cat(s) just misplaced shake "no", their partners shiver, and the cells that explain the clash flash red (opacity only). */
   clash(movers) {
     const { n, reg } = this.level;
-    const calm = reduced();
     this.clashCats = new Set();
     const cells = new Set();
     const partners = new Set();
@@ -506,13 +508,32 @@ export class Board {
       this.clashCats.add(m);
       c.partners.forEach((k) => this.clashCats.add(k));
     }
-    const run = (i, frames, dur) => {
-      const el = this.catEls.get(i);
-      if (!el || calm) return;
-      this.clashAnims.add(el.animate(frames, { duration: dur, easing: 'ease-in-out' }));
-    };
-    for (const m of movers) run(m, SHAKE, 450);
-    for (const p of partners) if (!movers.includes(p)) run(p, SHIVER, 320);
+    for (const m of movers) this.wiggle(m, SHAKE, 450);
+    for (const p of partners) if (!movers.includes(p)) this.wiggle(p, SHIVER, 320);
+    this.flashCells(cells);
+  }
+
+  /** Calm mode, a tap on an automatic cross: the cats that cross it out shiver and the cells that explain it flash. Nothing changes, nothing sounds. */
+  why(i) {
+    const { n, reg } = this.level;
+    const c = clashCells(n, reg, this.marks, i);
+    if (!c.partners.length) return;
+    this.clearClash(new Set());
+    this.clashCats = new Set(c.partners);
+    for (const p of c.partners) this.wiggle(p, SHIVER, 320);
+    this.flashCells(c.cells);
+    haptic(UI_HAPTICS.remove);
+  }
+
+  /** A cat shakes or shivers (nothing under reduced motion). */
+  wiggle(i, frames, dur) {
+    const el = this.catEls.get(i);
+    if (!el || reduced()) return;
+    this.clashAnims.add(el.animate(frames, { duration: dur, easing: 'ease-in-out' }));
+  }
+
+  /** A red film flashes over each cell and goes away (opacity only, so it stays on under reduced motion too). */
+  flashCells(cells) {
     for (const k of cells) {
       const f = document.createElement('i');
       f.className = 'clash';
@@ -561,7 +582,7 @@ export class Board {
         if (!drag.marked) { drag.marked = true; mark('xd', drag.evT); }
         sfx.tick();
         this.crossed(i, 0);
-      } else if (drag.mode === 'erase' && (cur === STITCH || cur === AUTO)) {
+      } else if (drag.mode === 'erase' && (cur === STITCH || (cur === AUTO && !this.opts.calm))) {
         this.put(i, EMPTY);
         sfx.untick(drag.count++);
         this.tick(UI_HAPTICS.remove); // an erasing drag is a row of taps too
@@ -582,11 +603,13 @@ export class Board {
       if (!drag || e.pointerId !== drag.id) return;
       drag.evT = e.timeStamp;
       if (!drag.moved) {
-        if (cellAt(e) === drag.start) return;
+        // calm mode asks for a full cell of travel, so a finger that slips over the edge of its cell is still a tap
+        if (this.opts.calm ? Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < drag.pitch : cellAt(e) === drag.start) return;
         // the first move that leaves the start cell decides the axis
         drag.moved = true;
         drag.axis = Math.abs(e.clientX - drag.x0) > Math.abs(e.clientY - drag.y0) ? 'row' : 'col';
-        drag.mode = drag.startVal === EMPTY ? 'paint' : drag.startVal === CAT ? null : 'erase';
+        const calm = this.opts.calm; // a drag never touches an automatic cross or a cat
+        drag.mode = drag.startVal === EMPTY ? 'paint' : drag.startVal === STITCH || (!calm && drag.startVal === AUTO) ? 'erase' : null;
         if (drag.mode) paintCell(drag.start);
       }
       if (!drag.mode) return;
@@ -630,6 +653,7 @@ export class Board {
    * the cell empty, so a double tap removes a cat too.
    */
   tap(i) {
+    if (this.opts.calm) { this.calmTap(i); return; }
     const now = performance.now();
     const lt = this.lastTap;
     if (lt && lt.i === i && now - lt.t < 300 && this.hist[this.hist.length - 1] === lt.step) {
@@ -666,6 +690,37 @@ export class Board {
       haptic(UI_HAPTICS.remove);
     }
     this.lastTap = { i, t: now, orig, step: this.step };
+  }
+
+  /**
+   * Calm mode: one tap puts a cat, another takes it away (and the crosses only it explained). A second touch on a cell within half a
+   * second is a shaky hand, not a decision: it is ignored and makes no undo step. A tap on an automatic cross explains it.
+   */
+  calmTap(i) {
+    const now = performance.now();
+    const lt = this.calmLast;
+    if (lt && lt.i === i && now - lt.t < 500) return;
+    const v = this.marks[i];
+    if (v === AUTO) { this.why(i); return; }
+    this.calmLast = { i, t: now };
+    if (v === CAT) {
+      this.takeCat(i);
+      sfx.remove();
+      haptic(UI_HAPTICS.remove);
+      return;
+    }
+    this.put(i, CAT);
+    if (isMistake(this.n, this.level.solution, i)) this.errors++;
+    mark('cat', this.tapT);
+    this.meow(i);
+    for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
+  }
+
+  /** Calm mode: the cat in `i` leaves, and with it the automatic crosses no other cat explains (all one undo step). */
+  takeCat(i) {
+    const freed = freedBy(this.n, this.level.reg, this.marks, i);
+    this.put(i, EMPTY);
+    for (const k of freed) this.put(k, EMPTY);
   }
 
   /**

@@ -614,3 +614,39 @@ html[data-theme='dark'] .ins-steps .glyph { color: #4da3ff; }
 @keyframes nudge-down { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(5px); } }
 .ins-note { text-align: center; color: var(--plum); font-size: 16px; line-height: 1.4; margin: 10px 0 0; max-width: 300px; }
 @media (prefers-reduced-motion: reduce) { .spark, .ins-arrow, .app-tile.yay { animation: none; } }
+
+/* ---------- calm mode ("Modo tranquilo", html.calm): bigger small text, bigger buttons, one short tip, a hint button that calls for a tap ---------- */
+.toggle[hidden] { display: none; } /* a settings row the calm mode takes away (the row's own display would beat [hidden]) */
+.calm-tip { margin: 2px 4px 4px; padding: 8px 14px; border-radius: 16px; background: var(--hl); color: var(--plum); text-align: center; font-size: 20px; font-weight: 500; line-height: 1.25; text-wrap: balance; }
+.tool.hint.nudge-hint { position: relative; background: var(--yarn); color: var(--ink); }
+.tool.hint.nudge-hint::after { content: ''; position: absolute; inset: -5px; border-radius: 23px; border: 3px solid var(--yarn-deep); pointer-events: none; animation: nudge-ring 1.6s ease-out infinite; }
+@keyframes nudge-ring { 0% { transform: scale(0.97); opacity: 0.95; } 100% { transform: scale(1.07); opacity: 0; } }
+.calm .topbar h2 { font-size: 24px; }
+.calm .topbar .sub { font-size: 17px; }
+.calm .tool { font-size: 17px; min-height: 68px; }
+.calm .tool .ic { width: 28px; height: 28px; }
+.calm .tool.hint { font-size: 21px; }
+.calm .btn { font-size: 20px; }
+.calm .btn.ghost { font-size: 19px; min-height: 48px; }
+.calm .btn.small { font-size: 18px; min-height: 48px; }
+.calm .home-actions .btn.primary { font-size: 22px; }
+.calm .actions .side .btn { font-size: 19px; min-height: 52px; }
+.calm .board-hint { font-size: 18px; }
+.calm .level-no span { font-size: 16px; }
+.calm .path li { font-size: 19px; }
+.calm .streak-count b { font-size: 24px; }
+.calm .streak-count p { font-size: 18px; }
+.calm .streak-count small { font-size: 16px; }
+.calm .week small { font-size: 14px; }
+.calm .next-text { font-size: 17px; }
+.calm .extras { font-size: 19px; }
+.calm .lvl-count span { font-size: 22px; }
+.calm .unlock small, .calm .medal-card span, .calm .toggle small { font-size: 16px; }
+.calm .toggle { font-size: 20px; }
+.calm .hint-bubble { gap: 8px; padding: 12px 10px 12px 16px; }
+.calm .hint-bubble p { font-size: 19px; line-height: 1.25; }
+.calm .hint-bubble .go { font-size: 19px; min-height: 48px; padding: 0 16px; }
+.calm .hint-bubble .x { width: 44px; height: 44px; font-size: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  .tool.hint.nudge-hint::after { animation: none; opacity: 0.95; transform: none; } /* still there, standing still */
+}

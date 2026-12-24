@@ -72,12 +72,19 @@ function detailsGroup(onName) {
 export function openSettings() {
   const s = store.settings();
   const root = h('div', null, h('h2', null, 'Ajustes'));
+  // calm mode makes its own crosses and shows no clock: those two rows have nothing to say while it is on
+  const autoX = toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v), { icon: 'cross', note: 'Cruza por vos lo que no va' });
+  const timer = toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v), { icon: 'clock' });
+  const calmHides = (on) => { autoX.hidden = on; timer.hidden = on; };
+  calmHides(!!s.calm);
+  root.append(h('div', { class: 'group' },
+    toggleRow('Modo tranquilo', !!s.calm, (v) => { calmHides(v); store.setSetting('calm', v); }, { icon: 'paw', note: 'Niveles más fáciles, que avanzan de a poco' })));
   root.append(h('div', { class: 'group' },
     toggleRow('Sonido', s.sound, (v) => { store.setSetting('sound', v); setEnabled(v); if (v) sfx.cat(); }, { icon: 'sound' }),
     toggleRow('Vibración', s.haptics, (v) => store.setSetting('haptics', v), { icon: 'buzz' }),
     toggleRow('Música de fondo', s.music === true, (v) => { unlock(); store.setSetting('music', v); }, { icon: 'music' }), // the tap is a gesture: it may start right away
-    toggleRow('Cruces automáticas', s.autoX, (v) => store.setSetting('autoX', v), { icon: 'cross', note: 'Cruza por vos lo que no va' }),
-    toggleRow('Mostrar tiempo', s.showTimer, (v) => store.setSetting('showTimer', v), { icon: 'clock' }),
+    autoX,
+    timer,
   ));
 
   root.append(h('div', { class: 'field' }, 'Tema', segmented('Tema', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']], () => store.settings().theme, (v) => { store.setSetting('theme', v); applyTheme(); })));
