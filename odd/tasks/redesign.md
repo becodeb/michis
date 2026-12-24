@@ -35,7 +35,7 @@ shown to the owner first, as pictures, and are not implemented.
 - [x] R4 Four new cats (Bengala 200, Esfinge 300, Canela 350, Luna 500), collection with room colours, crowns and what is missing.
   Check: unit tests for the order of unlocks, gallery at 31/48/80 px.
 - [x] R5 Buttons, sheets, settings and friends in the same language. Check: before/after.
-- [ ] R6 Concepts for the owner (pictures only, outside the repo).
+- [x] R6 Concepts for the owner (pictures and one prototype, outside the repo).
 
 ## Checks
 - TDD: off (no project config, no user choice). Runner: `node --test tools/*.test.mjs server.test.mjs`; browser: scripts/check-features.mjs, smoke.mjs,
@@ -55,3 +55,8 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 - R3 done (v1.10.0): a crown takes no hints and no errors (mergeSolve/hasCrown/countCrowns, tools/crowns.test.mjs); hints and errors are icon + number tiles, green with a check at zero; the fullest sheet (hard, medal, new cat, streak) fits 360x640. Unit 110, smoke 28, hard 13, daily 11, cross-look 4 green; features 86 green in 2 of 3 runs, the other timed out placing cats with the Pi at load 16-30.
 - R4 done (v1.11.0): Bengala 200, Esfinge 300, Canela 350, Luna 500 (one blue eye, one amber) appended after the first ten; SKIN_ORDER drives the next target and the collection; tools/skins.test.mjs. Gallery checked at 31/48/80 px. Unit 115, smoke 28, features 86, hard 13, daily 11, cross-look 4, all green in one run.
 - R5 done (v1.12.0): every raised button is a key that sinks; settings in one group with icons; friends show each time once and avatars on the room colour. Unit 115, smoke 28, features 86, hard 13, daily 11, cross-look 4, sounds, diag 16, update 19, offline 18 green. check-telemetry never fully green on this Pi at load 14-27 (20 of 21, or taps lost); the commit before the redesign fails the same way. Win animation frame times match the old version (perf-win).
+- R6 done: cat house (working prototype, wanted by the owner as a place to visit, never a chore), quilt board (legible at 8x8, busy at 10x10: optional theme at most), rooftop path (most expensive, overlaps R2). Files kept in ~/.cache/michis-work/ideas-2026-12.
+- Parent review 2026-12-24: every screen looked at in light and dark; check-telemetry passed 21/21 once and timed out twice waiting for the win with the Pi under load 15 (other projects), as the base commit also does. Not tried on a real phone.
+
+## Next step
+Owner decides whether to merge and deploy, and whether to build the cat house (measure it on a mid-range Android first).
