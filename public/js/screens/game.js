@@ -74,6 +74,7 @@ export function gameScreen(opts) {
   const board = new Board(stage, level, {
     skin: store.get().skin,
     settings: store.settings,
+    quilt: store.looks().board === 'colcha',
     onChange: () => { hintView.notify(); save(); updateUi(); if (!finished && board.solved()) finish(); },
   });
   const hintView = new HintView(board, stage, { onShown: () => save(true) });

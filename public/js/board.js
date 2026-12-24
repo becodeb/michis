@@ -2,6 +2,7 @@
 import { parseLevel, violations, relatedCells, clashCells, isMistake } from './rules.js';
 import { catEl, setExpr, warmFaces } from './art.js';
 import { regionColours } from './palette.js';
+import { dressBoard } from './quilt.js';
 import { sfx, haptic, hapticPatterns } from './audio.js';
 import { UI_HAPTICS } from './haptic-sets.js';
 import { puff, burst, reduced, ring, sparkles, thump, flash, glow, lightCells, fadeLights } from './fx.js';
@@ -80,6 +81,17 @@ const settledSvg = (v, auto) => {
   const g = groups(v);
   return `<svg xmlns="${NS}" viewBox="${VIEW}">${FILTER}<g${auto ? ' opacity=".6"' : ''}><g opacity=".24" transform="translate(0 2.2)">${g.shadow}</g>${g.white}</g></svg>`;
 };
+/** The settled cross of the quilt look: the same strokes and shadow, with the turns of the thread drawn on the white. */
+const threadSvg = (v, auto) => {
+  const g = groups(v);
+  let turns = '';
+  for (let x = 5; x < 50; x += 7) turns += `M${x - 2.5} 7.5L${x + 2.5} -7.5`;
+  const thread = VARIANTS[v].map((s, k) => {
+    const [sx, sy] = origin(s);
+    return `<g transform="translate(${sx.toFixed(3)} ${sy.toFixed(3)}) rotate(${s.angle.toFixed(3)})"><clipPath id="t${k}"><path d="${strokePath(s.thick)}"/></clipPath><path d="${turns}" clip-path="url(#t${k})" stroke="#a98f62" stroke-opacity=".38" stroke-width="1.300"/></g>`;
+  }).join('');
+  return `<svg xmlns="${NS}" viewBox="${VIEW}">${FILTER}<g${auto ? ' opacity=".6"' : ''}><g opacity=".3" transform="translate(0 2.2)">${g.shadow}</g>${g.white}${thread}</g></svg>`;
+};
 /** The hint's ghost cross: dark strokes in a white glow (what a drop-shadow filter used to do on the live element, baked). */
 const ghostSvg = (v, cell) => {
   const g = groups(v, '#3a2a50');
@@ -116,6 +128,13 @@ function setCell(px) {
   if (Math.abs(px - cellPx) < 1) return;
   cellPx = px;
   registerPics();
+}
+
+function registerThread() {
+  for (let v = 0; v < VARIANTS.length; v++) {
+    pic(`tx${v}`, `.quilted .sx.v${v}:not(.gh)`, threadSvg(v, false), cellPx, cellPx);
+    pic(`ta${v}`, `.quilted .sx.auto.v${v}`, threadSvg(v, true), cellPx, cellPx);
+  }
 }
 
 /**
@@ -227,7 +246,8 @@ export class Board {
     board.style.setProperty('--n', n);
     board.setAttribute('role', 'grid');
     installStyles();
-    regionColours(raw.id, reg, n).forEach((c, k) => board.style.setProperty(`--c${k}`, c)); // one per region, the same on every visit
+    const colours = regionColours(raw.id, reg, n);
+    colours.forEach((c, k) => board.style.setProperty(`--c${k}`, c)); // one per region, the same on every visit
     for (let i = 0; i < n * n; i++) {
       const k = reg[i];
       const cell = document.createElement('div');
@@ -241,6 +261,7 @@ export class Board {
     host.appendChild(wrap);
     this.wrap = wrap;
     this.board = board;
+    this.fabric = this.opts.quilt ? dressBoard(board, n, reg, colours) : null;
     this.bindPointer();
   }
 
@@ -256,6 +277,7 @@ export class Board {
     this.board.style.setProperty('--cell', `${this.cellPx}px`);
     this.gap = Math.max(2, Math.round(this.cellPx * 0.06));
     this.board.style.setProperty('--gap', `${this.gap}px`);
+    if (this.fabric) { this.fabric(this.cellPx, this.gap); registerThread(); }
     this.rect = null; // read again at the next pointerdown, once the new size is laid out
   }
 

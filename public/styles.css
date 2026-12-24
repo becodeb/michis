@@ -282,6 +282,11 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .cell .sh { position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; z-index: 3; } /* a sheen film: only exists while it plays */
 .cell.hx { box-shadow: inset 0 0 0 3px var(--hx); background: color-mix(in srgb, var(--red) 30%, color-mix(in srgb, var(--c) var(--tile-keep), var(--tile-bg))); }
 .cell .clash { position: absolute; inset: 0; border-radius: inherit; background: var(--red); opacity: 0; pointer-events: none; }
+/* the quilt look (js/quilt.js): the fabric is one still picture in a layer of its own, and the tiles let it show */
+.quilt.bound { background: none; }
+.quilted { isolation: isolate; }
+.quilted .fabric { position: absolute; left: -8px; top: -8px; z-index: -1; pointer-events: none; will-change: transform; }
+.quilted .cell:not(.hx) { background: none; }
 
 /* the X: two tapered white brush strokes, lifted with a shadow while drawn, then settling (markup in js/board.js: boxes with
    a picture each, no SVG tree). Everything that animates moves by transform or opacity alone, so it runs off the main thread;
