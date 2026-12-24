@@ -53,3 +53,4 @@ Delegated direct, one writer in the worktree michis-casa, branch feat/secrets. O
 ## Progress
 - 2026-12-24: plan written.
 - 2026-12-24: S1-S6 done for 1.15.0. On the final code: unit 149, check-secretos 83, smoke 28, check-features 86, check-hard 13, check-daily 11, check-casa 37, check-sounds 33, check-offline 18, all pass. A tap on a 10x10 with the quilt costs the same as without it (perf-marks, two alternated runs each, inside the noise). Not tried on a real phone.
+- 2026-12-24: 1.15.0 deployed (build 0db91b6155, commit d64e9f2): /health 200, 14 served files identical to the repo, smoke 28 against production. A name colour was not set in production, so as not to leave test players there.
