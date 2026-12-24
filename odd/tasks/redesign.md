@@ -64,5 +64,8 @@ Branch `feat/redesign` from `feat/mvp`; one commit per task. Push, merge and dep
 
 - [x] R8 Background music (owner 2026-12-24: "parece de un casino"). The default and its sibling were a steady lounge band (4.4 and 6.3 onsets per second, about 4 dB of dynamics). Now solo piano by Kistol (CC0): Catmint by default, Bluebonnet and Forget Me Not on /sonidos.html (about 2 onsets per second, 10 to 13 dB). Chosen by measurement, title and description, nobody has listened to them yet: the owner decides by ear.
 
+- [x] R9 Nothing gets lost on the new colours (owner 2026-12-24: crosses and cats must not blend in, and all must still show). The palette now also stays away from the fur of the 14 cats (closest 6.9; before, the orange tile was the orange cat's own colour) and is deep enough for the white crosses. Closest pair of tiles 12.2 light / 11.4 dark, 7.1 with deuteranopia. Tiles under 50 px show a little more of themselves around the cat. Looked at: every cat on the first six tiles, levels 19 and 213, both themes.
+- [x] R10 Piano for the win too (owner: next to the new music the marimba sounded artificial). New win set "f", a real upright piano (VSCO 2 CE, CC0), each note its own recording; the streak notes and the final chord use the same piano. The three background pieces take turns, with a breath between them; a piece picked on /sonidos.html loops alone. The owner approved the music by ear; nobody has heard the new win sound yet.
+
 ## Next step
 Owner plays it on the phone. The cat house was approved on 2026-12-24 as an Easter egg: see odd/tasks/cat-house.md.
