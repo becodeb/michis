@@ -30,18 +30,18 @@ const marked = () => page.evaluate(() => [...document.querySelectorAll('.cell')]
 try {
   await page.goto(BASE + '/');
   await page.waitForSelector('.home');
-  await seed(70);
+  await seed(90);
 
-  // the chip: level 65 is hard, 85 very hard, 66 neither
-  await openLevel(65);
-  check('level 65 (every 5th) has the Difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Difícil');
+  // the chip: level 80 is hard, 110 very hard, 66 neither
+  await openLevel(80);
+  check('level 80 has the Difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Difícil');
   await page.screenshot({ path: `${SHOTS}/t37-hard-chip.png` });
   await seed(70);
   await openLevel(66);
   check('level 66 has no chip', (await page.locator('.hard-chip').count()) === 0);
-  await seed(90);
-  await openLevel(85);
-  check('level 85 (every 25th) has the Muy difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Muy difícil');
+  await seed(120);
+  await openLevel(110);
+  check('level 110 has the Muy difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Muy difícil');
 
   // (a level already passed ignores its saved game, so each of these seeds `next` at the level being played)
   // a saved game remembers its board; one for another board (or an old one without a signature) is dropped
@@ -66,9 +66,9 @@ try {
   check('a campaign save without a signature is kept (the campaign did not change)', (await savedBoards())['n:5'] !== undefined);
 
   // the very hard win
-  await seed(85);
-  await openLevel(85);
-  const lv = await level(85);
+  await seed(110);
+  await openLevel(110);
+  const lv = await level(110);
   for (let r = 0; r < lv.n; r++) await doubleTap(page, r * lv.n + lv.solution[r]);
   await page.waitForSelector('.sheet .win-stats', { timeout: 25000 });
   await page.waitForTimeout(900);
@@ -76,12 +76,12 @@ try {
   await page.screenshot({ path: `${SHOTS}/t37-very-hard-win.png` });
 
   // home: the next level is hard
-  await seed(65);
+  await seed(80);
   await page.reload(); await page.waitForSelector('.home');
   await page.waitForFunction(() => /Nivel difícil/.test(document.querySelector('.board-hint').textContent), null, { timeout: 8000 });
   check('home says Nivel difícil', true, await page.textContent('.board-hint'));
   await page.screenshot({ path: `${SHOTS}/t37-home.png` });
-  await seed(66);
+  await seed(76);
   await page.reload(); await page.waitForSelector('.home'); await page.waitForTimeout(600);
   check('and nothing for an ordinary next level', !/difícil/i.test(await page.textContent('.board-hint')));
   await page.waitForSelector('.path li.hard', { timeout: 8000 });

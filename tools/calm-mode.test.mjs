@@ -12,7 +12,7 @@ import { SKIN_AT, bestDone, nextTarget, recordSolve, skinUnlocked, solvedCount }
 const pack = JSON.parse(readFileSync(new URL('../public/levels/calm.json', import.meta.url), 'utf8')).levels;
 
 test('tips: the first levels each teach one rule, the rest say nothing', () => {
-  assert.deepEqual(Object.keys(CALM_TIPS).map(Number), [1, 2, 3, 4, 5, 6, 7, 16, 61, 271]);
+  assert.deepEqual(Object.keys(CALM_TIPS).map(Number), [1, 2, 3, 4, 5, 6, 7, 16, 20, 44, 45, 46, 47, 126, 127]);
   assert.equal(tipFor(1), 'Tocá una casilla para poner un michi. Va uno en cada color.');
   assert.equal(tipFor(7), '¿No sabés cómo seguir? Tocá Pista las veces que quieras.');
   assert.equal(tipFor(6), 'Si un michi no va ahí, se va solo y perdés una vida.');

@@ -1,4 +1,5 @@
-// Level pack of the calm mode: node tools/gen-calm.mjs   (deterministic, about a minute; writes public/levels/calm.json)
+// Level pack of the calm mode: node tools/gen-calm.mjs   (deterministic, about two minutes; writes public/levels/calm.json;
+// it skips the boards of the other packs, so the shipped file came before tools/gen-curve.mjs, with the endless files of 1652cfa)
 // The normal grade only knows the hardest technique. Here what counts is how much there is to see at each step, with the crosses
 // drawn by the game: a colour with one place left, then a row or column with one place left, then a colour that only fits in one
 // line, and near the end two colours that share two lines. Nothing here ever needs trying a cat "to see what happens" (T5).
@@ -16,23 +17,29 @@ const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'l
  *   color   only "this colour has one place left"
  *   line    also "this row or column has one place left"
  *   fit     also "this colour only fits in this line" (`times`: how often, min and max)
- *   pair    also "these two colours take these two lines", once
+ *   pair    also "these two colours take these two lines" (`pairs`: how often, once by default)
+ * Owner 2026-12-25: the first pack stayed flat for long stretches (levels 26 to 60 and 191 to 230 were nearly alike); this one brings
+ * each idea sooner and goes further, and still rests every fifth level.
  */
 export const STAGES = [
   { n: 4, kind: 'color', count: 4 },
   { n: 5, kind: 'color', count: 11 },
-  { n: 5, kind: 'line', count: 10 },
-  { n: 6, kind: 'color', count: 15 },
-  { n: 6, kind: 'line', count: 20 },
-  { n: 6, kind: 'fit', times: [1, 1], count: 20 },
-  { n: 7, kind: 'color', count: 10 },
-  { n: 7, kind: 'line', count: 25 },
-  { n: 7, kind: 'fit', times: [1, 1], count: 30 },
-  { n: 7, kind: 'fit', times: [2, 3], count: 25 },
-  { n: 8, kind: 'line', count: 20 },
-  { n: 8, kind: 'fit', times: [1, 1], count: 40 },
-  { n: 8, kind: 'fit', times: [2, 3], count: 40 },
-  { n: 8, kind: 'pair', count: 30 },
+  { n: 5, kind: 'line', count: 10 }, // up to here (level 25) as in the first pack
+  { n: 6, kind: 'color', count: 6 },
+  { n: 6, kind: 'line', count: 12 },
+  { n: 5, kind: 'fit', times: [1, 1], count: 8 }, // a new idea always starts on a smaller board
+  { n: 6, kind: 'fit', times: [1, 1], count: 14 },
+  { n: 7, kind: 'line', count: 10 },
+  { n: 7, kind: 'fit', times: [1, 1], count: 20 },
+  { n: 6, kind: 'fit', times: [2, 3], count: 10 },
+  { n: 7, kind: 'fit', times: [2, 3], count: 20 },
+  { n: 6, kind: 'pair', count: 10 },
+  { n: 8, kind: 'line', count: 10 },
+  { n: 8, kind: 'fit', times: [1, 1], count: 20 },
+  { n: 7, kind: 'pair', count: 20 },
+  { n: 8, kind: 'fit', times: [2, 4], count: 35 },
+  { n: 8, kind: 'pair', count: 40 },
+  { n: 8, kind: 'pair', pairs: [2, 3], count: 40 },
 ];
 /** Every fifth level of a `fit` or `pair` stage is a breather: a `line` board of the same size. */
 export const BREATHER = 5;
@@ -100,7 +107,7 @@ export function canonical(level) {
 
 const fits = (stage, l) => l.kind === stage.kind
   && (!stage.times || (l.fits >= stage.times[0] && l.fits <= stage.times[1]))
-  && (stage.kind !== 'pair' || (l.pairs === 1 && l.fits <= 3));
+  && (stage.kind !== 'pair' || (l.pairs >= (stage.pairs || [1, 1])[0] && l.pairs <= (stage.pairs || [1, 1])[1] && l.fits <= 4));
 
 /** k boards spread from the easiest up to 85% of the sorted list, so a stage climbs without its few extreme boards. */
 function climb(list, k, taken) {

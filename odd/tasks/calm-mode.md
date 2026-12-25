@@ -35,7 +35,7 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C6 The strip over the board shows the colours that still miss their cat (owner 2026-12-25), in every mode: one tile per colour in
       reading order (the packs number the colours by the row of their cat, so that order would give rows away). `scripts/check-strip.mjs`.
       Route: inline.
-- [ ] C7 A new calm curve from level 26 on, and the normal endless one from 231 on. Branch `feat/curves`. Route: inline (generators and tests).
+- [x] C7 A new calm curve from level 26 on, and the normal endless one from 231 on. Branch `feat/curves`. Route: inline (generators and tests).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -52,3 +52,9 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   the secret stored in Coolify. From now on every push to `feat/mvp` goes to production; work in progress belongs on other branches.
 - 2026-12-25: C5 done by a delegated writer, diff and screenshots reviewed by the parent. Unit 173, check-calm, smoke, check-features
   and check-hard pass locally. Not checked: a real phone, the sound, reduced motion.
+- 2026-12-25: C6 deployed (1.18.0). C7: calm levels 1 to 26 are unchanged; then the first "only fits in this line" comes at 44 on a 5x5
+  (was 61), the first pair at 126 on a 6x6 (was 271), and the last 40 need two or three pairs. One life left makes the hint button call.
+- C7, normal game: by `humanEffort` (tools/solver.mjs) levels marked hard ran from 3 to 25 and ordinary ones up to 7, so they overlapped.
+  Boards 61 to 230 are untouched, only their mark is worked out again (34 marked before, 15 now). From 231 on (tools/gen-curve.mjs):
+  waves of ten with quick 7x7/8x8 boards, medium, two or three interesting ones and ONE hard, in a changing order; nothing over 18.
+- The measure is a model: real solve times (production /api/perf) could not be read, a deny rule in the owner's settings blocks the key.

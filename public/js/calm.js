@@ -47,8 +47,13 @@ export const CALM_TIPS = {
   6: 'Si un michi no va ahí, se va solo y perdés una vida.',
   7: '¿No sabés cómo seguir? Tocá Pista las veces que quieras.',
   16: 'A veces es una fila o una columna la que tiene un solo lugar.',
-  61: 'Si un color solo entra en una fila, los otros colores no van en esa fila.',
-  271: 'Dos colores que solo entran en dos filas se quedan con esas filas.',
+  20: 'Tenés tres vidas: si un michi no va ahí, se va y perdés una.',
+  44: 'Si un color solo entra en una fila, los otros colores no van en esa fila.',
+  45: 'Con las columnas es igual: la que un color necesita es solo para ese color.',
+  46: 'Arrastrá el dedo para marcar con cruces donde no va ninguno.',
+  47: '¿No ves cuál es? Tocá Pista y te la muestra.',
+  126: 'Dos colores que solo entran en dos filas se quedan con esas filas.',
+  127: '¿No ves cuáles son esos dos colores? Tocá Pista y te los muestra.',
 };
 
 export const tipFor = (num) => CALM_TIPS[num] || null;

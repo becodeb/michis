@@ -3,6 +3,7 @@
 // node tools/gen-levels.mjs build --pools DIR   (rebuild from existing shards)
 // daily.json is not regenerated; it is only read to avoid duplicates. campaign.json is not rewritten either (its boards are
 // kept and never reused by the endless levels) unless --new-campaign is given: the player's progress lives in those boards.
+// The endless files shipped now come from tools/gen-curve.mjs, which starts from what this script made: running this one overwrites them.
 // The endless levels follow a difficulty curve in blocks of 5 (see pickEndless); the hard ones carry `hard: 1` (`2` = very hard).
 import { writeFileSync, readFileSync, readdirSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { spawn } from 'node:child_process';

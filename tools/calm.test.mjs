@@ -43,11 +43,15 @@ test('calm pack: no board twice, not even turned, and none from the other packs'
   }
 });
 
-test('calm pack: a slow climb, with nothing but one-place colours in the first fifteen', () => {
+test('calm pack: a slow climb; each new idea comes on a small board, and the end is clearly harder than the middle', () => {
   const kinds = calm.map((l) => study(l.n, l.regions).kind);
   assert.ok(kinds.slice(0, 15).every((k) => k === 'color'));
-  assert.ok(kinds.slice(0, 60).every((k) => k === 'color' || k === 'line'));
-  assert.equal(kinds.indexOf('pair'), 270);
-  assert.equal(calm.findIndex((l) => l.n === 7), 80);
-  assert.equal(calm.findIndex((l) => l.n === 8), 170);
+  assert.ok(kinds.slice(0, 43).every((k) => k === 'color' || k === 'line'));
+  assert.equal(kinds.indexOf('fit'), 43); // the tips of levels 44 and 126 go with these two
+  assert.equal(calm[43].n, 5);
+  assert.equal(kinds.indexOf('pair'), 125);
+  assert.equal(calm[125].n, 6);
+  const mean = (a, b) => calm.slice(a, b).reduce((x, l) => x + l.difficulty, 0) / (b - a);
+  const bands = [0, 1, 2, 3, 4, 5].map((k) => mean(k * 50, (k + 1) * 50));
+  bands.forEach((m, k) => { if (k) assert.ok(m > bands[k - 1], `band ${k}: ${bands}`); });
 });

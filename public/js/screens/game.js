@@ -159,7 +159,7 @@ export function gameScreen(opts) {
     nudgeArm();
   }
 
-  // Calm mode: the hint button asks for a tap after a while without a change, or at once when a colour, row or column has no room left.
+  // Calm mode: the hint button asks for a tap after a while without a change, or at once when a colour, row or column has no room left or one life is left.
   // A cat off the solution is told by the lives (see Board.miss); this nudge is for a board that is stuck anyway, or a player who stopped. It goes away on the next change or when the hint is pressed.
   let nudgeT = 0;
   function nudgeOff() { clearTimeout(nudgeT); nudgeT = 0; hintBtn.classList.remove('nudge-hint'); }
@@ -167,7 +167,7 @@ export function gameScreen(opts) {
     if (!calm) return;
     nudgeOff();
     if (finished || out || document.hidden) return;
-    if (isStuck(board.n, board.level.reg, board.marks)) hintBtn.classList.add('nudge-hint');
+    if (board.lives === 1 || isStuck(board.n, board.level.reg, board.marks)) hintBtn.classList.add('nudge-hint');
     else nudgeT = setTimeout(() => hintBtn.classList.add('nudge-hint'), NUDGE_MS);
   }
   nudgeArm();
