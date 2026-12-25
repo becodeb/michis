@@ -1,6 +1,8 @@
 // Game screen shared by campaign levels, the daily challenge and friend challenges.
 import { h, openSheet, btn, ask, share } from '../ui.js';
 import { Board } from '../board.js';
+import { parseLevel } from '../rules.js';
+import { regionColours } from '../palette.js';
 import { HintView } from '../hint-view.js';
 import { catEl, iconEl, pawsEl, setSkin } from '../art.js';
 import { WEAR, dress } from '../wear.js';
@@ -43,7 +45,7 @@ export function gameScreen(opts) {
   const hearts = calm ? livesEl() : null;
   const timerEl = calm ? hearts.el : h('span', { class: 'timer' }, '0:00'); // calm mode shows no clock: the third column of the bar holds the lives
   if (!calm && !store.settings().showTimer) timerEl.style.visibility = 'hidden';
-  const strip = catStrip(level.n);
+  const strip = catStrip(level);
   const stage = h('div', { class: 'stage' }, strip.el);
 
   const undoBtn = tool('undo', 'Deshacer', () => { hintView.dismiss(); if (board.undo()) updateUi(); }, UI_HAPTICS.undo);
@@ -119,7 +121,7 @@ export function gameScreen(opts) {
     undoBtn.disabled = out || !board.canUndo;
     hintBtn.disabled = out;
     clearBtn.disabled = out || board.isEmpty;
-    strip.set(board.goodCats);
+    strip.set(board.goodRegions);
     if (calm) hearts.set(board.lives);
   }
   updateUi();
@@ -378,20 +380,28 @@ export function gameScreen(opts) {
   };
 }
 
-/** One small cat per row to find: the outline fills in as cats land on the board (the ones in conflict do not count). */
-function catStrip(n) {
+/**
+ * One small tile per colour of the board: it shows its colour while the cat is missing and turns into the cat once it lands (the ones
+ * in conflict do not count). The tiles follow the board as it is read; the packs number the colours by the row of their cat, so that
+ * order would give rows away.
+ */
+function catStrip(level) {
   const px = 24;
-  const slots = Array.from({ length: n }, () => h('span', null,
+  const { n, reg } = parseLevel(level);
+  const order = [...new Set(reg)];
+  const colours = regionColours(level.id, reg, n);
+  const slots = order.map((g) => h('span', { style: `--c:${colours[g]}` },
     catEl(store.get().skin, 'blink', 'sil', { px, sil: true }), catEl(store.get().skin, 'normal', '', { px })));
   const el = h('div', { class: 'cat-strip', role: 'img' }, slots);
-  let shown = -1;
+  let shown = '';
   return {
     el,
-    set(k) {
-      if (k === shown) return;
-      shown = k;
-      slots.forEach((s, i) => s.classList.toggle('on', i < k));
-      el.setAttribute('aria-label', `${k} de ${n} michis`);
+    set(found) {
+      const now = order.map((g) => (found.has(g) ? 1 : 0)).join('');
+      if (now === shown) return;
+      shown = now;
+      slots.forEach((s, i) => s.classList.toggle('on', found.has(order[i])));
+      el.setAttribute('aria-label', `${found.size} de ${n} michis`);
     },
   };
 }

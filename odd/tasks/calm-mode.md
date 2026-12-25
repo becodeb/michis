@@ -32,6 +32,10 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C3 Browser check `scripts/check-calm.mjs` (played as a player would), regressions of the existing checks, screenshots.
 - [x] C4 Version bump, merge into `feat/mvp`, deploy.
 - [x] C5 Three lives. Branch `feat/calm-lives`. Route: delegated direct (writer trigger: board, game screen, styles, checks).
+- [x] C6 The strip over the board shows the colours that still miss their cat (owner 2026-12-25), in every mode: one tile per colour in
+      reading order (the packs number the colours by the row of their cat, so that order would give rows away). `scripts/check-strip.mjs`.
+      Route: inline.
+- [ ] C7 A new calm curve from level 26 on, and the normal endless one from 231 on. Branch `feat/curves`. Route: inline (generators and tests).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,

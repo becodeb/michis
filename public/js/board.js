@@ -323,8 +323,8 @@ export class Board {
     this.released = new Set(allComplete(this.n, this.level.reg, this.marks)); // a saved board does not release again
   }
 
-  /** Cats on the board that break no rule with another one (never compared with the solution). */
-  get goodCats() { const v = this.viol(); return v.cats.length - v.cats.filter((c) => v.bad.has(c)).length; }
+  /** The colours that have their cat: cats that break no rule with another one (never compared with the solution). */
+  get goodRegions() { const v = this.viol(); return new Set(v.cats.filter((c) => !v.bad.has(c)).map((c) => this.level.reg[c])); }
   get canUndo() { return this.hist.length > 0; }
   get isEmpty() { return this.filled === 0; }
   /** Calm mode: the lives left. */

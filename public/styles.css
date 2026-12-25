@@ -229,9 +229,11 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 /* ---------- game ---------- */
 .cat-strip { flex: none; display: flex; justify-content: center; gap: 6px; height: 36px; }
 .cat-strip > span { position: relative; width: 24px; height: 24px; }
+.cat-strip > span::before { content: ''; position: absolute; inset: -1px; border-radius: 7px; background: color-mix(in srgb, var(--c) var(--tile-keep), var(--tile-bg)); transition: opacity 0.12s; } /* the colour still without its cat */
+.cat-strip > .on::before { opacity: 0; }
 .cat-strip .cat:not(.sil) { opacity: 0; transform: scale(0.3); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.12s; }
 .cat-strip .on .cat:not(.sil) { opacity: 1; transform: none; }
-.cat-strip .sil { transition: opacity 0.12s; }
+.cat-strip .sil { opacity: 0.4; transform: scale(0.72); transition: opacity 0.12s; }
 .cat-strip .on .sil { opacity: 0; }
 /* the board stays 20 px away from the screen edges: closer than that a drag that starts in the first column is taken as Android's back gesture */
 .stage { position: relative; margin: 0 -8px; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 0; }
