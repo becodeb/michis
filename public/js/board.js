@@ -13,7 +13,7 @@ import { lite, watchFrames } from './perf.js';
 import { mark } from './telemetry.js';
 import { flags } from './flags.js';
 import { pic, refresh } from './bitmaps.js';
-import { freedBy } from './calm.js';
+import { freedBy, livesLeft, validMissed, withoutWrongCats } from './calm.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const EMPTY = 0;
@@ -24,6 +24,8 @@ const AUTO = 3; // stitch placed by the "cruces automáticas" option
 /** Win sequence: the lit regions fade at FADE_MS and the sheet comes at SHEET_MS after the winning tap (the burst keeps flying behind it). */
 const FADE_MS = 1150;
 const SHEET_MS = 1500;
+/** Calm mode: a cat put off the solution stays this long on its cell, shaking its head, and leaves. */
+const MISS_MS = 900;
 
 const hash = (i, k) => { let x = (i + 1) * 374761393 + k * 668265263; x = (x ^ (x >>> 13)) * 1274126177; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
@@ -215,6 +217,8 @@ export class Board {
     this.hist = [];
     this.hints = 0;
     this.errors = 0; // cats the player put off the solution; undoing or clearing never takes one back
+    this.missed = new Set(); // calm mode: the cells a wrong cat was put in; each is crossed for good and cost one life
+    this.missCats = new Map(); // calm mode: the cat that is leaving each of them (temporary, never part of the state)
     this.locked = false;
     this.cells = [];
     this.els = []; // the mark element (cross or cat) of each cell, so nothing is looked up by selector
@@ -301,13 +305,19 @@ export class Board {
   // ---- state ----
   serialize() { return Array.from(this.marks).join(''); }
 
-  load(str, hints = 0, errors = 0) {
+  load(str, hints = 0, errors = 0, missed = []) {
     this.hints = hints;
     this.errors = errors;
-    for (let i = 0; i < this.marks.length; i++) {
-      const v = +(str[i] || 0);
-      this.setRaw(i, v, { animate: false });
+    this.dropMissCats();
+    let marks = Uint8Array.from({ length: this.marks.length }, (_, i) => +(str[i] || 0));
+    this.missed = new Set();
+    if (this.opts.calm) {
+      // an old save may hold wrong cats: they leave quietly, with their crosses, and cost nothing
+      marks = withoutWrongCats(this.n, this.level.reg, this.level.solution, marks);
+      this.missed = new Set(validMissed(this.n, this.level.solution, missed));
+      for (const i of this.missed) marks[i] = STITCH;
     }
+    for (let i = 0; i < marks.length; i++) this.setRaw(i, marks[i], { animate: false });
     this.hist = [];
     this.refresh(false);
     this.released = new Set(allComplete(this.n, this.level.reg, this.marks)); // a saved board does not release again
@@ -317,6 +327,8 @@ export class Board {
   get goodCats() { const v = this.viol(); return v.cats.length - v.cats.filter((c) => v.bad.has(c)).length; }
   get canUndo() { return this.hist.length > 0; }
   get isEmpty() { return this.filled === 0; }
+  /** Calm mode: the lives left. */
+  get lives() { return livesLeft(this.missed); }
   /** Rule violations of the current marks, computed once per change however many callers ask. */
   viol() {
     if (this.vv !== this.ver) { this.vv = this.ver; this.vc = violations(this.n, this.level.reg, this.marks); }
@@ -422,7 +434,8 @@ export class Board {
     if (this.locked) return false;
     const step = this.hist.pop();
     if (!step) return false;
-    for (let k = step.length - 1; k >= 0; k--) this.setRaw(step[k][0], step[k][1]);
+    // calm mode: a cell a wrong cat was put in stays crossed, whatever the step did there
+    for (let k = step.length - 1; k >= 0; k--) if (!this.missed.has(step[k][0])) this.setRaw(step[k][0], step[k][1]);
     sfx.remove();
     this.pruneReleased();
     this.refresh(false);
@@ -437,6 +450,20 @@ export class Board {
     sfx.remove();
     this.pruneReleased();
     this.commit();
+  }
+
+  /** Calm mode, Borrar and "Probar de nuevo": the same level over, empty, with no history, no missed cell and three lives, and unlocked. */
+  restart() {
+    this.dropMissCats();
+    this.step = null;
+    for (let i = 0; i < this.marks.length; i++) this.setRaw(i, EMPTY, { animate: false });
+    this.missed = new Set();
+    this.hist = [];
+    this.lastTap = null;
+    this.calmLast = null;
+    this.locked = false;
+    this.pruneReleased();
+    this.refresh(false);
   }
 
   // ---- hint ----
@@ -582,7 +609,7 @@ export class Board {
         if (!drag.marked) { drag.marked = true; mark('xd', drag.evT); }
         sfx.tick();
         this.crossed(i, 0);
-      } else if (drag.mode === 'erase' && (cur === STITCH || (cur === AUTO && !this.opts.calm))) {
+      } else if (drag.mode === 'erase' && (cur === STITCH || (cur === AUTO && !this.opts.calm)) && !this.missed.has(i)) {
         this.put(i, EMPTY);
         sfx.untick(drag.count++);
         this.tick(UI_HAPTICS.remove); // an erasing drag is a row of taps too
@@ -694,7 +721,8 @@ export class Board {
 
   /**
    * Calm mode: one tap puts a cat, another takes it away (and the crosses only it explained). A second touch on a cell within half a
-   * second is a shaky hand, not a decision: it is ignored and makes no undo step. A tap on an automatic cross explains it.
+   * second is a shaky hand, not a decision: it is ignored and makes no undo step. A tap on an automatic cross explains it. A cat that
+   * is not in the solution is a miss (see `miss`).
    */
   calmTap(i) {
     const now = performance.now();
@@ -702,6 +730,7 @@ export class Board {
     if (lt && lt.i === i && now - lt.t < 500) return;
     const v = this.marks[i];
     if (v === AUTO) { this.why(i); return; }
+    if (this.missed.has(i)) { this.flashCells([i]); return; } // a cell a wrong cat was put in is final: nothing changes, nothing costs
     this.calmLast = { i, t: now };
     if (v === CAT) {
       this.takeCat(i);
@@ -709,11 +738,60 @@ export class Board {
       haptic(UI_HAPTICS.remove);
       return;
     }
+    if (isMistake(this.n, this.level.solution, i)) { this.miss(i); return; }
     this.put(i, CAT);
-    if (isMistake(this.n, this.level.solution, i)) this.errors++;
     mark('cat', this.tapT);
     this.meow(i);
     for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
+  }
+
+  /**
+   * Calm mode, a cat tapped into a cell it does not belong in: it shows up worried, shakes its head with the gentle clash feedback and
+   * leaves after MISS_MS; the cell keeps a cross and one life is gone. The cross goes into the state at once (so a save or a reload in
+   * the middle is consistent) and makes no undo step; the cat is only a temporary element on top of it.
+   */
+  miss(i) {
+    this.errors++;
+    this.missed.add(i);
+    this.setRaw(i, STITCH, { animate: false });
+    const cross = this.els[i];
+    if (cross) cross.style.visibility = 'hidden'; // until the cat has left
+    const anim = !reduced();
+    const cat = catEl(this.skin, 'worried', `miss${anim ? ' drop' : ''}`, { px: this.catPx });
+    if (anim) {
+      cat.addEventListener('animationend', () => cat.classList.remove('drop'), { once: true });
+      cat.animate(SHAKE, { duration: 450, delay: 250, easing: 'ease-in-out' });
+    }
+    this.cells[i].appendChild(cat);
+    const t = setTimeout(() => this.missLeave(i), MISS_MS);
+    this.missCats.set(i, { cat, t });
+    sfx.cat(1, this.n, true);
+    setTimeout(() => sfx.oops(), 90);
+    haptic(CLASH_HAPTIC);
+    this.flashCells([i]);
+    this.opts.onMiss && this.opts.onMiss(i);
+  }
+
+  /** The cat of a miss leaves (it fades and shrinks away; under reduced motion it just goes) and the cross shows again. */
+  missLeave(i) {
+    const m = this.missCats.get(i);
+    if (!m) return;
+    this.missCats.delete(i);
+    clearTimeout(m.t);
+    const x = this.els[i];
+    if (x) x.style.visibility = '';
+    this.retire(m.cat, true);
+  }
+
+  /** Takes every cat that is leaving off at once, and shows the crosses under them. */
+  dropMissCats() {
+    for (const [i, { cat, t }] of this.missCats) {
+      clearTimeout(t);
+      cat.remove();
+      const x = this.els[i];
+      if (x) x.style.visibility = '';
+    }
+    this.missCats.clear();
   }
 
   /** Calm mode: the cat in `i` leaves, and with it the automatic crosses no other cat explains (all one undo step). */
@@ -852,6 +930,7 @@ export class Board {
 
   destroy() {
     this.locked = true;
+    this.dropMissCats();
     fadeLights();
     this.wrap.remove();
   }

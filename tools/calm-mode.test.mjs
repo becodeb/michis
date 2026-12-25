@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { countSolutions } from './solver.mjs';
-import { CALM_TIPS, tipFor, freedBy, isStuck } from '../public/js/calm.js';
+import { CALM_TIPS, tipFor, freedBy, isStuck, LIVES, livesLeft, livesLabel, validMissed, withoutWrongCats } from '../public/js/calm.js';
 import { locateCalm, lapLevel } from '../public/js/sequence.js';
 import { parseLevel, relatedCells, isSolved } from '../public/js/rules.js';
 import * as store from '../public/js/storage.js';
@@ -15,6 +15,7 @@ test('tips: the first levels each teach one rule, the rest say nothing', () => {
   assert.deepEqual(Object.keys(CALM_TIPS).map(Number), [1, 2, 3, 4, 5, 6, 7, 16, 61, 271]);
   assert.equal(tipFor(1), 'Tocá una casilla para poner un michi. Va uno en cada color.');
   assert.equal(tipFor(7), '¿No sabés cómo seguir? Tocá Pista las veces que quieras.');
+  assert.equal(tipFor(6), 'Si un michi no va ahí, se va solo y perdés una vida.');
   assert.equal(tipFor(8), null);
   assert.equal(tipFor(301), null);
   for (const t of Object.values(CALM_TIPS)) assert.ok(t.length > 20 && t.length < 90);
@@ -160,4 +161,61 @@ test('normal mode for a player who never used calm mode is as it was', () => {
   assert.equal(r.newSkin.id, 'bengala');
   assert.equal(r.milestone, 'medal');
   assert.equal(store.get().calm.next, 1);
+});
+
+test('lives: three, one gone for each different cell a wrong cat was put in, never below zero', () => {
+  assert.equal(LIVES, 3);
+  assert.equal(livesLeft(new Set()), 3);
+  assert.equal(livesLeft([]), 3);
+  assert.equal(livesLeft(undefined), 3); // an old save has no `missed`
+  assert.equal(livesLeft('x'), 3);
+  assert.equal(livesLeft(new Set([4])), 2);
+  assert.equal(livesLeft([4, 4]), 2); // the same cell twice is one life
+  assert.equal(livesLeft(new Set([1, 2, 3])), 0);
+  assert.equal(livesLeft([1, 2, 3, 4, 5]), 0);
+});
+
+test('lives: what a screen reader hears', () => {
+  assert.equal(livesLabel(3), 'Te quedan 3 vidas');
+  assert.equal(livesLabel(2), 'Te quedan 2 vidas');
+  assert.equal(livesLabel(1), 'Te queda 1 vida');
+  assert.equal(livesLabel(0), 'No te quedan vidas');
+});
+
+test('validMissed keeps only whole cells of the board that are not in the solution, each once', () => {
+  const { n, solution } = parseLevel(pack[7]);
+  const right = solution[0]; // row 0, the column of its cat
+  const wrong = right === 0 ? 1 : 0;
+  assert.deepEqual(validMissed(n, solution, [wrong, wrong]), [wrong]);
+  assert.deepEqual(validMissed(n, solution, [right, -1, n * n, 1.5, '3', null]), []);
+  assert.deepEqual(validMissed(n, solution, undefined), []);
+  assert.deepEqual(validMissed(n, solution, { length: 2 }), []);
+});
+
+test('withoutWrongCats: an old save loses its wrong cats and the crosses only they explained, and keeps the rest', () => {
+  const b = board();
+  const { n, reg } = b;
+  const { solution } = parseLevel(pack[7]);
+  const right = solution.map((c, r) => r * n + c);
+  // one right cat, one wrong cat far from it
+  cat(b, right[0]);
+  const wrong = b.marks.findIndex((v, k) => v === 0 && k >= n * 3 && !relatedCells(n, reg, right[0]).includes(k) && solution[(k / n) | 0] !== k % n);
+  assert.ok(wrong > 0);
+  const crossed = b.marks.slice();
+  cat(b, wrong);
+  b.marks[right[2]] = 1; // a cross by hand stays
+  const out = withoutWrongCats(n, reg, solution, b.marks);
+  assert.equal(out[wrong], 0);
+  assert.equal(out[right[0]], 2);
+  assert.equal(out[right[2]], 1);
+  for (const k of relatedCells(n, reg, wrong)) {
+    // a cell still ruled out by the right cat keeps its cross; the others are empty again
+    if (!relatedCells(n, reg, right[0]).includes(k) && b.marks[k] === 3 && k !== right[2]) assert.equal(out[k], 0, `cell ${k}`);
+  }
+  for (const k of relatedCells(n, reg, right[0])) if (crossed[k] === 3 && k !== right[2]) assert.equal(out[k], 3);
+  assert.notEqual(out, b.marks); // a copy
+  assert.equal(b.marks[wrong], 2); // the original is untouched
+  // nothing wrong: nothing changes
+  const same = withoutWrongCats(n, reg, solution, crossed);
+  assert.deepEqual([...same], [...crossed]);
 });

@@ -15,7 +15,10 @@ The normal campaign needs pairs of colours (T4) at level 9 and 7x7 boards at lev
 - One tap places a cat, another removes it. A second touch on the same cell within half a second is ignored (shaky hands).
   Crosses are drawn by the game, and go away with the cat that made them. A tap on such a cross shows which cat explains it.
 - One short rule at a time in the first levels. The hint button calls for attention after a while without a move, or when a
-  colour has no room left. The board still never says that a cat is wrong (owner's rule): only a hint does.
+  colour has no room left.
+- Three lives (owner 2026-12-25: so she notices whether a cat is well placed). A cat off the solution shakes its head, leaves and its
+  cell stays crossed; it costs one life. At zero the same level starts over with three. Only calm mode: the normal board still never
+  says that a cat is wrong.
 - No clock, errors, crowns or challenge link; bigger text; home without the daily challenge and friends (both are for the hard game).
 - Cats and medals are earned in either mode with the same thresholds, and are kept in both.
 
@@ -28,6 +31,7 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
       tests. Route: delegated direct (writer trigger: 2+ non-trivial files).
 - [x] C3 Browser check `scripts/check-calm.mjs` (played as a player would), regressions of the existing checks, screenshots.
 - [x] C4 Version bump, merge into `feat/mvp`, deploy.
+- [x] C5 Three lives. Branch `feat/calm-lives`. Route: delegated direct (writer trigger: board, game screen, styles, checks).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -42,3 +46,5 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   check-calm green against production.
 - 2026-12-24: auto-deploy (owner's request): a GitHub push webhook on `becodeb/michis` calls Coolify's manual webhook, signed with
   the secret stored in Coolify. From now on every push to `feat/mvp` goes to production; work in progress belongs on other branches.
+- 2026-12-25: C5 done by a delegated writer, diff and screenshots reviewed by the parent. Unit 173, check-calm, smoke, check-features
+  and check-hard pass locally. Not checked: a real phone, the sound, reduced motion.

@@ -9,8 +9,8 @@ import * as store from '../storage.js';
 import * as api from '../api.js';
 import { fmtTime, solveLine, longDate, shortDate, todayStr, boardSig, isEndless } from '../levels.js';
 import { recordSolve, nextTarget } from '../progress.js';
-import { tipFor, isStuck } from '../calm.js';
-import { burst } from '../fx.js';
+import { tipFor, isStuck, livesLabel, validMissed, LIVES } from '../calm.js';
+import { burst, reduced } from '../fx.js';
 import { sfx, haptic, hapticPatterns } from '../audio.js';
 import { UI_HAPTICS } from '../haptic-sets.js';
 import { go, back } from '../nav.js';
@@ -21,6 +21,7 @@ import { dailyBlock } from '../daily-rank-view.js';
 const SAVE_MS = 400;
 const STRIP_H = 36; // the cat strip over the board (styles.css)
 const NUDGE_MS = 25000; // calm mode: this long without a change on the board and the hint button calls for attention
+const LOST_MS = 1200; // calm mode: from the last life going to the sheet that offers another go
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -39,7 +40,8 @@ export function gameScreen(opts) {
   const teleLevel = tele.level({ num: daily ? 0 : num, mode, n: level.n });
   const title = daily ? 'Desafío del día' : `Nivel ${num}`;
   const sub = daily ? cap(longDate(opts.date)) : `Tablero ${level.n}×${level.n}`;
-  const timerEl = calm ? h('span') : h('span', { class: 'timer' }, '0:00'); // calm mode shows no clock (the third column of the bar stays)
+  const hearts = calm ? livesEl() : null;
+  const timerEl = calm ? hearts.el : h('span', { class: 'timer' }, '0:00'); // calm mode shows no clock: the third column of the bar holds the lives
   if (!calm && !store.settings().showTimer) timerEl.style.visibility = 'hidden';
   const strip = catStrip(level.n);
   const stage = h('div', { class: 'stage' }, strip.el);
@@ -50,6 +52,7 @@ export function gameScreen(opts) {
     if (board.isEmpty) return;
     // Borrar starts the level over, clock included: the time saved and shown goes back to 0:00
     ask('¿Borrar todo el tablero?', 'Borrar', () => {
+      if (calm) { restart(); return; } // calm mode: the same level over, with its three lives
       hintView.dismiss();
       elapsed = 0;
       last = performance.now();
@@ -64,7 +67,7 @@ export function gameScreen(opts) {
   const toolbar = h('div', { class: 'toolbar' }, undoBtn, hintBtn, clearBtn);
 
   const el = h('main', { class: 'screen game' },
-    h('header', { class: 'topbar' },
+    h('header', { class: `topbar${calm ? ' has-lives' : ''}` },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onclick: () => { sfx.button(); back(); } }, iconEl('back')),
       h('div', { class: 'mid' }, h('h2', null, title, hardChip(level.hard)), h('p', { class: 'sub' }, sub)),
       timerEl),
@@ -84,13 +87,17 @@ export function gameScreen(opts) {
     // calm mode: one tap per cat and the crosses always drawn; the corners trick belongs to the hard game
     ...(calm ? { calm: true, settings: () => ({ ...store.settings(), autoX: true }) } : { onCorners: () => store.findLook('mono') }), // home tells, never the board
     onChange: () => { hintView.notify(); save(); updateUi(); nudgeArm(); if (!finished && board.solved()) finish(); },
+    // a wrong cat in calm mode changes no step, so the board tells the screen itself
+    onMiss: () => { hintView.dismiss(); save(true); updateUi(); nudgeArm(); if (!board.lives) lose(); },
   });
   const hintView = new HintView(board, stage, { onShown: () => save(true) });
   // a saved game is only loaded for the board it was played on (endless boards were regenerated once; a changed board drops it)
   const sig = boardSig(level);
   let saved = alreadySolved ? null : store.getBoard(key);
   if (saved && (saved.sig ? saved.sig !== sig : isEndless(level))) { store.dropBoard(key); saved = null; }
-  if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0, saved.errors || 0); }
+  // a calm save with no lives left opens as a fresh board
+  if (saved && calm && validMissed(board.n, board.level.solution, saved.missed).length >= LIVES) { store.dropBoard(key); saved = null; }
+  if (saved) { elapsed = saved.ms || 0; board.load(saved.marks, saved.hints || 0, saved.errors || 0, saved.missed); }
 
   // The board is written to localStorage (the whole store, as JSON) at most once per burst of marks, never on every one: a
   // drag or a quick run of taps costs one write. It is flushed at once when the page is hidden or left, and for a hint.
@@ -105,23 +112,59 @@ export function gameScreen(opts) {
     saveTimer = 0;
     if (finished) return;
     sync();
-    store.putBoard(key, { sig, marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints, errors: board.errors });
+    store.putBoard(key, { sig, marks: board.serialize(), ms: Math.round(elapsed), hints: board.hints, errors: board.errors, ...(calm ? { missed: [...board.missed] } : {}) });
   }
+  let out = false; // calm mode: no lives left, the board is locked until "Probar de nuevo"
   function updateUi() {
-    undoBtn.disabled = !board.canUndo;
-    clearBtn.disabled = board.isEmpty;
+    undoBtn.disabled = out || !board.canUndo;
+    hintBtn.disabled = out;
+    clearBtn.disabled = out || board.isEmpty;
     strip.set(board.goodCats);
+    if (calm) hearts.set(board.lives);
   }
   updateUi();
 
+  // Calm mode, the last life: the board locks and, a moment after the cat has left, a kind sheet offers the same level again.
+  let lostT = 0;
+  let lostSheet = null;
+  function lose() {
+    out = true;
+    board.locked = true;
+    nudgeOff();
+    updateUi();
+    lostT = setTimeout(openLost, LOST_MS);
+  }
+  function openLost() {
+    lostT = 0;
+    const root = h('div', { class: 'lost' },
+      h('h2', null, 'Se terminaron las vidas'),
+      h('p', { class: 'lead' }, 'No pasa nada. Empezá este nivel otra vez, con tres vidas.'),
+      h('div', { class: 'actions' },
+        btn('Probar de nuevo', 'primary', () => restart()),
+        btn('Volver', 'ghost', () => { lostSheet.close(); back(); })));
+    lostSheet = openSheet(root, { dismissible: false, cls: 'lost-sheet' });
+  }
+  /** Calm mode, "Probar de nuevo" and Borrar: this level over in place, with three lives and nothing to undo. */
+  function restart() {
+    clearTimeout(lostT);
+    lostT = 0;
+    if (lostSheet) { lostSheet.close(); lostSheet = null; }
+    out = false;
+    hintView.dismiss();
+    board.restart();
+    updateUi();
+    save(true);
+    nudgeArm();
+  }
+
   // Calm mode: the hint button asks for a tap after a while without a change, or at once when a colour, row or column has no room left.
-  // The board never says a cat is wrong; only this nudge and a hint do. It goes away on the next change or when the hint is pressed.
+  // A cat off the solution is told by the lives (see Board.miss); this nudge is for a board that is stuck anyway, or a player who stopped. It goes away on the next change or when the hint is pressed.
   let nudgeT = 0;
   function nudgeOff() { clearTimeout(nudgeT); nudgeT = 0; hintBtn.classList.remove('nudge-hint'); }
   function nudgeArm() {
     if (!calm) return;
     nudgeOff();
-    if (finished || document.hidden) return;
+    if (finished || out || document.hidden) return;
     if (isStuck(board.n, board.level.reg, board.marks)) hintBtn.classList.add('nudge-hint');
     else nudgeT = setTimeout(() => hintBtn.classList.add('nudge-hint'), NUDGE_MS);
   }
@@ -323,6 +366,7 @@ export function gameScreen(opts) {
     destroy() {
       clearTimeout(timer);
       clearTimeout(nudgeT);
+      clearTimeout(lostT);
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', flush);
@@ -348,6 +392,24 @@ function catStrip(n) {
       shown = k;
       slots.forEach((s, i) => s.classList.toggle('on', i < k));
       el.setAttribute('aria-label', `${k} de ${n} michis`);
+    },
+  };
+}
+
+/** Calm mode: the lives as hearts in the third column of the top bar. The one just lost shakes (nothing moves under reduced motion). */
+function livesEl() {
+  const beats = Array.from({ length: LIVES }, () => h('span', { class: 'life' }, iconEl('heart')));
+  const el = h('div', { class: 'lives', role: 'img' }, beats);
+  let shown = -1;
+  return {
+    el,
+    set(k) {
+      if (k === shown) return;
+      const lost = shown >= 0 ? beats[k] : null; // the heart that was full and is not any more
+      beats.forEach((b, i) => b.classList.toggle('lost', i >= k));
+      if (lost && k < shown && !reduced()) lost.animate([{ transform: 'scale(1.5) rotate(-12deg)' }, { transform: 'scale(0.8) rotate(8deg)', offset: 0.45 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
+      shown = k;
+      el.setAttribute('aria-label', livesLabel(k));
     },
   };
 }

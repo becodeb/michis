@@ -1,10 +1,11 @@
 // Calm mode ("Modo tranquilo"), played as a player would at 390x844 with touch.
 //   PW_DIR=~/.cache/michis-pw BASE=http://localhost:3000 node scripts/check-calm.mjs
 // Off by default, the switch in Settings, a first level by single taps, what a cat leaving takes with it, the shaky-hand rules, the
-// hint nudge, the win sheet, reload, switching back, cats earned in calm mode, and that nothing of it ever reaches the server.
+// hint nudge, the win sheet, reload, switching back, cats earned in calm mode, and that nothing of it ever reaches the server. Then the
+// three lives: a wrong cat leaves and costs one, its cell stays crossed for good, the sheet at zero, and the normal board that never says so.
 import fs from 'node:fs';
 import os from 'node:os';
-import { launch, BASE, cellCenter, tapCell, settled } from './lib.mjs';
+import { launch, BASE, cellCenter, tapCell, settled, doubleTap } from './lib.mjs';
 import { parseLevel, relatedCells } from '../public/js/rules.js';
 
 const results = [];
@@ -123,12 +124,13 @@ try {
   s = await snap();
   check('a small slip of the finger still counts as a tap on the start cell', same(s.cat, [B, D]) && s.stitch.length === 0, JSON.stringify(s));
 
-  // the hint button calls for attention when a colour has no room left
+  // the hint button calls for attention when a colour has no room left (a wrong cat is a miss now: the crosses come from a drag)
   check('no nudge while there is room', (await page.locator('.tool.hint.nudge-hint').count()) === 0);
   const single = [...new Set(parseLevel(L1).reg)].map((g) => [...parseLevel(L1).reg].flatMap((v, i) => (v === g ? [i] : []))).find((c) => c.length === 1 && !s.cat.includes(c[0]) && !s.auto.includes(c[0]));
-  const x = related(L1, single[0]).find((k) => ![...s.cat, ...s.auto, ...s.stitch].includes(k));
-  await wait(); await tapCell(page, x); await wait(400);
-  check('hint gets nudge-hint at once when a colour is left without room', (await page.locator('.tool.hint.nudge-hint').count()) === 1, `cell ${x} crosses out ${single[0]}`);
+  const sc0 = await cellCenter(page, single[0]);
+  const toward = single[0] % 4 < 3 ? p : -p;
+  await wait(); await drag(sc0, { x: sc0.x + toward * 1.2, y: sc0.y }); await wait(400);
+  check('hint gets nudge-hint at once when a colour is left without room', (await page.locator('.tool.hint.nudge-hint').count()) === 1, `cross on cell ${single[0]} (colour ${parseLevel(L1).reg[single[0]]})`);
   await page.click('.tool.hint'); await page.waitForSelector('.hint-bubble');
   check('pressing the hint takes the nudge away', (await page.locator('.tool.hint.nudge-hint').count()) === 0);
   await page.click('.hint-bubble .x'); await wait(300);
@@ -260,6 +262,150 @@ try {
   const small = await page.evaluate(() => ({ board: document.querySelector('.board').getBoundingClientRect(), bar: document.querySelector('.toolbar').getBoundingClientRect(), tip: document.querySelector('.calm-tip').getBoundingClientRect(), vh: innerHeight, sw: document.documentElement.scrollWidth, w: innerWidth, tipPx: parseFloat(getComputedStyle(document.querySelector('.calm-tip')).fontSize) }));
   check('360x640 level 1: tip, board and toolbar all fit', small.tip.bottom <= small.board.top + 20 && small.board.bottom <= small.bar.top + 1 && small.bar.bottom <= small.vh && small.sw <= small.w && small.tipPx >= 20, JSON.stringify([small.tip.bottom, small.board.top, small.board.bottom, small.bar.top, small.bar.bottom]));
   await page.screenshot({ path: `${SHOTS}/level1-360x640.png` });
+
+  // ---- 12. three lives (360x640) ----
+  await seed(calmSeed(1));
+  await open(1);
+  const wrongOf = (lv) => { const q = parseLevel(lv); return Array.from({ length: q.n * q.n }, (_, i) => i).filter((i) => q.solution[(i / q.n) | 0] !== i % q.n); };
+  const W = wrongOf(L1); // cells of level 1 that are not in its solution
+  const W1 = W[0];
+  const W2 = W[5];
+  const W3 = W[10];
+  const heartsInfo = () => page.evaluate(() => {
+    const el = document.querySelector('.topbar .lives');
+    const hs = [...document.querySelectorAll('.topbar .lives .life')];
+    const r = hs.map((x) => x.getBoundingClientRect());
+    const mid = document.querySelector('.topbar .mid h2').getBoundingClientRect();
+    return { n: hs.length, lost: hs.filter((x) => x.classList.contains('lost')).length, label: el && el.getAttribute('aria-label'), role: el && el.getAttribute('role'), min: Math.min(...r.map((b) => Math.min(b.width, b.height))), midOff: Math.abs((mid.left + mid.right) / 2 - innerWidth / 2), overlap: mid.right > r[0].left || mid.left < document.querySelector('.topbar .icon-btn').getBoundingClientRect().right, sw: document.documentElement.scrollWidth, w: innerWidth, opLost: hs.map((x) => +getComputedStyle(x).opacity) };
+  });
+  const cellState = (i) => page.evaluate((i) => {
+    const c = document.querySelectorAll('.board .cell')[i];
+    const st = c.querySelector('.st:not(.leaving)');
+    return { cat: !!c.querySelector('.cat:not(.leaving)'), expr: c.querySelector('.cat') && c.querySelector('.cat').dataset.expr, cross: !!st, hidden: !!st && getComputedStyle(st).visibility === 'hidden', clash: !!c.querySelector('.clash') };
+  }, i);
+  const lives = async () => (await heartsInfo()).lost;
+  const saved = async () => (await store()).boards['t:1'];
+  const missAt = async (i) => { await tapCell(page, i); await wait(250); };
+
+  let hi = await heartsInfo();
+  check('lives: three hearts, none lost, a role and a label, 22px or more each', hi.n === 3 && hi.lost === 0 && hi.role === 'img' && hi.label === 'Te quedan 3 vidas' && hi.min >= 22, JSON.stringify(hi));
+  check('lives: the title stays centred, nothing overlaps or overflows at 360px', hi.midOff <= 2 && !hi.overlap && hi.sw <= hi.w, JSON.stringify([hi.midOff, hi.overlap, hi.sw]));
+  await tapCell(page, W1); await wait(300);
+  let cs = await cellState(W1);
+  check('a wrong cat shows worried on its cell, over a hidden cross, with the red flash', cs.cat && cs.expr === 'worried' && cs.cross && cs.hidden && cs.clash, JSON.stringify(cs));
+  hi = await heartsInfo();
+  check('...and one heart is gone at once', hi.lost === 1 && hi.label === 'Te quedan 2 vidas' && hi.opLost[0] === 1 && hi.opLost[2] < 0.5, JSON.stringify(hi));
+  await page.screenshot({ path: `${SHOTS}/lives-miss-360x640.png` });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await wait(250);
+  await page.screenshot({ path: `${SHOTS}/lives-miss-dark-360x640.png` });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await wait(900);
+  cs = await cellState(W1);
+  check('the cat leaves by itself and the cell keeps its cross', !cs.cat && cs.cross && !cs.hidden, JSON.stringify(cs));
+  let sv = await saved();
+  check('no step to undo and the cell is saved as a cross with the miss', (await page.locator('button[aria-label="Deshacer"]').isDisabled()) && sv.marks[W1] === '1' && JSON.stringify(sv.missed) === JSON.stringify([W1]), JSON.stringify(sv));
+  await wait(); await tapCell(page, W1); await wait(300);
+  cs = await cellState(W1);
+  check('tapping the missed cell again costs nothing and changes nothing (it only flashes)', (await lives()) === 1 && !cs.cat && cs.cross && cs.clash && JSON.stringify((await saved()).missed) === JSON.stringify([W1]));
+  await wait(900);
+
+  await page.reload(); await page.waitForSelector('.board .cell'); await settled(page); await wait(400);
+  cs = await cellState(W1);
+  check('reload keeps the hearts and the cross', (await lives()) === 1 && !cs.cat && cs.cross && !cs.hidden);
+
+  // a cross drawn by hand is not a missed cell: tapping it tries a cat and can cost a life
+  const w2c = await cellCenter(page, W2);
+  const toward2 = W2 % 4 < 3 ? p * 1.2 : -p * 1.2;
+  await drag(w2c, { x: w2c.x + toward2, y: w2c.y }); await wait(500);
+  check('a drag draws the hand crosses (and costs nothing)', (await snap()).stitch.includes(W2) && (await lives()) === 1);
+  await tapCell(page, W2); await wait(300);
+  cs = await cellState(W2);
+  check('a cross drawn by hand still tries a cat: it is a miss', cs.cat && cs.expr === 'worried' && (await lives()) === 2 && JSON.stringify((await saved()).missed.sort()) === JSON.stringify([W1, W2].sort()));
+  await wait(900);
+  // undo never brings back a missed cell or its life
+  const [Ar] = solutionCells(L1);
+  await wait(); await tapCell(page, Ar); await wait(400);
+  await page.click('button[aria-label="Deshacer"]'); await wait(300);
+  await page.click('button[aria-label="Deshacer"]').catch(() => {}); await wait(300);
+  s = await snap();
+  check('undo never clears a missed cell or gives a life back', s.stitch.includes(W1) && s.stitch.includes(W2) && (await lives()) === 2 && s.cat.length === 0, JSON.stringify(s));
+  // an erasing drag skips a missed cell
+  const w1c = await cellCenter(page, W1);
+  const toward1 = W1 % 4 < 3 ? p * 1.2 : -p * 1.2;
+  await drag(w1c, { x: w1c.x + toward1, y: w1c.y }); await wait(400);
+  check('a drag over a missed cell does not erase it', (await snap()).stitch.includes(W1) && (await lives()) === 2);
+
+  // Borrar is the same restart: the lives come back and there is nothing to undo
+  await page.click('.tool.trash'); await page.waitForSelector('.popover'); await page.click('.popover .btn.primary'); await wait(500);
+  hi = await heartsInfo(); s = await snap();
+  check('Borrar gives the three lives back and an empty board with nothing to undo', hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.locator('button[aria-label="Deshacer"]').isDisabled()) && (await page.locator('.tool.trash').isDisabled()));
+  check('...and the save says so', JSON.stringify((await saved()).missed) === '[]' && /^0+$/.test((await saved()).marks));
+
+  // the third miss: the sheet
+  await missAt(W1); await wait(); await missAt(W2); await wait(); await missAt(W3);
+  hi = await heartsInfo();
+  check('three misses leave no hearts and the label says so', hi.lost === 3 && hi.label === 'No te quedan vidas', JSON.stringify(hi));
+  check('the board is locked and the toolbar disabled at once', (await page.locator('.tool:disabled').count()) === 3 && !(await page.locator('.sheet').count()));
+  await wait(700); // the last wrong cat has left
+  await tapCell(page, Ar); await wait(300);
+  check('a tap on the locked board does nothing', (await snap()).cat.length === 0);
+  await page.waitForSelector('.sheet .lost', { timeout: 3000 });
+  await wait(500);
+  check('the sheet is kind and offers two ways out', (await page.textContent('.sheet h2')) === 'Se terminaron las vidas' && (await page.textContent('.sheet p')) === 'No pasa nada. Empezá este nivel otra vez, con tres vidas.' && (await page.locator('.sheet .btn').allTextContents()).join('|') === 'Probar de nuevo|Volver');
+  await page.mouse.click(195, 100); await wait(400);
+  check('it cannot be dismissed by a tap outside', (await page.locator('.sheet .lost').count()) === 1);
+  await page.screenshot({ path: `${SHOTS}/lives-zero-360x640.png` });
+  await page.click('.sheet .btn.primary'); await wait(600);
+  hi = await heartsInfo(); s = await snap();
+  check('"Probar de nuevo": same level, empty board, three hearts, no sheet', (await page.locator('.sheet').count()) === 0 && hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.evaluate(() => location.hash)) === '#/calm/1');
+  check('...unlocked with the toolbar right (nothing to undo or clear, hint ready)', (await page.locator('button[aria-label="Deshacer"]').isDisabled()) && (await page.locator('.tool.trash').isDisabled()) && !(await page.locator('.tool.hint').isDisabled()));
+  await tapCell(page, Ar); await wait(400);
+  check('...and a right cat can be put again', (await snap()).cat.includes(Ar) && (await lives()) === 0);
+  sv = await saved();
+  check('...the save has no misses', JSON.stringify(sv.missed) === '[]' && sv.marks[Ar] === '2');
+
+  // leaving at zero lives and coming back: a fresh board
+  await wait(); await page.click('.tool.trash'); await page.waitForSelector('.popover'); await page.click('.popover .btn.primary'); await wait(400);
+  await missAt(W1); await wait(); await missAt(W2); await wait(); await missAt(W3);
+  await page.waitForSelector('.sheet .lost', { timeout: 3000 }); await wait(500);
+  await page.click('.sheet .btn.ghost'); await page.waitForSelector('.home'); await settled(page);
+  await open(1);
+  hi = await heartsInfo(); s = await snap();
+  check('going back at zero lives and reopening gives a fresh board with three hearts', hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.locator('.sheet').count()) === 0, JSON.stringify([hi.lost, s]));
+  // reloading at zero lives: the same
+  await missAt(W1); await wait(); await missAt(W2); await wait(); await missAt(W3);
+  await page.waitForSelector('.sheet .lost', { timeout: 3000 }); await wait(500);
+  await page.reload(); await page.waitForSelector('.board .cell'); await settled(page); await wait(500);
+  hi = await heartsInfo(); s = await snap();
+  check('reloading at zero lives gives a fresh board too', hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.locator('.sheet').count()) === 0);
+
+  // the tip of level 6
+  await seed(calmSeed(6)); await open(6);
+  check('level 6 tells about the lives', (await tip()) === 'Si un michi no va ahí, se va solo y perdés una vida.');
+
+  // an old save with a wrong cat opens without it, without charging a life
+  await page.goto(BASE + '/'); await page.waitForSelector('.home'); await wait(300);
+  const wrongCat = W[3];
+  const goodOld = solutionCells(L1).find((c) => c !== wrongCat && !related(L1, wrongCat).includes(c) && c !== wrongCat);
+  const merged = new Array(16).fill(0);
+  for (const c of [goodOld, wrongCat]) { merged[c] = 2; for (const k of related(L1, c)) if (merged[k] === 0) merged[k] = 3; }
+  await page.evaluate((d) => localStorage.setItem('michis.v1', JSON.stringify(d)), calmSeed(1, { boards: { 't:1': { marks: merged.join(''), ms: 0, hints: 0, errors: 1 } } }));
+  await page.reload(); await page.waitForSelector('.home'); await wait(400);
+  await open(1);
+  s = await snap(); hi = await heartsInfo();
+  check('an old save with a wrong cat opens without it and with three lives', !s.cat.includes(wrongCat) && s.cat.includes(goodOld) && hi.lost === 0, JSON.stringify([s, wrongCat, goodOld]));
+
+  // a long title keeps the bar in order
+  await seed(calmSeed(1234)); await open(1234);
+  hi = await heartsInfo();
+  check('"Nivel 1234" fits at 360px with the hearts and stays centred', (await page.textContent('.topbar h2')).includes('Nivel 1234') && hi.midOff <= 2 && !hi.overlap && hi.sw <= hi.w, JSON.stringify([hi.midOff, hi.overlap, hi.sw]));
+
+  // ---- 13. the normal board is as it was: no hearts, and a wrong cat stays ----
+  await seed({ progress: { next: 1, best: {}, migrated: true }, player: PLAYER });
+  await page.evaluate(() => { location.hash = '#/play/1'; }); await page.waitForSelector('.board .cell'); await settled(page); await wait(400);
+  check('normal mode shows no hearts and no calm bar', (await page.locator('.lives').count()) === 0 && (await page.locator('.topbar.has-lives').count()) === 0 && (await page.locator('.timer').count()) === 1);
+  await doubleTap(page, 0); await wait(1800); // level 1 (c001) has its cat of row 0 in column 3, so cell 0 is wrong
+  check('a wrong cat stays on its normal board and is only marked as a clash if it breaks a rule', (await page.locator('.board .cell:first-child .cat').count()) === 1);
 
   check('no console errors', errors.length === 0, errors.join(' | '));
 } catch (e) {
