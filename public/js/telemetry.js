@@ -16,6 +16,8 @@ const MARK_WINDOW_MS = 1500; // a long frame this soon after a mark is blamed on
 let force = false;
 try { force = !!localStorage.getItem('michis.perf.force'); } catch { /* storage blocked */ }
 const on = !(navigator.webdriver && !force);
+/** False under automation (unless michis.perf.force is set): plays.js follows the same rule, so browser checks never dirty the data. */
+export const reporting = on;
 
 const IID_KEY = 'michis.perf.id';
 const LAST_KEY = 'michis.perf.last';

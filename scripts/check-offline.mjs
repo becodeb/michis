@@ -111,7 +111,7 @@ await open();
 if (await page.locator('.home').count()) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.progress.next = 900; localStorage.setItem('michis.v1', JSON.stringify(d)); });
   await open('#/play/900'); await page.waitForSelector('.board .cell', { timeout: 8000 }).catch(() => {});
-  check('down: level 900 is playable', (await page.locator('.board .cell').count()) >= 81);
+  check('down: level 900 is playable', (await page.locator('.board .cell').count()) === (await levels('(m) => m.levelByNumber(900)')).n ** 2);
   // every default sound (cat G, cross Q, win A) is precached: the level plays with the server gone
   await open('#/play/900'); await page.waitForSelector('.board .cell', { timeout: 8000 }).catch(() => {});
   await page.mouse.click(200, 30);

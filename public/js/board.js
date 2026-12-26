@@ -325,6 +325,9 @@ export class Board {
 
   /** The colours that have their cat: cats that break no rule with another one (never compared with the solution). */
   get goodRegions() { const v = this.viol(); return new Set(v.cats.filter((c) => !v.bad.has(c)).map((c) => this.level.reg[c])); }
+  /** Tells the screen what the player just did, for plays.js: { what, cell, count, amend } (x cross, c cat, r took away, m miss, a hint applied, u undo, z cleared). Nothing happens when nobody listens. */
+  said(what, cell = -1, count = 1, amend = false) { if (this.opts.onStep) this.opts.onStep({ what, cell, count, amend }); }
+  catCount() { let k = 0; for (let i = 0; i < this.marks.length; i++) if (this.marks[i] === CAT) k++; return k; }
   get canUndo() { return this.hist.length > 0; }
   get isEmpty() { return this.filled === 0; }
   /** Calm mode: the lives left. */
@@ -439,6 +442,7 @@ export class Board {
     sfx.remove();
     this.pruneReleased();
     this.refresh(false);
+    this.said('u', step[0][0], step.length);
     this.opts.onChange && this.opts.onChange();
     return true;
   }
@@ -447,6 +451,7 @@ export class Board {
     if (this.locked || this.isEmpty) return;
     this.begin();
     for (let i = 0; i < this.marks.length; i++) this.put(i, EMPTY);
+    this.said('z', -1, this.step.length);
     sfx.remove();
     this.pruneReleased();
     this.commit();
@@ -454,6 +459,7 @@ export class Board {
 
   /** Calm mode, Borrar and "Probar de nuevo": the same level over, empty, with no history, no missed cell and three lives, and unlocked. */
   restart() {
+    this.said('z', -1, this.filled);
     this.dropMissCats();
     this.step = null;
     for (let i = 0; i < this.marks.length; i++) this.setRaw(i, EMPTY, { animate: false });
@@ -487,6 +493,7 @@ export class Board {
       else this.put(i, EMPTY);
     }
     this.fast = false;
+    this.said('a', targets.length ? targets[0].i : -1, targets.length);
     if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); this.tick(); } else { sfx.remove(); haptic(UI_HAPTICS.remove); }
     this.commit();
     return true;
@@ -606,11 +613,13 @@ export class Board {
         this.fast = true;
         this.put(i, STITCH);
         this.fast = false;
+        drag.changed++;
         if (!drag.marked) { drag.marked = true; mark('xd', drag.evT); }
         sfx.tick();
         this.crossed(i, 0);
       } else if (drag.mode === 'erase' && (cur === STITCH || (cur === AUTO && !this.opts.calm)) && !this.missed.has(i)) {
         this.put(i, EMPTY);
+        drag.changed++;
         sfx.untick(drag.count++);
         this.tick(UI_HAPTICS.remove); // an erasing drag is a row of taps too
       }
@@ -620,7 +629,7 @@ export class Board {
       e.preventDefault();
       board.setPointerCapture(e.pointerId);
       const g = geometry();
-      drag = { id: e.pointerId, r: g.r, pitch: g.pitch, x0: e.clientX, y0: e.clientY, count: 0, mode: null, moved: false, axis: null };
+      drag = { id: e.pointerId, r: g.r, pitch: g.pitch, x0: e.clientX, y0: e.clientY, count: 0, changed: 0, mode: null, moved: false, axis: null };
       drag.start = cellAt(e);
       if (drag.start < 0) { drag = null; return; }
       drag.startVal = this.marks[drag.start];
@@ -660,6 +669,7 @@ export class Board {
       this.tapT = e.timeStamp;
       if (!d.moved && !cancelled) this.tap(d.start);
       else this.lastTap = null;
+      if (d.changed) this.said(d.mode === 'paint' ? 'x' : 'r', d.start, d.changed);
       this.commit();
       if (this.filled === 4) this.fourth();
     };
@@ -697,6 +707,7 @@ export class Board {
       this.marks[i] = lt.orig;
       this.ver++;
       this.put(i, CAT);
+      this.said('c', i, this.catCount(), true); // the first tap said x or r: a double tap is one cat
       if (isMistake(this.n, this.level.solution, i)) this.errors++;
       mark('cat', this.tapT);
       this.meow(i);
@@ -708,11 +719,13 @@ export class Board {
     const orig = this.marks[i];
     if (orig === EMPTY) {
       this.put(i, STITCH);
+      this.said('x', i);
       mark('x', this.tapT);
       sfx.stitch();
       this.crossed(i, 320); // a second tap may still turn it into a cat
     } else {
       this.put(i, EMPTY);
+      this.said('r', i);
       sfx.remove();
       haptic(UI_HAPTICS.remove);
     }
@@ -734,12 +747,14 @@ export class Board {
     this.calmLast = { i, t: now };
     if (v === CAT) {
       this.takeCat(i);
+      this.said('r', i);
       sfx.remove();
       haptic(UI_HAPTICS.remove);
       return;
     }
     if (isMistake(this.n, this.level.solution, i)) { this.miss(i); return; }
     this.put(i, CAT);
+    this.said('c', i, this.catCount());
     mark('cat', this.tapT);
     this.meow(i);
     for (const k of relatedCells(this.n, this.level.reg, i)) if (this.marks[k] === EMPTY) this.put(k, AUTO);
@@ -752,6 +767,7 @@ export class Board {
    */
   miss(i) {
     this.errors++;
+    this.said('m', i);
     this.missed.add(i);
     this.setRaw(i, STITCH, { animate: false });
     const cross = this.els[i];

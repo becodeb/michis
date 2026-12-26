@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isNameColour } from './public/js/looks.js';
+import { validPlay, summarizePlays, inRange, MODES } from './plays.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(ROOT, 'public'));
@@ -24,6 +25,13 @@ const PERF_ROTATE = Number(process.env.PERF_ROTATE_BYTES || 2 * 1024 * 1024);
 const PERF_LIMIT = Number(process.env.PERF_LIMIT || 30); // reports per IP per PERF_WINDOW_MS
 const PERF_WINDOW_MS = Number(process.env.PERF_WINDOW_MS || 600000);
 const PERF_KEY = process.env.PERF_KEY || '';
+const MAX_PLAYS_BODY = 24 * 1024; // one run: a level played move by move (public/js/plays.js caps it at 600 moves)
+const PLAYS_FILE = path.join(DATA_DIR, 'plays.jsonl');
+const PLAYS_OLD = path.join(DATA_DIR, 'plays.1.jsonl');
+const PLAYS_ROTATE = Number(process.env.PLAYS_ROTATE_BYTES || 8 * 1024 * 1024);
+const PLAYS_LIMIT = Number(process.env.PLAYS_LIMIT || 120); // runs per IP per PLAYS_WINDOW_MS, apart from the perf reports' own limit
+const PLAYS_WINDOW_MS = Number(process.env.PLAYS_WINDOW_MS || 600000);
+const PLAYS_CACHE_MS = process.env.PLAYS_CACHE_MS === undefined ? 60000 : Number(process.env.PLAYS_CACHE_MS);
 const MAX_FRIENDS = 200;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -140,19 +148,24 @@ const publicPlayer = (p, today) => ({
 // ---------- field telemetry ----------
 // POST /api/perf appends one anonymous report per line to perf.jsonl (rotated to perf.1.jsonl, one old file kept).
 // GET /api/perf (latest N) and /api/perf/summary need the x-perf-key header to equal PERF_KEY; without PERF_KEY they are 404.
-const perfHits = new Map();
-function perfAllow(ip) {
-  const now = Date.now();
-  const hits = (perfHits.get(ip) || []).filter((t) => now - t < PERF_WINDOW_MS);
-  if (hits.length >= PERF_LIMIT) { perfHits.set(ip, hits); return false; }
-  hits.push(now);
-  perfHits.set(ip, hits);
-  return true;
+/** At most `limit` hits per IP in a sliding window of `windowMs`. */
+function limiter(limit, windowMs) {
+  const hitsOf = new Map();
+  setInterval(() => {
+    const cutoff = Date.now() - windowMs;
+    for (const [ip, hits] of hitsOf) if (!hits.length || hits[hits.length - 1] < cutoff) hitsOf.delete(ip);
+  }, 60000).unref();
+  return (ip) => {
+    const now = Date.now();
+    const hits = (hitsOf.get(ip) || []).filter((t) => now - t < windowMs);
+    if (hits.length >= limit) { hitsOf.set(ip, hits); return false; }
+    hits.push(now);
+    hitsOf.set(ip, hits);
+    return true;
+  };
 }
-setInterval(() => {
-  const cutoff = Date.now() - PERF_WINDOW_MS;
-  for (const [ip, hits] of perfHits) if (!hits.length || hits[hits.length - 1] < cutoff) perfHits.delete(ip);
-}, 60000).unref();
+const perfAllow = limiter(PERF_LIMIT, PERF_WINDOW_MS);
+const playsAllow = limiter(PLAYS_LIMIT, PLAYS_WINDOW_MS);
 
 const clientIp = (req) => String(req.headers['cf-connecting-ip'] || '').trim() || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
 
@@ -278,6 +291,70 @@ function handlePerf(req, url, body) {
   if (sub.length === 1 && sub[0] === 'summary') {
     const reports = readPerf(Number.isInteger(asked) && asked > 0 ? Math.min(asked, 5000) : 2000, (r) => r.kind !== 'diag');
     return { reports: reports.length, devices: summarizePerf(reports) };
+  }
+  throw new HttpError(404, 'not found');
+}
+
+// ---------- plays ----------
+// POST /api/plays appends one run (or one history) per line to plays.jsonl with the server time `at` (rotated to plays.1.jsonl, one old
+// file kept): no name, token, IP or country goes with it. GET /api/plays/levels is public and gives anonymous totals per level, cached
+// in memory (PLAYS_CACHE_MS) so that asking again never reads the files; see plays.mjs.
+function recordPlay(body) {
+  let clean;
+  try { clean = validPlay(body); } catch (e) { throw new HttpError(400, e.message); }
+  const line = JSON.stringify({ ...clean, at: Date.now() }) + '\n';
+  try {
+    if (fs.existsSync(PLAYS_FILE) && fs.statSync(PLAYS_FILE).size + line.length > PLAYS_ROTATE) fs.renameSync(PLAYS_FILE, PLAYS_OLD);
+    fs.appendFileSync(PLAYS_FILE, line);
+  } catch (e) { console.error('plays write failed:', e.message); throw new HttpError(500, 'could not store'); }
+}
+
+function readPlays() {
+  const out = [];
+  for (const f of [PLAYS_OLD, PLAYS_FILE]) { // oldest first
+    let text = '';
+    try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      try { out.push(JSON.parse(line)); } catch { /* a torn line */ }
+    }
+  }
+  return out;
+}
+
+let playsCache = { at: -Infinity, totals: null };
+function playsTotals(mode) {
+  const now = Date.now();
+  if (!playsCache.totals || now - playsCache.at >= PLAYS_CACHE_MS) {
+    const records = readPlays();
+    playsCache = { at: now, totals: Object.fromEntries(MODES.map((m) => [m, summarizePlays(records, m)])) };
+  }
+  return playsCache.totals[mode];
+}
+
+function handlePlays(req, url, body) {
+  const sub = url.pathname.split('/').filter(Boolean).slice(2); // after "api", "plays"
+  if (!sub.length) {
+    if (req.method === 'GET') throw new HttpError(404, 'not found');
+    if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+    if (!playsAllow(clientIp(req))) throw new HttpError(429, 'too many plays');
+    recordPlay(body);
+    return { ok: true };
+  }
+  if (sub.length === 1 && sub[0] === 'levels') {
+    if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+    const mode = url.searchParams.get('mode') ?? 'campaign';
+    if (!MODES.includes(mode)) throw new HttpError(400, 'unknown mode');
+    const bound = (k) => {
+      const v = url.searchParams.get(k);
+      if (v === null) return null;
+      if (!/^\d{1,7}$/.test(v)) throw new HttpError(400, `${k} must be a level number`);
+      return Number(v);
+    };
+    const from = bound('from');
+    const to = bound('to');
+    if (from !== null && to !== null && from > to) throw new HttpError(400, 'from is after to');
+    return inRange(playsTotals(mode), from, to);
   }
   throw new HttpError(404, 'not found');
 }
@@ -539,7 +616,9 @@ const server = http.createServer(async (req, res) => {
       return res.end('ok');
     }
     if (isApi) {
-      if (!allow(req.socket.remoteAddress || '?')) {
+      // behind the proxy everyone shares one address: a phone sending its queue of plays has a bucket apart, so it never slows friends or the daily
+      const plays = url.pathname === '/api/plays' || url.pathname.startsWith('/api/plays/');
+      if (!allow((plays ? 'plays ' : '') + (req.socket.remoteAddress || '?'))) {
         res.setHeader('retry-after', '2');
         return sendJson(res, 429, { error: 'too many requests' });
       }
@@ -548,6 +627,7 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'POST' && body.kind !== 'diag' && Buffer.byteLength(JSON.stringify(body)) > MAX_PERF_BODY) throw new HttpError(413, 'body too large');
         return sendJson(res, 200, handlePerf(req, url, body));
       }
+      if (plays) return sendJson(res, 200, handlePlays(req, url, await readBody(req, MAX_PLAYS_BODY)));
       const body = await readBody(req);
       return sendJson(res, 200, handleApi(req.method, url, body));
     }

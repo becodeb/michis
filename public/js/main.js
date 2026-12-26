@@ -10,6 +10,7 @@ import { go, pending } from './nav.js';
 import * as api from './api.js';
 import { initInstall } from './install.js';
 import { startUpdates } from './update.js';
+import { start as startPlays } from './plays.js';
 import { homeScreen } from './screens/home.js';
 import { gameScreen } from './screens/game.js';
 import { friendsScreen } from './screens/friends.js';
@@ -125,6 +126,7 @@ function startDeferred() {
   deferred = true;
   warmup();
   warmCrosses();
+  startPlays(); // the queue of finished levels and, once per install, the times the phone already had
   Promise.race([soundsSettled(), sleep(4000)]).then(() => idle(startUpdates, 3000));
   // installed: ask the system not to clear the stored game when the phone runs low on space
   if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {});

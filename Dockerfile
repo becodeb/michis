@@ -1,6 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY server.js package.json ./
+COPY server.js plays.mjs package.json ./
 COPY public ./public
 ENV PORT=3000 DATA_DIR=/data
 RUN mkdir -p /data && chown node:node /data

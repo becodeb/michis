@@ -1,0 +1,223 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validPlay, summarizePlays, inRange, MAX_MOVES } from '../plays.mjs';
+import { ranks, spearman, disagreements } from '../scripts/plays-report.mjs';
+
+let seq = 0;
+/** A run of campaign level 7 (a 5x5 board). */
+function run(over = {}) {
+  seq++;
+  return {
+    v: 1, id: seq.toString(16).padStart(16, '0'), iid: 'aaaaaa111111', mode: 'campaign', num: 7, sig: 'c007:abc', n: 5, end: 'win', ms: 20000, hints: 0, errors: 0,
+    resumed: false, marksAtStart: 0, moves: [[2000, 3, 'c', 1], [5000, 9, 'x', 1], [9000, 12, 'c', 2], [20000, 20, 'c', 3]], ...over,
+  };
+}
+
+test('validPlay: a good run comes back clean, with only the known fields', () => {
+  const clean = validPlay({ ...run(), name: 'Eze', token: 'secret', country: 'AR', extra: { a: 1 } });
+  assert.deepEqual(Object.keys(clean).sort(), Object.keys(run()).sort());
+  assert.deepEqual(clean.moves, run().moves);
+  assert.equal(clean.name, undefined);
+  const daily = validPlay(run({ mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x1' }));
+  assert.equal(daily.date, '2026-12-26');
+  assert.equal(validPlay({ ...run(), date: '2026-12-26' }).date, undefined, 'a date only belongs to a daily');
+  assert.equal(validPlay(run({ cut: true })).cut, true);
+  assert.equal('cut' in validPlay(run({ cut: false })), false);
+});
+
+test('validPlay: strict types and ranges', () => {
+  const no = (over, why) => assert.throws(() => validPlay(typeof over === 'function' ? over(run()) : run(over)), why);
+  no({ v: 2 }, /version/);
+  no({ id: 'XYZ' }, /id/);
+  no({ id: 'a'.repeat(15) }, /id/);
+  no({ iid: 'bad id!' }, /iid/);
+  no({ iid: 5 }, /iid/);
+  no({ mode: 'hard' }, /mode/);
+  no({ num: 0 }, /num/);
+  no({ num: '7' }, /num/);
+  no({ mode: 'daily', num: 0, sig: 'd001:x1' }, /date/);
+  no({ mode: 'daily', num: 3, date: '2026-12-26', sig: 'd001:x1' }, /num/);
+  no({ mode: 'daily', num: 0, date: '2026-02-31', sig: 'd001:x1' }, /date/);
+  no({ sig: 'no colon' }, /sig/);
+  no({ n: 2 }, /n must/);
+  no({ n: 5.5 }, /n must/);
+  no({ end: 'won' }, /end/);
+  no({ ms: -1 }, /ms/);
+  no({ ms: 86_400_001 }, /ms/);
+  no({ hints: 201 }, /hints/);
+  no({ errors: 1.5 }, /errors/);
+  no({ resumed: 'no' }, /resumed/);
+  no({ marksAtStart: 26 }, /marksAtStart/);
+  no({ cut: 1 }, /cut/);
+  no({ moves: 'x' }, /moves/);
+  no({ moves: Array.from({ length: MAX_MOVES + 1 }, (_, i) => [i, 0, 'x', 1]) }, /moves/);
+  no({ moves: [[1, 0, 'x']] }, /move is/);
+  no({ moves: [[1, 25, 'x', 1]] }, /cell/);
+  no({ moves: [[1, 0, 'q', 1]] }, /invalid move/);
+  no({ moves: [[1, 0, 'xx', 1]] }, /invalid move/);
+  no({ moves: [[1, 0, 'x', 26]] }, /count/);
+  no({ moves: [[5, 0, 'x', 1], [4, 1, 'x', 1]] }, /move time/); // time never goes back
+  assert.throws(() => validPlay(null), /object/);
+  assert.throws(() => validPlay([]), /object/);
+  assert.throws(() => validPlay({ ...run(), kind: 'other' }), /kind/);
+  assert.equal(validPlay(run({ moves: Array.from({ length: MAX_MOVES }, (_, i) => [i, 0, 'x', 1]) })).moves.length, MAX_MOVES);
+});
+
+test('validPlay: a history lists the times of levels 1 to 230, once each', () => {
+  const h = { v: 1, kind: 'history', iid: 'aaaaaa111111', times: [[1, 30000, 0, 0], [230, 90000, 2, 1]] };
+  assert.deepEqual(validPlay({ ...h, name: 'x' }), h);
+  assert.throws(() => validPlay({ ...h, times: [[231, 1000, 0, 0]] }), /num/);
+  assert.throws(() => validPlay({ ...h, times: [[0, 1000, 0, 0]] }), /num/);
+  assert.throws(() => validPlay({ ...h, times: [[1, 1000, 0, 0], [1, 2000, 0, 0]] }), /twice/);
+  assert.throws(() => validPlay({ ...h, times: [] }), /times/);
+  assert.throws(() => validPlay({ ...h, times: [[1, 1000, 0]] }), /time is/);
+  assert.throws(() => validPlay({ ...h, iid: 'no' }), /iid/);
+});
+
+const campaign = (records) => summarizePlays(records, 'campaign');
+const levelOf = (summary, num = 7) => summary.levels.find((l) => l.num === num);
+
+test('summarizePlays: counts, medians of clean wins, and the clean ones only', () => {
+  const rs = [
+    run({ iid: 'p1p1p1', ms: 10000 }),
+    run({ iid: 'p2p2p2', ms: 20000, hints: 1, errors: 1 }),
+    run({ iid: 'p3p3p3', ms: 40000, hints: 2, errors: 0 }),
+    run({ iid: 'p4p4p4', ms: 5000, resumed: true }), // a resumed win counts as a win, but not in the times
+    run({ iid: 'p5p5p5', end: 'leave', ms: 3000 }),
+    run({ iid: 'p6p6p6', end: 'lost', ms: 8000 }),
+  ];
+  const l = levelOf(campaign(rs));
+  assert.equal(l.sig, 'c007:abc');
+  assert.equal(l.n, 5);
+  assert.equal(l.plays, 6);
+  assert.equal(l.players, 6);
+  assert.equal(l.wins, 4);
+  assert.equal(l.lost, 1);
+  assert.equal(l.left, 1);
+  assert.equal(l.clean, 3);
+  assert.equal(l.ms, 20000);
+  assert.equal(l.hints, 1);
+  assert.equal(l.errors, 0.33);
+  assert.equal(l.firstCat, 2000);
+});
+
+test('summarizePlays: a run id counts once (the last line wins) and so does a player on a level', () => {
+  const snap = run({ iid: 'p1p1p1', end: 'leave', ms: 7000 });
+  const done = { ...snap, end: 'win', ms: 30000 };
+  const again = run({ iid: 'p1p1p1', ms: 5000 }); // the same player winning it again: the first win is theirs
+  const other = run({ iid: 'p2p2p2', ms: 50000 });
+  const l = levelOf(campaign([snap, done, again, other]));
+  assert.equal(l.plays, 3);
+  assert.equal(l.players, 2);
+  assert.equal(l.wins, 3);
+  assert.equal(l.left, 0);
+  assert.equal(l.clean, 2);
+  assert.equal(l.ms, 40000); // 30000 and 50000: the later win of p1 does not count
+});
+
+test('summarizePlays: pace is each player against their own median, so slow and fast people compare', () => {
+  // a fast player (about 10 s) and a slow one (about 100 s) over levels 1 to 3; on level 3 both are twice as slow as usual
+  const rs = [];
+  for (const [iid, base] of [['fast11', 10000], ['slow22', 100000]]) {
+    for (const [num, k] of [[1, 1], [2, 1], [3, 2], [4, 0.5]]) rs.push(run({ iid, num, sig: `c00${num}:q`, ms: base * k }));
+  }
+  const s = campaign(rs);
+  // own median of each player: sorted 0.5, 1, 1, 2 (times base) -> 1 * base
+  assert.equal(levelOf(s, 3).pace, 2);
+  assert.equal(levelOf(s, 4).pace, 0.5);
+  assert.equal(levelOf(s, 1).pace, 1);
+  assert.notEqual(levelOf(s, 3).ms, levelOf(s, 4).ms);
+});
+
+test('summarizePlays: a player with fewer than three levels has no pace', () => {
+  const l = levelOf(campaign([run({ iid: 'a1a1a1' }), run({ iid: 'a1a1a1', num: 8, sig: 'c008:q' })]));
+  assert.equal(l.pace, null);
+  assert.equal(l.ms, 20000);
+});
+
+test('summarizePlays: the wait before each cat, by the cats already on the board, and the slowest one', () => {
+  const moves = (...ts) => ts.map((t, i) => [t, i, 'c', i + 1]);
+  const rs = [
+    run({ iid: 'w1w1w1', moves: moves(1000, 4000, 5000, 15000, 16000) }), // waits 1000 3000 1000 10000 1000
+    run({ iid: 'w2w2w2', moves: moves(3000, 4000, 9000, 10000, 11000) }), // 3000 1000 5000 1000 1000
+    run({ iid: 'w3w3w3', moves: moves(2000, 4000, 5000, 6000, 12000) }), // 2000 2000 1000 1000 6000
+  ];
+  const l = levelOf(campaign(rs));
+  assert.deepEqual(l.waits, [2000, 2000, 1000, 1000, 1000]);
+  assert.deepEqual(l.slowest, { at: 3, ms: 6000 }); // longest waits: 10000 (before cat 4), 5000 (before cat 3), 6000 (before cat 5): median at 3, ms 6000
+  assert.equal(l.firstCat, 2000);
+});
+
+test('summarizePlays: a retry in one run counts the first time a number of cats came up, and a cut run has no waits', () => {
+  const moves = [[1000, 0, 'c', 1], [2000, 0, 'r', 1], [9000, 0, 'c', 1], [10000, 1, 'c', 2]];
+  const l = levelOf(campaign([run({ moves }), run({ iid: 'cut111', cut: true, moves: [[500, 0, 'c', 1]] })]));
+  assert.deepEqual(l.waits.slice(0, 2), [1000, 1000]);
+  assert.equal(l.clean, 2);
+  assert.equal(l.firstCat, 1000);
+});
+
+test('summarizePlays: modes are apart, and daily levels are told apart by sig', () => {
+  const rs = [
+    run(), run({ mode: 'calm', num: 7, sig: 't007:z' }),
+    run({ iid: 'd1d1d1', mode: 'daily', num: 0, date: '2026-12-25', sig: 'd001:x1' }),
+    run({ iid: 'd2d2d2', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd002:x2' }),
+    run({ iid: 'd3d3d3', mode: 'daily', num: 0, date: '2027-01-30', sig: 'd002:x2' }), // the same board on another day
+  ];
+  assert.equal(summarizePlays(rs, 'campaign').levels.length, 1);
+  assert.equal(summarizePlays(rs, 'calm').levels[0].sig, 't007:z');
+  const d = summarizePlays(rs, 'daily');
+  assert.deepEqual(d.levels.map((l) => [l.num, l.sig, l.plays]), [[0, 'd001:x1', 1], [0, 'd002:x2', 2]]);
+});
+
+test('summarizePlays: histories give their own totals, apart from the live ones', () => {
+  const times = (k) => Array.from({ length: 4 }, (_, i) => [i + 1, (i + 1 === 3 ? 2 : 1) * k, 0, 0]);
+  const hs = [
+    { v: 1, kind: 'history', iid: 'h1h1h1', times: times(10000) },
+    { v: 1, kind: 'history', iid: 'h2h2h2', times: times(100000) },
+    { v: 1, kind: 'history', iid: 'h2h2h2', times: times(1) }, // a second one from the same phone is ignored
+  ];
+  const s = campaign([...hs, run()]);
+  assert.equal(s.levels.length, 1);
+  const three = s.history.find((h) => h.num === 3);
+  assert.equal(three.players, 2);
+  assert.equal(three.pace, 2);
+  assert.equal(three.ms, 110000); // 20000 and 200000
+  assert.deepEqual(summarizePlays(hs, 'calm').history, []);
+});
+
+test('summarizePlays: nothing that names a player or a run, a day or a record is in the answer', () => {
+  const rs = [run({ iid: 'secret111111' }), run({ iid: 'secret222222', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x1' }),
+    { v: 1, kind: 'history', iid: 'secret333333', times: [[1, 5000, 0, 0]] }];
+  for (const mode of ['campaign', 'daily', 'calm']) {
+    const text = JSON.stringify(summarizePlays(rs, mode));
+    assert.ok(!/secret|"iid"|"id"|"date"|2026-12|"moves"|"at":\d{9}/.test(text), `${mode}: ${text}`);
+    for (const r of rs) if (r.id) assert.ok(!text.includes(r.id));
+  }
+});
+
+test('summarizePlays: skips what is not a record and ranges keep the levels asked for', () => {
+  const rs = [null, 'x', 5, run({ num: 3, sig: 'c003:a' }), run({ num: 7 }), run({ num: 12, sig: 'c012:a' })];
+  const s = campaign(rs);
+  assert.deepEqual(s.levels.map((l) => l.num), [3, 7, 12]);
+  assert.deepEqual(inRange(s, 5, 10).levels.map((l) => l.num), [7]);
+  assert.deepEqual(inRange(s, 7, null).levels.map((l) => l.num), [7, 12]);
+  assert.deepEqual(inRange(s, null, 3).levels.map((l) => l.num), [3]);
+  assert.equal(inRange(s), s);
+  const d = summarizePlays([run({ mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x1' })], 'daily');
+  assert.equal(inRange(d, 5, 10).levels.length, 1, 'daily levels have no number to range over');
+});
+
+test('the report: ranks with ties, Spearman and the levels that disagree most', () => {
+  assert.deepEqual(ranks([10, 30, 20, 20]), [1, 4, 2.5, 2.5]);
+  assert.equal(spearman([1, 2, 3, 4], [10, 20, 30, 40]), 1);
+  assert.equal(spearman([1, 2, 3, 4], [4, 3, 2, 1]), -1);
+  assert.equal(spearman([1, 1, 1], [1, 2, 3]), null);
+  assert.equal(spearman([1], [1]), null);
+  const rows = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), pace: i + 1, score: i + 1 }));
+  rows[2].pace = 20; // much slower than its score says
+  rows[8].pace = 0; // much faster
+  const d = disagreements(rows, 1);
+  assert.equal(d.slower[0].label, '3');
+  assert.equal(d.faster[0].label, '9');
+  assert.deepEqual(disagreements(rows.map((r) => ({ ...r, pace: r.score })), 3), { slower: [], faster: [] });
+});

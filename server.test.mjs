@@ -530,3 +530,171 @@ test('perf: a diag report may be 60 KB, others stay at 20 KB; /api/perf/diag lis
   assert.equal(sum.reports, 1); // the summary leaves diag runs out
   await stop(P);
 });
+
+// ---------- how levels are played (POST /api/plays, GET /api/plays/levels) ----------
+let runSeq = 0;
+const play = (over = {}) => ({
+  v: 1, id: (++runSeq).toString(16).padStart(16, '0'), iid: 'abc123def456', mode: 'campaign', num: 7, sig: 'c007:abc', n: 5, end: 'win', ms: 20000, hints: 0, errors: 0,
+  resumed: false, marksAtStart: 0, moves: [[2000, 3, 'c', 1], [5000, 9, 'x', 1], [9000, 12, 'c', 2], [20000, 20, 'c', 3]], ...over,
+});
+const playsCall = (s) => async (method, url, body, headers = {}) => {
+  const r = await fetch(`http://127.0.0.1:${s.port}${url}`, {
+    method, headers: { 'content-type': 'application/json', ...headers },
+    body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+  });
+  return { status: r.status, json: await r.json().catch(() => null), headers: r.headers };
+};
+const playLines = (dir, f = 'plays.jsonl') => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('plays: a run is validated, cleaned, size-limited and stored with the server time and nothing else about who sent it', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'plays-'));
+  const P = await start(dir);
+  const pc = playsCall(P);
+  const headers = { 'cf-ipcountry': 'ar', 'cf-connecting-ip': '9.9.9.9', 'x-forwarded-for': '8.8.8.8' };
+  assert.equal((await pc('POST', '/api/plays', { ...play(), name: 'Eze', token: 'secret-token', ip: '1.1.1.1' }, headers)).status, 200);
+  const [row] = playLines(dir);
+  assert.ok(Math.abs(row.at - Date.now()) < 10000);
+  assert.equal(row.name, undefined);
+  assert.equal(row.token, undefined);
+  assert.equal(row.ip, undefined);
+  assert.equal(row.country, undefined);
+  assert.ok(!/9\.9\.9\.9|8\.8\.8\.8|127\.0\.0\.1|secret|Eze|AR"/.test(JSON.stringify(row)));
+  assert.deepEqual(row.moves, play().moves);
+  for (const bad of ['[]', '"x"', '12', 'null', '{nope']) assert.equal((await pc('POST', '/api/plays', bad)).status, 400, bad);
+  for (const over of [{ v: 2 }, { id: 'nope' }, { iid: 'bad id!' }, { mode: 'x' }, { num: 0 }, { end: 'won' }, { ms: -5 }, { n: 99 }, { moves: [[5, 0, 'x', 1], [4, 0, 'x', 1]] }, { moves: [[1, 99, 'x', 1]] }, { kind: 'x' }]) {
+    assert.equal((await pc('POST', '/api/plays', play(over))).status, 400, JSON.stringify(over));
+  }
+  assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[1, 30000, 0, 0], [2, 40000, 1, 0]] })).status, 200);
+  assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[231, 30000, 0, 0]] })).status, 400);
+  // 24 KB is the ceiling: 600 moves fit well under it, a padded body over it is refused and nothing is written
+  const full = play({ moves: Array.from({ length: 600 }, (_, i) => [i * 1000, i % 25, 'x', 1]), cut: true });
+  assert.ok(JSON.stringify(full).length < 24 * 1024);
+  assert.equal((await pc('POST', '/api/plays', full)).status, 200);
+  assert.equal((await pc('POST', '/api/plays', { ...play(), pad: 'x'.repeat(25 * 1024) })).status, 413);
+  assert.equal(playLines(dir).length, 3);
+  await stop(P);
+});
+
+test('plays: only POST on /api/plays, only GET on /api/plays/levels, and the bare GET is not there', async () => {
+  const P = await start(fs.mkdtempSync(path.join(tmp, 'playsm-')));
+  const pc = playsCall(P);
+  assert.equal((await pc('GET', '/api/plays')).status, 404);
+  for (const m of ['PUT', 'PATCH', 'DELETE']) assert.equal((await pc(m, '/api/plays', play())).status, 405, m);
+  for (const m of ['POST', 'PUT', 'DELETE']) assert.equal((await pc(m, '/api/plays/levels', play())).status, 405, m);
+  assert.equal((await pc('GET', '/api/plays/nope')).status, 404);
+  assert.equal((await pc('GET', '/api/plays/levels/x')).status, 404);
+  assert.equal((await pc('GET', '/api/plays/levels')).status, 200); // no data yet: empty totals, no key needed
+  await stop(P);
+});
+
+test('plays: its own limit per IP, apart from the perf reports', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playsrl-'));
+  const P = await start(dir, { PLAYS_LIMIT: '3', PERF_LIMIT: '2', PERF_KEY: 'k' });
+  const pc = playsCall(P);
+  const ip = (a) => ({ 'cf-connecting-ip': a });
+  const st = [];
+  for (let i = 0; i < 5; i++) st.push((await pc('POST', '/api/plays', play(), ip('1.2.3.4'))).status);
+  assert.deepEqual(st, [200, 200, 200, 429, 429]);
+  assert.equal((await pc('POST', '/api/plays', play(), ip('5.6.7.8'))).status, 200);
+  assert.equal((await pc('POST', '/api/perf', report(), ip('1.2.3.4'))).status, 200); // plays used none of perf's
+  assert.equal((await pc('POST', '/api/perf', report(), ip('1.2.3.4'))).status, 200);
+  assert.equal((await pc('POST', '/api/perf', report(), ip('1.2.3.4'))).status, 429);
+  assert.equal((await pc('POST', '/api/plays', play(), ip('1.2.3.4'))).status, 429); // perf used none of plays' either way
+  assert.equal((await pc('GET', '/api/plays/levels', undefined, ip('1.2.3.4'))).status, 200); // reading is not limited by it
+  await stop(P);
+  assert.equal(playLines(dir).length, 4);
+});
+
+test('plays: a phone sending its queue takes no quota from the rest of the API (one address behind the proxy)', async () => {
+  const P = await start(fs.mkdtempSync(path.join(tmp, 'playsq-')), { RATE_BURST: '5', RATE_PER_MIN: '1' });
+  const pc = playsCall(P);
+  const st = [];
+  for (let i = 0; i < 7; i++) st.push((await pc('POST', '/api/plays', play())).status);
+  assert.deepEqual(st, [200, 200, 200, 200, 200, 429, 429]); // still limited, in its own bucket
+  assert.equal((await pc('GET', '/api/friends?token=nope')).status, 401);
+  await stop(P);
+});
+
+test('plays: the file rotates to plays.1.jsonl and only one old file is kept', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playsrot-'));
+  const P = await start(dir, { PLAYS_ROTATE_BYTES: '4000' });
+  const pc = playsCall(P);
+  for (let i = 0; i < 30; i++) assert.equal((await pc('POST', '/api/plays', play({ ms: 1000 + i }))).status, 200);
+  await stop(P);
+  assert.deepEqual(fs.readdirSync(dir).filter((n) => n.startsWith('plays')).sort(), ['plays.1.jsonl', 'plays.jsonl']);
+  assert.ok(fs.statSync(path.join(dir, 'plays.jsonl')).size <= 4000);
+  const ms = playLines(dir).map((r) => r.ms);
+  assert.ok(ms.length < 30 && ms.length >= 1, `${ms.length} lines kept`);
+  assert.equal(ms[ms.length - 1], 1029); // the newest is always kept
+  // the totals read both files, the old one first
+  const P2 = await start(dir);
+  const t = (await playsCall(P2)('GET', '/api/plays/levels')).json;
+  assert.ok(t.levels[0].plays > playLines(dir).length);
+  await stop(P2);
+});
+
+test('plays: GET /api/plays/levels gives anonymous totals, per mode and range, and never an iid, a run id or a record', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playslv-'));
+  const P = await start(dir, { PLAYS_CACHE_MS: '0' });
+  const pc = playsCall(P);
+  const players = ['pl1pl1pl1', 'pl2pl2pl2', 'pl3pl3pl3'];
+  const sent = [];
+  for (const [k, iid] of players.entries()) {
+    for (const num of [3, 7, 12]) { const r = play({ iid, num, sig: `c0${num}:a`, ms: 10000 * (k + 1) * (num === 12 ? 2 : 1) }); sent.push(r); await pc('POST', '/api/plays', r); }
+  }
+  const calm = play({ iid: players[0], mode: 'calm', num: 2, sig: 't002:z' });
+  const daily = play({ iid: players[1], mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x' });
+  for (const r of [calm, daily]) await pc('POST', '/api/plays', r);
+  await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: players[0], times: [[1, 5000, 0, 0], [2, 6000, 0, 0], [3, 9000, 0, 0]] });
+
+  const all = await pc('GET', '/api/plays/levels');
+  assert.equal(all.status, 200);
+  assert.equal(all.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(all.json.levels.map((l) => l.num), [3, 7, 12]);
+  const seven = all.json.levels.find((l) => l.num === 7);
+  assert.equal(seven.players, 3);
+  assert.equal(seven.plays, 3);
+  assert.equal(seven.wins, 3);
+  assert.equal(seven.ms, 20000);
+  assert.equal(seven.pace, 1); // each player's level 7 is their own median
+  assert.equal(all.json.levels.find((l) => l.num === 12).pace, 2);
+  assert.deepEqual(seven.waits.slice(0, 3), [2000, 7000, 11000]);
+  assert.deepEqual(all.json.history.map((h) => h.num), [1, 2, 3]);
+  const text = JSON.stringify(all.json);
+  for (const r of [...sent, calm, daily]) assert.ok(!text.includes(r.id) && !text.includes(r.iid));
+  assert.ok(!/iid|"id"|2026-12|moves/.test(text));
+  assert.deepEqual((await pc('GET', '/api/plays/levels?mode=calm')).json.levels.map((l) => l.sig), ['t002:z']);
+  const d = (await pc('GET', '/api/plays/levels?mode=daily')).json;
+  assert.deepEqual(d.levels.map((l) => [l.num, l.sig]), [[0, 'd001:x']]);
+  assert.ok(!JSON.stringify(d).includes('2026-12'));
+  assert.deepEqual((await pc('GET', '/api/plays/levels?from=5&to=10')).json.levels.map((l) => l.num), [7]);
+  assert.deepEqual((await pc('GET', '/api/plays/levels?from=7')).json.levels.map((l) => l.num), [7, 12]);
+  assert.deepEqual((await pc('GET', '/api/plays/levels?mode=campaign&to=3')).json.history.map((h) => h.num), [1, 2, 3]);
+  for (const q of ['mode=hard', 'mode=', 'from=x', 'to=-1', 'from=1.5', 'from=9&to=3', 'from=99999999']) assert.equal((await pc('GET', `/api/plays/levels?${q}`)).status, 400, q);
+  await stop(P);
+});
+
+test('plays: the totals are cached, so asking again does not read the files', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playscache-'));
+  const P = await start(dir); // the default minute
+  const pc = playsCall(P);
+  await pc('POST', '/api/plays', play());
+  const first = (await pc('GET', '/api/plays/levels')).json;
+  assert.equal(first.levels[0].plays, 1);
+  await pc('POST', '/api/plays', play({ iid: 'other1other1' }));
+  fs.rmSync(path.join(dir, 'plays.jsonl')); // nothing left to read: an answer that still has the run came from memory
+  assert.deepEqual((await pc('GET', '/api/plays/levels')).json, first);
+  assert.deepEqual((await pc('GET', '/api/plays/levels?mode=calm')).json.levels, []); // every mode is in the same cache
+  await stop(P);
+  // a short life: the next ask after it reads the files again
+  const dir2 = fs.mkdtempSync(path.join(tmp, 'playscache2-'));
+  const Q = await start(dir2, { PLAYS_CACHE_MS: '300' });
+  const qc = playsCall(Q);
+  await qc('POST', '/api/plays', play());
+  assert.equal((await qc('GET', '/api/plays/levels')).json.levels[0].plays, 1);
+  await qc('POST', '/api/plays', play({ iid: 'other1other1' }));
+  assert.equal((await qc('GET', '/api/plays/levels')).json.levels[0].plays, 1);
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal((await qc('GET', '/api/plays/levels')).json.levels[0].plays, 2);
+  await stop(Q);
+});

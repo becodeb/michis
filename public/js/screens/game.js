@@ -17,6 +17,7 @@ import { sfx, haptic, hapticPatterns } from '../audio.js';
 import { UI_HAPTICS } from '../haptic-sets.js';
 import { go, back } from '../nav.js';
 import * as tele from '../telemetry.js';
+import * as plays from '../plays.js';
 import { rankToday, beatenBy, cacheFor } from '../daily-rank.js';
 import { dailyBlock } from '../daily-rank-view.js';
 
@@ -56,6 +57,7 @@ export function gameScreen(opts) {
     ask('¿Borrar todo el tablero?', 'Borrar', () => {
       if (calm) { restart(); return; } // calm mode: the same level over, with its three lives
       hintView.dismiss();
+      rec && rec.clockReset(); // the record goes on from where the clock was
       elapsed = 0;
       last = performance.now();
       board.clear();
@@ -78,6 +80,7 @@ export function gameScreen(opts) {
 
   // ---- board and state ----
   let elapsed = 0;
+  let rec = null; // the record plays.js keeps of this time the level is played (null under automation)
   let last = performance.now();
   let running = true;
   let finished = false;
@@ -90,9 +93,10 @@ export function gameScreen(opts) {
     ...(calm ? { calm: true, settings: () => ({ ...store.settings(), autoX: true }) } : { onCorners: () => store.findLook('mono') }), // home tells, never the board
     onChange: () => { hintView.notify(); save(); updateUi(); nudgeArm(); if (!finished && board.solved()) finish(); },
     // a wrong cat in calm mode changes no step, so the board tells the screen itself
+    onStep: (step) => rec && rec.step(step),
     onMiss: () => { hintView.dismiss(); save(true); updateUi(); nudgeArm(); if (!board.lives) lose(); },
   });
-  const hintView = new HintView(board, stage, { onShown: () => save(true) });
+  const hintView = new HintView(board, stage, { onShown: () => { save(true); rec && rec.step({ what: 'h', cell: hintView.hint.targets[0].i }); } });
   // a saved game is only loaded for the board it was played on (endless boards were regenerated once; a changed board drops it)
   const sig = boardSig(level);
   let saved = alreadySolved ? null : store.getBoard(key);
@@ -131,6 +135,7 @@ export function gameScreen(opts) {
   let lostSheet = null;
   function lose() {
     out = true;
+    rec && rec.finish('lost');
     board.locked = true;
     nudgeOff();
     updateUi();
@@ -154,6 +159,7 @@ export function gameScreen(opts) {
     out = false;
     hintView.dismiss();
     board.restart();
+    if (!rec || rec.closed) rec = openRec(false); // after the last life "Probar de nuevo" is a new record; Borrar goes on with the same
     updateUi();
     save(true);
     nudgeArm();
@@ -200,6 +206,11 @@ export function gameScreen(opts) {
   document.addEventListener('visibilitychange', onVis);
   window.addEventListener('pagehide', flush);
   if (timerOn) tick(); else sync();
+  const activeMs = () => { sync(); return elapsed; };
+  const openRec = (resumed) => plays.begin({
+    mode, num, date: opts.date, sig, n: level.n, resumed, marksAtStart: board.filled, clock: activeMs, totals: () => ({ hints: board.hints, errors: board.errors }),
+  });
+  rec = openRec(!!saved);
 
   // ---- fit ----
   const fit = () => {
@@ -213,6 +224,7 @@ export function gameScreen(opts) {
   // ---- win ----
   async function finish() {
     sync();
+    rec && rec.finish('win');
     tele.solved();
     clearTimeout(saveTimer);
     clearTimeout(timer);
@@ -373,6 +385,7 @@ export function gameScreen(opts) {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', flush);
       tele.end('leave', teleLevel);
+      rec && rec.finish('leave');
       if (!finished) flush();
       clearTimeout(saveTimer);
       document.querySelectorAll('.popover, .sheet-back').forEach((n) => n.remove());

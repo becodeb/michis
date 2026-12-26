@@ -39,7 +39,7 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C8 A measure that agrees with players (2026-12-26: 240, marked hard, was easy; 241, unmarked, much harder). `tools/human.mjs` always
       takes the easiest deduction in sight and lets the worst moment weigh more than the number of steps: 240 gives 2.6, 241 gives 10.
       Marks redone for all numbered levels (campaign too); boards change from 251 on. Route: inline.
-- [ ] C9 Store how each level is played (time of every move, no names) and read it back as totals per level, to check C8 against real
+- [x] C9 Store how each level is played (time of every move, no names) and read it back as totals per level, to check C8 against real
       play. Branch `feat/plays`. Route: delegated direct (writer trigger: server, client, checks).
 
 ## Checks
@@ -63,3 +63,10 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   Boards 61 to 230 are untouched, only their mark is worked out again (34 marked before, 15 now). From 231 on (tools/gen-curve.mjs):
   waves of ten with quick 7x7/8x8 boards, medium, two or three interesting ones and ONE hard, in a changing order; nothing over 18.
 - The measure is a model: real solve times (production /api/perf) could not be read, a deny rule in the owner's settings blocks the key.
+- 2026-12-26: C9 done (work-unit commit "feat(plays)"). Phones queue one anonymous record per run and send it to `POST /api/plays`; the
+  best times they already had for levels 1-230 go once. `GET /api/plays/levels` gives totals per level, `node scripts/plays-report.mjs
+  BASE [mode] [from] [to]` puts them beside the model. The endpoint has its own rate bucket: behind the proxy everybody shares one
+  address, and a queue would have taken the quota of friends and the daily. check-offline expected level 900 to be 9x9; it is 8x8
+  since 1.19.0, so the check now reads the size from the pack. Unit 196; smoke, check-calm, check-features, check-hard, check-strip,
+  check-offline, check-plays and check-telemetry pass locally. Not tried: a real phone, the Docker build before deploying.
+  Next: compare the real pace and waits with `tools/human.mjs` once there is data.
