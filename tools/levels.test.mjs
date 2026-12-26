@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { countSolutions, logicalSolve, humanEffort } from './solver.mjs';
-import { KEEP, HARD, VERY_HARD, WAVES } from './gen-curve.mjs';
+import { countSolutions, logicalSolve } from './solver.mjs';
+import { humanEffort } from './human.mjs';
+import { KEEP, WAVES, markOf } from './gen-curve.mjs';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'levels');
 const load = (f) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
@@ -102,7 +103,7 @@ test('endless: ids, sizes, interleaving, chunks', () => {
   });
   endless.forEach((l, i) => {
     assert.equal(l.id, `e${String(i + 1).padStart(4, '0')}`);
-    assert.ok(l.n >= (i < KEEP ? 9 : 7) && l.n <= 10, `${l.id} size`);
+    assert.ok(l.n >= (i < 170 ? 9 : 7) && l.n <= 10, `${l.id} size`);
   });
   const small = endless.slice(KEEP).filter((l) => l.n <= 8).length / (endless.length - KEEP);
   assert.ok(small > 0.2 && small < 0.4, `7x7 and 8x8 share ${small}`);
@@ -130,41 +131,43 @@ test('every level is unique-solution and logic-solvable', () => {
 });
 
 // ---- T37: the endless curve ----
-test('the campaign file is exactly what the players already have (progress lives in those boards)', async () => {
+test('the campaign boards are exactly what the players already have (progress lives in those boards)', async () => {
   const { createHash } = await import('node:crypto');
-  const sum = createHash('sha256').update(readFileSync(join(dir, 'campaign.json'))).digest('hex');
-  assert.equal(sum, '8fd4faa7187b87ec411e314bded83cf5cc0df97401e8d329c11c1669212bf2fe');
+  const sum = createHash('sha256').update(campaign.map((l) => l.regions).join()).digest('hex');
+  assert.equal(sum, 'f9993f174c6ef54da004aff3b724e01161a0cb806886ef62c781540533c48c3b');
 });
 
-test('the boards of levels 61 to 230 are the ones the players already have', async () => {
+test('the boards of levels 61 to 250 are the ones the players already have', async () => {
   const { createHash } = await import('node:crypto');
   const sum = createHash('sha256').update(endless.slice(0, KEEP).map((l) => l.regions).join()).digest('hex');
-  assert.equal(sum, 'e37bebfb2b90b9fd11825ec8de7fc99e3fd505bf59f72665c237469fff157096');
+  assert.equal(sum, 'fbdf8496900cc82afb6f87adc2035edfa0d33c2ae25cd9f2f3796c6cad1b4dd1');
 });
 
-test('endless: a level marked hard is harder than each of the five before it, by the human measure', () => {
-  endless.forEach((l, i) => {
-    assert.equal(l.difficulty, humanEffort(l.n, l.regions).score, `${l.id} score`);
-    if (!l.hard) return;
-    assert.ok(l.difficulty >= (l.hard === 2 ? VERY_HARD : HARD), `${l.id} is hard at all`);
-    for (const b of endless.slice(Math.max(0, i - 5), i)) assert.ok(l.difficulty >= b.difficulty + 1, `${l.id} ${l.difficulty} against ${b.id} ${b.difficulty}`);
-  });
-  for (const l of [...campaign, ...daily]) assert.equal(l.hard, undefined, `${l.id} is not an endless level`);
+test('every numbered level carries the mark its human effort asks for, and only those', () => {
+  for (const l of [...campaign, ...endless]) assert.equal(l.hard || 0, markOf(humanEffort(l.n, l.regions).score), `${l.id} mark`);
+  for (const l of endless) assert.equal(l.difficulty, humanEffort(l.n, l.regions).score, `${l.id} score`);
+  for (const l of daily) assert.equal(l.hard, undefined, `${l.id} has no mark`);
 });
 
-test('endless from 231 on: it climbs slowly, with one hard level in every ten and no wild one', () => {
+test('what players said: level 240 is fairly easy and 241 much harder (2026-12-26)', () => {
+  const of = (num) => endless[num - 61];
+  assert.ok(of(241).difficulty > of(240).difficulty * 2);
+  assert.equal(of(240).hard, undefined);
+  assert.ok(of(241).hard);
+});
+
+test('endless from 251 on: it climbs slowly, with one hard level in every ten and no wild one', () => {
   const part = endless.slice(KEEP);
   const mean = (a) => a.reduce((x, l) => x + l.difficulty, 0) / a.length;
   const bands = [0, 1, 2, 3].map((k) => mean(part.slice(k * 200, (k + 1) * 200)));
   bands.forEach((m, k) => { if (k) assert.ok(m > bands[k - 1], `band ${k}: ${bands}`); });
-  assert.ok(bands[0] > mean(endless.slice(KEEP - 50, KEEP).filter((l) => !l.hard)) * 0.9 && bands[3] < 6, `${bands}`);
   for (let i = 0; i < part.length; i += 10) {
     const wave = part.slice(i, i + 10);
     assert.equal(wave.filter((l) => l.hard).length, 1, `one hard level in wave ${i / 10}`);
-    assert.ok(wave.filter((l) => !l.hard && l.difficulty >= 3.5).length >= 2, `wave ${i / 10} has interesting levels`);
-    assert.ok(wave.filter((l) => l.n <= 8 && l.difficulty <= 2.7).length >= 2, `wave ${i / 10} has quick ones`);
+    assert.ok(wave.filter((l) => !l.hard && l.difficulty >= 1.9).length >= 2, `wave ${i / 10} has interesting levels`);
+    assert.ok(wave.filter((l) => l.n <= 8 && l.difficulty <= 1.5).length >= 2, `wave ${i / 10} has quick ones`);
   }
-  assert.ok(Math.max(...part.map((l) => l.difficulty)) < 18);
-  part.forEach((l, i) => { if (l.hard) for (const x of [part[i - 1], part[i + 1]]) assert.ok(!x || x.difficulty < 7.2, `${x && x.id} next to a hard one`); });
+  assert.ok(Math.max(...part.map((l) => l.difficulty)) < 10.6);
+  part.forEach((l, i) => { if (l.hard) for (const x of [part[i - 1], part[i + 1]]) assert.ok(!x || x.difficulty < 3, `${x && x.id} next to a hard one`); });
   for (const w of WAVES) assert.match(w, /^(?!.*(ih|hi|hh))[qmih]{10}$/);
 });

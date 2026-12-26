@@ -3,6 +3,13 @@
 import { chromium, BASE, doubleTap, tapCell, settled, quietInstall } from './lib.mjs';
 import fs from 'node:fs';
 
+// levels to play, taken from the pack: a hard one that ends a block of five after four ordinary ones, a very hard one, and an ordinary one
+const pack = ['campaign', 'endless-0', 'endless-1', 'endless-2', 'endless-3'].flatMap((f) => JSON.parse(fs.readFileSync(new URL(`../public/levels/${f}.json`, import.meta.url), 'utf8')).levels);
+const mark = (num) => pack[num - 1].hard || 0;
+const nums = pack.map((_, i) => i + 1).filter((n) => n > 60);
+const HARD = nums.find((n) => n % 5 === 0 && mark(n) === 1 && [1, 2, 3, 4].every((k) => !mark(n - k)));
+const VERY = nums.find((n) => mark(n) === 2);
+
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
 const SHOTS = process.env.SHOTS || '/tmp/pw/shots';
@@ -30,18 +37,18 @@ const marked = () => page.evaluate(() => [...document.querySelectorAll('.cell')]
 try {
   await page.goto(BASE + '/');
   await page.waitForSelector('.home');
-  await seed(90);
+  await seed(HARD + 5);
 
-  // the chip: level 80 is hard, 110 very hard, 66 neither
-  await openLevel(80);
-  check('level 80 has the Difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Difícil');
+  // the chip: HARD is hard, VERY very hard, 66 neither
+  await openLevel(HARD);
+  check('a hard level has the Difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Difícil');
   await page.screenshot({ path: `${SHOTS}/t37-hard-chip.png` });
   await seed(70);
   await openLevel(66);
   check('level 66 has no chip', (await page.locator('.hard-chip').count()) === 0);
-  await seed(120);
-  await openLevel(110);
-  check('level 110 has the Muy difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Muy difícil');
+  await seed(VERY + 5);
+  await openLevel(VERY);
+  check('a very hard level has the Muy difícil chip', (await page.textContent('.topbar .hard-chip')).trim() === 'Muy difícil');
 
   // (a level already passed ignores its saved game, so each of these seeds `next` at the level being played)
   // a saved game remembers its board; one for another board (or an old one without a signature) is dropped
@@ -66,9 +73,9 @@ try {
   check('a campaign save without a signature is kept (the campaign did not change)', (await savedBoards())['n:5'] !== undefined);
 
   // the very hard win
-  await seed(110);
-  await openLevel(110);
-  const lv = await level(110);
+  await seed(VERY);
+  await openLevel(VERY);
+  const lv = await level(VERY);
   for (let r = 0; r < lv.n; r++) await doubleTap(page, r * lv.n + lv.solution[r]);
   await page.waitForSelector('.sheet .win-stats', { timeout: 25000 });
   await page.waitForTimeout(900);
@@ -76,12 +83,12 @@ try {
   await page.screenshot({ path: `${SHOTS}/t37-very-hard-win.png` });
 
   // home: the next level is hard
-  await seed(80);
+  await seed(HARD);
   await page.reload(); await page.waitForSelector('.home');
   await page.waitForFunction(() => /Nivel difícil/.test(document.querySelector('.board-hint').textContent), null, { timeout: 8000 });
   check('home says Nivel difícil', true, await page.textContent('.board-hint'));
   await page.screenshot({ path: `${SHOTS}/t37-home.png` });
-  await seed(76);
+  await seed(HARD - 4);
   await page.reload(); await page.waitForSelector('.home'); await page.waitForTimeout(600);
   check('and nothing for an ordinary next level', !/difícil/i.test(await page.textContent('.board-hint')));
   await page.waitForSelector('.path li.hard', { timeout: 8000 });

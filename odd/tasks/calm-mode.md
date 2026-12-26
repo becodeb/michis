@@ -36,6 +36,11 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
       reading order (the packs number the colours by the row of their cat, so that order would give rows away). `scripts/check-strip.mjs`.
       Route: inline.
 - [x] C7 A new calm curve from level 26 on, and the normal endless one from 231 on. Branch `feat/curves`. Route: inline (generators and tests).
+- [x] C8 A measure that agrees with players (2026-12-26: 240, marked hard, was easy; 241, unmarked, much harder). `tools/human.mjs` always
+      takes the easiest deduction in sight and lets the worst moment weigh more than the number of steps: 240 gives 2.6, 241 gives 10.
+      Marks redone for all numbered levels (campaign too); boards change from 251 on. Route: inline.
+- [ ] C9 Store how each level is played (time of every move, no names) and read it back as totals per level, to check C8 against real
+      play. Branch `feat/plays`. Route: delegated direct (writer trigger: server, client, checks).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,

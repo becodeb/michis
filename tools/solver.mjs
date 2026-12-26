@@ -55,10 +55,8 @@ const popcount = (x) => {
  *  T5 one-step lookahead: a cell whose cat would leave some line/region without
  *     candidates is eliminated.
  * Returns { solved, steps: [{technique}], maxTechnique }.
- * With `rnd` (a random source) T5 rules out ONE cell at a time, any of those it could, and its step also says how many there were
- * among how many open cells: the way a person goes, see humanEffort.
  */
-export function logicalSolve(n, regions, rnd = null) {
+export function logicalSolve(n, regions) {
   const N = n * n;
   const reg = regionIndices(n, regions);
   const cand = new Uint8Array(N).fill(1);
@@ -240,15 +238,6 @@ export function logicalSolve(n, regions, rnd = null) {
       }
       if (dead) killed[i] = 1;
     }
-    if (rnd) {
-      const dead = [];
-      let open = 0;
-      for (let i = 0; i < N; i++) { open += cand[i]; if (killed[i]) dead.push(i); }
-      if (!dead.length) return false;
-      eliminate(dead[(rnd() * dead.length) | 0]);
-      steps.push({ technique: 5, dead: dead.length, open });
-      return true;
-    }
     for (let i = 0; i < N; i++) {
       if (killed[i]) {
         eliminate(i);
@@ -284,22 +273,4 @@ export function grade(result) {
   let g = BASE[result.maxTechnique] || 0;
   g += 0.05 * counts[3] + 0.12 * counts[4] + 0.3 * counts[5];
   return g;
-}
-
-/**
- * What a board asks of a person, which `grade` misses: it adds up every cell one look rules out, so a look that gives ten cells away
- * counts as ten hard steps. Here cells go one at a time and a look costs what it takes to find it (open cells / cells that would do),
- * averaged over a few seeded games. { score, looks }: score 1 is about one look, a pair or trio (T4) half of it, a T3 a tenth.
- */
-export function humanEffort(n, regions, games = 10) {
-  let seed = 1;
-  const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x80000000; };
-  let score = 0;
-  let looks = 0;
-  for (let k = 0; k < games; k++) {
-    for (const s of logicalSolve(n, regions, rnd).steps) {
-      if (s.technique === 5) { looks++; score += 0.2 * (s.open / s.dead); } else if (s.technique === 4) score += 0.5; else if (s.technique === 3) score += 0.1;
-    }
-  }
-  return { score: Math.round((score / games) * 100) / 100, looks: Math.round((looks / games) * 100) / 100 };
 }
