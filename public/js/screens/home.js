@@ -18,7 +18,7 @@ import { installPill, maybeAutoOpen } from '../install.js';
 import { rankToday, homeLine, cacheFor } from '../daily-rank.js';
 
 const ROOM_DARK = 0.4; // how much of the room colour the dark theme keeps (--room-keep in styles.css)
-const PATH = 5; // levels come in blocks of five; from the endless ones on, the fifth is a hard one
+const PATH = 5; // levels come in blocks of five; the hard one of every ten closes a block, so it is seen coming
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 

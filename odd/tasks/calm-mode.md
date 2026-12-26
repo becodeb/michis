@@ -41,6 +41,13 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
       Marks redone for all numbered levels (campaign too); boards change from 251 on. Route: inline.
 - [x] C9 Store how each level is played (time of every move, no names) and read it back as totals per level, to check C8 against real
       play. Branch `feat/plays`. Route: delegated direct (writer trigger: server, client, checks).
+- [x] C10 The order of levels 21 to 1060 rethought (owner 2026-12-26: as fun and gripping as possible, always harder but mixing easy and hard).
+      Every ten is a story that ends in its hard level (the one ending in 0, seen coming on the home path), every fifty a chapter with a
+      very hard end and a light ten after it, no two thoughtful levels together, sizes and tricks change, no wall on an empty board, no
+      board twice. Rules at the top of `tools/gen-curve.mjs`, fixed by `tools/levels.test.mjs`. Branch `feat/waves`. Route: inline.
+- [x] C11 How long each kind of reasoning takes to find, against the price the model gives it (owner 2026-12-26). The server replays each
+      run when it arrives (`tools/reasons.mjs`) and `GET /api/plays/reasons` gives totals per kind and per anonymous player.
+      Route: delegated direct (writer trigger: model, server, client, report, checks).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -70,3 +77,10 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   since 1.19.0, so the check now reads the size from the pack. Unit 196; smoke, check-calm, check-features, check-hard, check-strip,
   check-offline, check-plays and check-telemetry pass locally. Not tried: a real phone, the Docker build before deploying.
   Next: compare the real pace and waits with `tools/human.mjs` once there is data.
+- 2026-12-26: C10 and C11 done. Levels 21 to 1060 have new places and mostly new boards; 1 to 20 are the same. Medians climb 1.2, 1.5,
+  1.6, 1.8, 2.0, 2.0 and every ten has its hard level at the end; old boards only come at their old number or before it, so nobody
+  replays one. `CURVE_POOL=file` keeps the generated boards to try another order in seconds. A run now carries its board, and `why`
+  (kind of reasoning, price, wait, longest pause) is worked out by the server when it arrives: at most ~10 ms on the Pi for a 10x10.
+  `plays-report.mjs` compares price and real seconds per kind and per anonymous player. Unit 216; smoke, check-calm, check-features,
+  check-hard, check-strip, check-secretos, check-daily, check-offline and check-plays pass locally; the Docker image was built and
+  answered. No real data yet: prices, limits of the marks and the curve itself are still a model to correct with it.

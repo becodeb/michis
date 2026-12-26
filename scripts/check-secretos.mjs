@@ -2,6 +2,7 @@
 // almost doing it, what is put on, taken off and kept, the quilt on every size of board, and the colour of a name as a friend sees it.
 // Run against a server: PW_DIR=<playwright dir> BASE=http://localhost:3000 node scripts/check-secretos.mjs
 // SHOTS=<dir> also saves pictures. The server's rate limits have to allow a few dozen calls.
+import { readFileSync } from 'node:fs';
 import { chromium, quietInstall, settled, tapCell, doubleTap, cellCenter, BASE } from './lib.mjs';
 
 let failed = 0;
@@ -302,7 +303,8 @@ for (const [party, theme] of [['peces', 'light'], ['peces', 'dark'], [null, 'lig
 }
 
 // ---- the quilt on every size, with crosses and cats, in both themes
-for (const [size, level] of [[5, 2], [7, 12], [8, 22], [9, 37], [10, 400]]) for (const theme of ['light', 'dark']) {
+const packs = ['campaign', 'endless-0'].flatMap((f) => JSON.parse(readFileSync(new URL(`../public/levels/${f}.json`, import.meta.url), 'utf8')).levels);
+for (const [size, level] of [5, 7, 8, 9, 10].map((n) => [n, packs.findIndex((l, i) => i && l.n === n) + 1])) for (const theme of ['light', 'dark']) {
   const { context, page, shot } = await open({ hash: `#/play/${level}`, next: level, theme, save: { looks: { found: ['colcha', 'mono'], board: 'colcha', wear: 'mono' } } });
   const n = await page.evaluate(() => Math.sqrt(document.querySelectorAll('.cell').length));
   const sol = await page.evaluate(async (level) => { const v = `/v/${document.querySelector('meta[name="build"]').content}/js/levels.js`; return (await (await import(v)).levelByNumber(level)).solution; }, level);

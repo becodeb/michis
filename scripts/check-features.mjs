@@ -152,7 +152,7 @@ try {
   // ---- endless sequence ----
   const lv = (num) => page.evaluate(async (n) => { const m = await import(V('/js/levels.js')); return m.levelByNumber(n); }, num);
   const l61 = await lv(61);
-  check('level 61 comes from endless-0', l61.id === 'e0001' && l61.n >= 9, l61.id);
+  check('level 61 comes from endless-0', l61.id === 'e0001' && l61.n >= 7, l61.id);
   const l1061 = await lv(1061);
   check('level 1061 is the same base level, transformed', l1061.id === 'e0001.1' && l1061.regions !== l61.regions && l1061.solution.join() !== l61.solution.join());
   check('same number gives the same board', JSON.stringify(await lv(1061)) === JSON.stringify(l1061));
