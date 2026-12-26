@@ -92,7 +92,7 @@ if (on) {
 
 /**
  * A level screen opens: the record of this time it is played (null under automation).
- * info: { mode, num, date?, sig, n, resumed, marksAtStart, clock, totals }, `clock()` the active ms of the screen's own clock (away
+ * info: { mode, num, date?, sig, n, regions, resumed, marksAtStart, clock, totals }, `clock()` the active ms of the screen's own clock (away
  * time left out, it works with the visible timer off and in calm mode), `totals()` the { hints, errors } the board counts so far.
  * A record that ends without a single move is not kept.
  */
@@ -126,7 +126,7 @@ export function begin(info) {
       const { hints, errors } = info.totals();
       return {
         v: 1, id, iid: installId(), mode: info.mode, num: info.mode === 'daily' ? 0 : info.num, ...(info.mode === 'daily' ? { date: info.date } : {}),
-        sig: info.sig, n: info.n, end, ms: now(), hints: Math.max(0, hints - base.hints), errors: Math.max(0, errors - base.errors),
+        sig: info.sig, n: info.n, ...(typeof info.regions === 'string' ? { regions: info.regions } : {}), end, ms: now(), hints: Math.max(0, hints - base.hints), errors: Math.max(0, errors - base.errors),
         resumed: !!info.resumed, marksAtStart: info.marksAtStart, ...(cut ? { cut: true } : {}), moves,
       };
     },

@@ -1,8 +1,10 @@
 // Plays: how each level is played, move by move (public/js/plays.js records and sends it), and what the server makes of it.
 // Pure functions, no files and no clock: server.js stores the lines and asks this module to check them and to add them up.
 //
-// A run is one time a level screen was played: { v: 1, id, iid, mode, num, [date], sig, n, end, ms, hints, errors, resumed,
-// marksAtStart, [cut], moves: [[t, cell, what, count]...] }. `what` is x (cross), c (cat), r (took something away), m (a miss, calm
+// A run is one time a level screen was played: { v: 1, id, iid, mode, num, [date], sig, n, [regions], end, ms, hints, errors, resumed,
+// marksAtStart, [cut], moves: [[t, cell, what, count]...] }. `regions` is the board itself (n*n letters), so that a record stands
+// on its own when the boards change (the first versions did not send it). The server adds `why` when it stores a run: what the cats
+// of the run cost, worked out by tools/reasons.mjs, [[kind, price, wait, pause, first, hinted, cats]...]. `what` is x (cross), c (cat), r (took something away), m (a miss, calm
 // mode), h (a hint was asked for), a (a hint was applied), u (undo) or z (cleared or restarted); `cell` is -1 when no cell applies;
 // `count` is how many cells a drag changed, how many cats stand on the board after a `c`, or how many cells a step changed.
 // A history is the one-off list of the times a phone already had when it began to send runs: { v: 1, kind: 'history', iid, times }.
@@ -44,6 +46,7 @@ export function validPlay(body) {
   if (daily && !isDate(body.date)) bad('date must be YYYY-MM-DD');
   if (typeof body.sig !== 'string' || !/^[A-Za-z0-9._-]{1,24}:[a-z0-9]{1,8}$/.test(body.sig)) bad('invalid sig');
   const n = int(body.n, 3, 14, 'n');
+  if (body.regions !== undefined && (typeof body.regions !== 'string' || !new RegExp(`^[a-${String.fromCharCode(96 + n)}]{${n * n}}$`).test(body.regions))) bad(`regions must be ${n * n} letters from a to ${String.fromCharCode(96 + n)}`);
   if (!ENDS.includes(body.end)) bad('invalid end');
   const ms = int(body.ms, 0, DAY_MS, 'ms');
   const hints = int(body.hints, 0, 200, 'hints');
@@ -61,7 +64,7 @@ export function validPlay(body) {
     if (typeof m[2] !== 'string' || m[2].length !== 1 || !WHATS.includes(m[2])) bad('invalid move');
     return [t, cell, m[2], int(m[3], 0, n * n, 'move count')];
   });
-  return { v: 1, id: body.id, iid, mode: body.mode, num, ...(daily ? { date: body.date } : {}), sig: body.sig, n, end: body.end, ms, hints, errors, resumed: body.resumed, marksAtStart, ...(body.cut ? { cut: true } : {}), moves };
+  return { v: 1, id: body.id, iid, mode: body.mode, num, ...(daily ? { date: body.date } : {}), sig: body.sig, n, ...(body.regions !== undefined ? { regions: body.regions } : {}), end: body.end, ms, hints, errors, resumed: body.resumed, marksAtStart, ...(body.cut ? { cut: true } : {}), moves };
 }
 
 function validHistory(body) {
@@ -198,4 +201,75 @@ export function inRange(summary, from = null, to = null) {
   if (summary.mode === 'daily' || (from == null && to == null)) return summary;
   const keep = (x) => (from == null || x.num >= from) && (to == null || x.num <= to);
   return { ...summary, levels: summary.levels.filter(keep), history: summary.history.filter(keep) };
+}
+
+// ---------- what each kind of reasoning costs ----------
+const MIN_EASY = 5; // easy cats a player needs before their own time on them says how fast they see
+const EASY = /^one-/;
+
+/** The cats of a run as the server stored them ([kind, price, wait, pause, first, hinted, cats]), or [] when it holds something else. */
+function whyOf(r) {
+  if (!Array.isArray(r.why)) return [];
+  return r.why.filter((w) => Array.isArray(w) && w.length === 7 && typeof w[0] === 'string' && [1, 2, 3].every((i) => Number.isFinite(w[i]))
+    && w.slice(4, 6).every((b) => b === 0 || b === 1)).map((w) => ({ kind: w[0], price: w[1], wait: w[2], pause: w[3], first: w[4] === 1, hinted: w[5] === 1 }));
+}
+
+/** One row of a table: the cats of a kind (and of first looks or not), seen by the players that made them. */
+function reasonRow(kind, first, cats, extraOf) {
+  const timed = cats.filter((c) => !c.hinted);
+  const extras = timed.map(extraOf).filter((x) => x !== null);
+  return {
+    kind, first, n: timed.length,
+    players: new Set(timed.map((c) => c.who)).size,
+    price: round(median(cats.map((c) => c.price)), 2),
+    wait: round(median(timed.map((c) => c.wait))),
+    pause: round(median(timed.map((c) => c.pause))),
+    extra: round(median(extras)),
+    hinted: round(cats.filter((c) => c.hinted).length / cats.length, 2),
+  };
+}
+
+const byPrice = (a, b) => (a.price ?? 0) - (b.price ?? 0) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0);
+
+/**
+ * What each reasoning costs, from the `why` the server stored with every run (never an iid, a run id, a date or a move list in the
+ * answer): { mode, reasons: [{ kind, first, n, players, price, wait, pause, extra, hinted }], people: [{ who, top, runs, easy, reasons }] }.
+ * A run id counts once (the last line wins). A player's `easy` time is the median wait of their cats that were only the one place left
+ * (not the first cat, no hint), once they have MIN_EASY of them; `extra` is a wait minus that, never below 0, so slow and fast people
+ * compare. Medians, but `hinted` (the share of the cats that had a hint asked for or applied; those cats are left out of the times, so
+ * `n` counts the timed ones). The rows sorted by price, the first cat of a board (everything is harder before the first one) after the rest.
+ * `people` are numbered 1, 2, 3... by the runs they made (ties by who came first); `top` is the highest level they played (null for the daily).
+ */
+export function summarizeReasons(records, mode = 'campaign') {
+  const runs = new Map();
+  for (const r of records) if (r && typeof r === 'object' && r.kind !== 'history' && r.mode === mode && typeof r.id === 'string') runs.set(r.id, r);
+  const players = new Map(); // iid -> { runs, top, cats: [] }
+  for (const r of runs.values()) {
+    const why = whyOf(r);
+    if (!why.length) continue;
+    if (!players.has(r.iid)) players.set(r.iid, { who: players.size, runs: 0, top: null, cats: [] });
+    const p = players.get(r.iid);
+    p.runs++;
+    if (mode !== 'daily' && Number.isInteger(r.num)) p.top = Math.max(p.top ?? 0, r.num);
+    for (const c of why) p.cats.push({ ...c, who: p.who });
+  }
+  const list = [...players.values()];
+  for (const p of list) { // the time each one needs for what takes no thought
+    const easy = p.cats.filter((c) => EASY.test(c.kind) && !c.first && !c.hinted).map((c) => c.wait);
+    p.easy = easy.length >= MIN_EASY ? median(easy) : null;
+  }
+  const extraOf = (p) => (c) => (p.easy === null ? null : Math.max(0, c.wait - p.easy));
+  const own = new Map(list.map((p) => [p.who, extraOf(p)]));
+  const all = list.flatMap((p) => p.cats);
+  const groups = new Map();
+  for (const c of all) { const k = `${c.first ? 1 : 0}|${c.kind}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  const reasons = [...groups.values()].map((cats) => reasonRow(cats[0].kind, cats[0].first, cats, (c) => own.get(c.who)(c)));
+  reasons.sort((a, b) => a.first - b.first || byPrice(a, b));
+  const people = list.map((p, i) => ({ p, i })).sort((a, b) => b.p.runs - a.p.runs || a.i - b.i).map(({ p }, k) => {
+    const kinds = new Map();
+    for (const c of p.cats) if (!c.first) { if (!kinds.has(c.kind)) kinds.set(c.kind, []); kinds.get(c.kind).push(c); }
+    const rows = [...kinds.values()].map((cats) => { const { kind, n, price, wait, extra, hinted } = reasonRow(cats[0].kind, false, cats, extraOf(p)); return { kind, n, price, wait, extra, hinted }; });
+    return { who: k + 1, top: p.top, runs: p.runs, easy: round(p.easy), reasons: rows.sort(byPrice) };
+  });
+  return { mode, reasons, people };
 }

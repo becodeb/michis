@@ -60,7 +60,7 @@ const home = async () => { await page.evaluate(() => { location.hash = '#/home';
 const board = (mode, num) => page.evaluate(async ([mode, num]) => {
   const m = await import(V('/js/levels.js'));
   const l = mode === 'calm' ? await m.calmLevel(num) : await m.levelByNumber(num);
-  return { n: l.n, solution: l.solution, sig: m.boardSig(l) };
+  return { n: l.n, solution: l.solution, regions: l.regions, sig: m.boardSig(l) };
 }, [mode, num]);
 const cats = () => page.evaluate(() => [...document.querySelectorAll('.board .cell')].flatMap((c, i) => (c.querySelector('.cat:not(.leaving)') ? [i] : [])));
 const queue = () => page.evaluate(() => JSON.parse(localStorage.getItem('michis.plays.queue') || '[]'));
@@ -117,6 +117,10 @@ try {
   check('undo, hint asked and hint applied are there, in that order', ['u', 'h', 'a'].every((k) => nm(k).length === 1) && nm('u')[0][0] < nm('h')[0][0] && nm('h')[0][0] < nm('a')[0][0] && nm('u')[0][1] === A);
   check('times never go backwards and stay within the level time', mono(w.moves) && w.moves.at(-1)[0] <= w.ms, `last ${w.moves.at(-1)?.[0]}, ms ${w.ms}`);
   check('the queue is empty once it was sent', (await queue()).length === 0);
+  // the board travels with the record, and the server worked out why: one cat before the undo took it away (the analysis ends there)
+  const cs5 = nm('c');
+  check('the record carries its board, and the stored line has the reasoning of the cat before the undo', w.regions === b5.regions && Array.isArray(w.why) && w.why.length === 1 && w.why[0].length === 7
+    && typeof w.why[0][0] === 'string' && w.why[0][2] === cs5[0][0] && w.why[0][4] === 1 && w.why[0][6] === 0, JSON.stringify(w.why));
   await page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
 
   // ---- 3. a level left half way: away time is not counted and a mere visibilitychange is the same record ----
@@ -172,6 +176,9 @@ try {
   const [lost, won] = calm.length === 2 ? calm : [{ moves: [] }, { moves: [] }];
   check('the lost one: three misses, three errors', lost.moves.filter((m) => m[2] === 'm').length === 3 && lost.errors === 3 && lost.moves.every((m) => m[2] === 'm') && mono(lost.moves), JSON.stringify(lost.moves));
   check('the retry starts clean: no miss, no errors, its own cats', won.errors === 0 && won.marksAtStart === 0 && won.resumed === false && won.moves.filter((m) => m[2] === 'c').length === c1.n && !won.moves.some((m) => m[2] === 'm' || m[2] === 'z') && mono(won.moves), JSON.stringify(won.moves.map((m) => m[2]).join('')));
+  const catTimes = won.moves.filter((m) => m[2] === 'c').map((m) => m[0]);
+  check('calm retry: the board and a reasoning for every cat, waits as the cats came', won.regions === c1.regions && Array.isArray(won.why) && won.why.length === c1.n
+    && won.why.every((x, i) => x[2] === catTimes[i] - (catTimes[i - 1] ?? 0) && x[6] === i && x[4] === (i ? 0 : 1) && x[5] === 0 && x[3] <= x[2]) && !('why' in lost), JSON.stringify(won.why));
   check('calm has its clock too (no visible timer)', lost.ms > 1500 && won.ms > 2000 && won.moves.at(-1)[0] <= won.ms && won.moves[0][0] < 1500 && won.ms < 6000, `lost ${lost.ms}, won ${won.ms}, first ${won.moves[0]?.[0]}`);
   await page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
 

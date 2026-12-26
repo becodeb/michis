@@ -208,7 +208,7 @@ export function gameScreen(opts) {
   if (timerOn) tick(); else sync();
   const activeMs = () => { sync(); return elapsed; };
   const openRec = (resumed) => plays.begin({
-    mode, num, date: opts.date, sig, n: level.n, resumed, marksAtStart: board.filled, clock: activeMs, totals: () => ({ hints: board.hints, errors: board.errors }),
+    mode, num, date: opts.date, sig, n: level.n, regions: level.regions, resumed, marksAtStart: board.filled, clock: activeMs, totals: () => ({ hints: board.hints, errors: board.errors }),
   });
   rec = openRec(!!saved);
 

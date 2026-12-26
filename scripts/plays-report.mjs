@@ -2,16 +2,23 @@
 // Reads the anonymous totals of GET /api/plays/levels (BASE defaults to $BASE or http://localhost:3000, mode to campaign) and prints
 // them per level next to what tools/human.mjs predicts for the board in public/levels (score, worst step, opening step, hard mark),
 // then the Spearman correlation between the pace of the players and the score, and the levels where they disagree most.
-// Levels whose sig is not the one of today's board are skipped: their plays were of another board.
+// Then GET /api/plays/reasons: for every kind of reasoning, what the model expected it to cost and how much longer than a plain cat
+// the players took to find it, the Spearman between the two, and a block per player (anonymous numbers).
+// A record whose sig is not the one of today's board is looked up in the packs of commit OLD_BOARDS (read with `git show`, skipped if git
+// fails), and skipped if it is not there either: it was played on a board nobody has any more. The History section (the best times
+// phones already had) is always predicted from those packs: it was played on the boards before the change.
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { humanEffort } from '../tools/human.mjs';
 import { boardSig } from '../public/js/levels.js';
 import { locate, locateCalm, lapLevel } from '../public/js/sequence.js';
 
 const MIN_LEVELS = 8; // fewer levels than this say nothing about a correlation
 const LEVELS_URL = new URL('../public/levels/', import.meta.url);
+const OLD_BOARDS = '16199ce';
 const pack = (file) => JSON.parse(fs.readFileSync(new URL(file, LEVELS_URL), 'utf8'));
+const oldPack = (file) => JSON.parse(execFileSync('git', ['show', `${OLD_BOARDS}:public/levels/${file}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 
 /** Average ranks (1 = smallest), ties share the mean of their places. */
 export function ranks(xs) {
@@ -51,8 +58,8 @@ export function disagreements(rows, count = 5) {
   };
 }
 
-/** The board of a level number (campaign, calm) or of a sig (daily), as the game builds it. */
-function lookup(mode) {
+/** The board of a level number (campaign, calm) or of a sig (daily), as the game builds it, from the packs `pack` reads. */
+function lookup(mode, pack) {
   if (mode === 'daily') {
     const bySig = new Map(pack('daily.json').levels.map((l) => [boardSig(l), l]));
     return { of: (num, sig) => bySig.get(sig) || null };
@@ -72,6 +79,12 @@ function lookup(mode) {
       return lapLevel(chunks.get(loc.chunk)[loc.index], loc.lap);
     },
   };
+}
+
+/** The same, from the packs of an older commit; nothing is found when git cannot give them. */
+function lookupOld(mode) {
+  let found = null;
+  return { of: (num, sig) => { try { found ||= lookup(mode, oldPack); return found.of(num, sig); } catch { return null; } } };
 }
 
 const fixed = (x, d = 1) => (x == null ? '-' : Number(x).toFixed(d));
@@ -106,7 +119,8 @@ export async function report(base, mode = 'campaign', from, to) {
   const res = await fetch(`${base}/api/plays/levels?${query}`);
   if (!res.ok) throw new Error(`${base}/api/plays/levels answered ${res.status}`);
   const totals = await res.json();
-  const boards = lookup(mode);
+  const boards = lookup(mode, pack);
+  const before = lookupOld(mode);
   const predict = (level) => {
     const e = level && humanEffort(level.n, level.regions);
     return e ? { ...e, hard: level.hard || 0 } : {};
@@ -114,20 +128,67 @@ export async function report(base, mode = 'campaign', from, to) {
   let skipped = 0;
   const live = [];
   for (const t of totals.levels) {
-    const level = boards.of(t.num, t.sig);
+    let level = boards.of(t.num, t.sig);
+    if (!level || boardSig(level) !== t.sig) level = before.of(t.num, t.sig);
     if (!level || boardSig(level) !== t.sig) { skipped++; continue; }
     live.push({ ...t, label: mode === 'daily' ? t.sig.split(':')[0] : String(t.num), ...predict(level) });
   }
-  console.log(`${mode}: ${live.length} levels played${skipped ? `, ${skipped} skipped (a board that is not today's)` : ''}.`);
+  console.log(`${mode}: ${live.length} levels played${skipped ? `, ${skipped} skipped (a board that is in no pack)` : ''}.`);
   if (live.length) printLevels(live);
   console.log('');
   correlation('Live play', live);
-  const past = totals.history.map((h) => ({ ...h, label: String(h.num), ...predict(boards.of(h.num)) }));
+  const past = totals.history.map((h) => ({ ...h, label: String(h.num), ...predict(before.of(h.num)) }));
   if (past.length) {
     console.log('');
-    console.log(`History (best times the phones already had): ${past.length} levels, ${past.reduce((s, h) => s + h.players, 0)} times.`);
+    console.log(`History (best times the phones already had, predicted from the boards of ${OLD_BOARDS}): ${past.length} levels, ${past.reduce((s, h) => s + h.players, 0)} times.`);
     correlation('History', past);
   }
+  await reasons(base, mode);
+}
+
+/** What each kind of reasoning is, in a few words. */
+const GLOSS = {
+  'one-colour': 'a colour with one cell left', 'one-line': 'a row or column with one cell left',
+  line: 'a colour that fits in one row or column', 'line-one-colour': 'a row or column whose cells are all of one colour',
+  'room-colour': 'a cat there would leave a colour without room', 'room-line': 'a cat there would leave a row or column without room',
+};
+for (const k of [2, 3, 4]) { GLOSS[`set${k}`] = `${k} colours that only fit in ${k} lines`; GLOSS[`sets${k}`] = `${k} lines that only hold ${k} colours`; }
+const MIN_KIND = 5; // timed cats a kind needs to count in the correlation
+
+/** The section of the reasonings: a row per kind, the correlation between its price and the extra time, and a block per player. */
+export function printReasons(data) {
+  console.log('');
+  const rows = data?.reasons || [];
+  if (!rows.length) { console.log('Reasonings: no analysed run yet (a run needs its board, the moves of 1.20.0 do not have it).'); return; }
+  const show = (r) => line([[r.kind + (r.first ? ' (1st)' : ''), 17], [fixed(r.price, 2), 5], [secs(r.extra), 6], [secs(r.pause), 6], [r.hinted == null ? '-' : `${Math.round(r.hinted * 100)}%`, 5], [r.n, 4], [r.players, 3], [GLOSS[r.kind] || '', 0]]);
+  console.log(`Reasonings (${data.mode}): for each kind, the price the model expected, the median seconds over a plain cat (extra), the longest pause inside the wait, the share with a hint, timed cats and players.`);
+  console.log(line([['kind', 17], ['price', 5], ['extra', 6], ['pause', 6], ['hint', 5], ['n', 4], ['pl', 3], ['what', 0]]));
+  rows.forEach((r) => console.log(show(r)));
+  const kinds = rows.filter((r) => !r.first && r.n >= MIN_KIND && Number.isFinite(r.extra) && Number.isFinite(r.price));
+  if (kinds.length < 3) console.log(`Spearman between price and extra: ${kinds.length} kinds with at least ${MIN_KIND} cats and an extra time; at least 3 are needed.`);
+  else {
+    const rho = spearman(kinds.map((r) => r.price), kinds.map((r) => r.extra));
+    console.log(`Spearman between price and extra: ${rho == null ? 'undefined (one of them never changes)' : rho.toFixed(3)} over ${kinds.length} kinds.`);
+    const { slower, faster } = disagreements(kinds.map((r) => ({ label: r.kind, pace: r.extra, score: r.price })));
+    const say = (x) => `  ${x.label}: extra ${secs(x.pace)} s, price ${fixed(x.score, 2)}, ${x.gap > 0 ? '+' : ''}${x.gap} places`;
+    if (slower.length) console.log(`Costs the players more than the model says:\n${slower.map(say).join('\n')}`);
+    if (faster.length) console.log(`Costs the players less than the model says:\n${faster.map(say).join('\n')}`);
+  }
+  for (const p of data.people || []) {
+    console.log('');
+    console.log(`Player ${p.who}: ${p.runs} runs${p.top == null ? '' : `, up to level ${p.top}`}, ${p.easy == null ? 'no easy time yet (fewer than 5 plain cats)' : `${secs(p.easy)} s for a plain cat`}`);
+    for (const r of p.reasons) console.log(`  ${r.kind.padEnd(16)} price ${fixed(r.price, 2)}  extra ${secs(r.extra)} s  wait ${secs(r.wait)} s  hint ${r.hinted == null ? '-' : `${Math.round(r.hinted * 100)}%`}  n ${r.n}`);
+  }
+}
+
+async function reasons(base, mode) {
+  let data = null;
+  try {
+    const res = await fetch(`${base}/api/plays/reasons?${new URLSearchParams({ mode })}`);
+    if (res.ok) data = await res.json();
+    else { console.log(`\n${base}/api/plays/reasons answered ${res.status}: the reasonings are not available there.`); return; }
+  } catch (e) { console.log(`\nThe reasonings could not be read: ${e.message}`); return; }
+  printReasons(data);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validPlay, summarizePlays, inRange, MAX_MOVES } from '../plays.mjs';
+import { validPlay, summarizePlays, summarizeReasons, inRange, MAX_MOVES } from '../plays.mjs';
 import { ranks, spearman, disagreements } from '../scripts/plays-report.mjs';
 
 let seq = 0;
@@ -61,6 +61,19 @@ test('validPlay: strict types and ranges', () => {
   assert.throws(() => validPlay([]), /object/);
   assert.throws(() => validPlay({ ...run(), kind: 'other' }), /kind/);
   assert.equal(validPlay(run({ moves: Array.from({ length: MAX_MOVES }, (_, i) => [i, 0, 'x', 1]) })).moves.length, MAX_MOVES);
+});
+
+test('validPlay: the board of the run is optional (1.20.0 did not send it) and must be exactly n*n letters up to the n-th', () => {
+  const regions = 'abcde'.repeat(5);
+  assert.equal(validPlay(run({ regions })).regions, regions);
+  assert.equal('regions' in validPlay(run()), false);
+  assert.deepEqual(Object.keys(validPlay(run({ regions }))).sort(), [...Object.keys(run()), 'regions'].sort());
+  const no = (r) => assert.throws(() => validPlay(run({ regions: r })), /regions/, String(r));
+  for (const r of ['abcde'.repeat(4), 'abcde'.repeat(6), 'abcdf'.repeat(5), 'ABCDE'.repeat(5), 'abcd '.repeat(5), 'abcd-'.repeat(5), '', 5, null, ['a'], { a: 1 }, 'abcde'.repeat(5) + '\n']) no(r);
+  assert.equal(validPlay(run({ n: 14, regions: 'abcdefghijklmn'.repeat(14), marksAtStart: 0 })).n, 14);
+  assert.throws(() => validPlay(run({ n: 14, regions: 'abcdefghijklmo'.repeat(14) })), /regions/); // the 15th letter is too many
+  assert.throws(() => validPlay(run({ n: 3, regions: 'abcabcabd' })), /regions/);
+  assert.equal(validPlay({ ...run({ regions }), why: [['one-colour', 0, 1, 1, 0, 0, 0]] }).why, undefined, 'a client cannot send what the server works out');
 });
 
 test('validPlay: a history lists the times of levels 1 to 230, once each', () => {
@@ -220,4 +233,61 @@ test('the report: ranks with ties, Spearman and the levels that disagree most', 
   assert.equal(d.slower[0].label, '3');
   assert.equal(d.faster[0].label, '9');
   assert.deepEqual(disagreements(rows.map((r) => ({ ...r, pace: r.score })), 3), { slower: [], faster: [] });
+});
+
+// ---------- what each kind of reasoning costs ----------
+/** [kind, price, wait, pause, first, hinted, cats] */
+const cat = (kind, price, wait, { first = 0, hinted = 0, pause = wait, cats = 3 } = {}) => [kind, price, wait, pause, first, hinted, cats];
+const plain = (n, wait = 1000) => Array.from({ length: n }, () => cat('one-colour', 0, wait));
+
+test('summarizeReasons: medians per kind, the wait over each player\'s own plain cat, hints apart, first looks apart', () => {
+  const rs = [
+    run({ id: 'a'.repeat(16), iid: 'pa1pa1pa1', num: 9, why: [...plain(5), cat('one-colour', 0, 9000, { first: 1, cats: 0 }), cat('room-colour', 0.8, 6000, { pause: 4000 }), cat('room-colour', 0.8, 20000, { hinted: 1 })] }),
+    run({ id: 'b'.repeat(16), iid: 'pa1pa1pa1', num: 12, why: [cat('line', 0.3, 500)] }), // below the player's plain cat: extra never negative
+    run({ id: 'c'.repeat(16), iid: 'pb2pb2pb2', num: 4, why: [...plain(2), cat('room-colour', 0.8, 5000, { pause: 3000 })] }), // only 2 plain cats: no easy time
+  ];
+  const s = summarizeReasons(rs, 'campaign');
+  assert.equal(s.mode, 'campaign');
+  const row = (kind, first = false) => s.reasons.find((r) => r.kind === kind && r.first === first);
+  assert.deepEqual(row('room-colour'), { kind: 'room-colour', first: false, n: 2, players: 2, price: 0.8, wait: 5500, pause: 3500, extra: 5000, hinted: 0.33 });
+  assert.deepEqual(row('line'), { kind: 'line', first: false, n: 1, players: 1, price: 0.3, wait: 500, pause: 500, extra: 0, hinted: 0 });
+  assert.deepEqual(row('one-colour', true), { kind: 'one-colour', first: true, n: 1, players: 1, price: 0, wait: 9000, pause: 9000, extra: 8000, hinted: 0 });
+  assert.equal(row('one-colour').n, 7);
+  assert.equal(row('one-colour').extra, 0);
+  // by price, the first looks after the rest
+  assert.deepEqual(s.reasons.map((r) => [r.kind, r.first]), [['one-colour', false], ['line', false], ['room-colour', false], ['one-colour', true]]);
+  assert.deepEqual(s.people.map((p) => [p.who, p.top, p.runs, p.easy]), [[1, 12, 2, 1000], [2, 4, 1, null]]);
+  assert.deepEqual(s.people[0].reasons.map((r) => r.kind), ['one-colour', 'line', 'room-colour']); // not the first cat
+  assert.equal(s.people[0].reasons[0].n, 5);
+  assert.deepEqual(s.people[0].reasons[2], { kind: 'room-colour', n: 1, price: 0.8, wait: 6000, extra: 5000, hinted: 0.5 });
+  assert.equal(s.people[1].reasons.find((r) => r.kind === 'room-colour').extra, null, 'nobody with fewer than 5 plain cats has an extra time');
+});
+
+test('summarizeReasons: a run id counts once, modes are apart, runs without why are left out, the daily has no level', () => {
+  const a = run({ id: 'a'.repeat(16), iid: 'pa1pa1pa1', why: [cat('line', 0.3, 1000)] });
+  const rs = [a, { ...a, why: [cat('line', 0.3, 3000)] }, run({ id: 'b'.repeat(16), iid: 'pb2pb2pb2' }), run({ id: 'c'.repeat(16), iid: 'pc3pc3pc3', mode: 'calm', num: 3, why: [cat('line', 0.3, 7000)] }),
+    run({ id: 'd'.repeat(16), iid: 'pd4pd4pd4', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x', why: [cat('line', 0.3, 8000)] }), { v: 1, kind: 'history', iid: 'ph5ph5ph5', times: [[1, 5, 0, 0]] }, null, 5,
+    run({ id: 'e'.repeat(16), iid: 'pe5pe5pe5', why: 'junk' }), run({ id: 'f'.repeat(16), iid: 'pf6pf6pf6', why: [['line', 'x', 1, 1, 0, 0, 0], [1], null] })];
+  const s = summarizeReasons(rs, 'campaign');
+  assert.deepEqual(s.reasons.map((r) => [r.kind, r.n, r.wait]), [['line', 1, 3000]]);
+  assert.deepEqual(s.people.map((p) => [p.who, p.runs]), [[1, 1]]);
+  assert.equal(summarizeReasons(rs, 'calm').people[0].top, 3);
+  const d = summarizeReasons(rs, 'daily');
+  assert.equal(d.people[0].top, null);
+  assert.deepEqual(summarizeReasons([], 'campaign'), { mode: 'campaign', reasons: [], people: [] });
+});
+
+test('summarizeReasons: players are numbered by their runs (ties by who came first), and nothing names a player, a run or a day', () => {
+  const rs = [
+    run({ id: '1'.repeat(16), iid: 'first1first1', why: [cat('line', 0.3, 1000)] }),
+    run({ id: '2'.repeat(16), iid: 'second2second2', why: [cat('line', 0.3, 1000)] }),
+    run({ id: '3'.repeat(16), iid: 'second2second2', why: [cat('line', 0.3, 1000)] }),
+    run({ id: '4'.repeat(16), iid: 'third3third3', why: [cat('line', 0.3, 1000)] }),
+  ];
+  const s = summarizeReasons(rs, 'campaign');
+  assert.deepEqual(s.people.map((p) => [p.who, p.runs]), [[1, 2], [2, 1], [3, 1]]);
+  const text = JSON.stringify(s);
+  assert.ok(!/first1|second2|third3|"iid"|"id"|"date"|"moves"|"at"|"sig"|1111111111111111|2222222222222222/.test(text), text);
+  const day = JSON.stringify(summarizeReasons([run({ id: '5'.repeat(16), iid: 'dayone1dayone', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd009:q', why: [cat('line', 0.3, 1000)] })], 'daily'));
+  assert.ok(!/2026|d009|dayone/.test(day), day);
 });

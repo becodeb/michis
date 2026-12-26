@@ -6,7 +6,8 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isNameColour } from './public/js/looks.js';
-import { validPlay, summarizePlays, inRange, MODES } from './plays.mjs';
+import { validPlay, summarizePlays, summarizeReasons, inRange, MODES } from './plays.mjs';
+import { reasonsOf } from './tools/reasons.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(ROOT, 'public'));
@@ -298,11 +299,16 @@ function handlePerf(req, url, body) {
 // ---------- plays ----------
 // POST /api/plays appends one run (or one history) per line to plays.jsonl with the server time `at` (rotated to plays.1.jsonl, one old
 // file kept): no name, token, IP or country goes with it. GET /api/plays/levels is public and gives anonymous totals per level, cached
-// in memory (PLAYS_CACHE_MS) so that asking again never reads the files; see plays.mjs.
+// in memory (PLAYS_CACHE_MS) so that asking again never reads the files; see plays.mjs. GET /api/plays/reasons is the same for what
+// each kind of reasoning costs: when a run is stored, tools/reasons.mjs works out `why` once (never at read time, never sent by clients).
 function recordPlay(body) {
   let clean;
   try { clean = validPlay(body); } catch (e) { throw new HttpError(400, e.message); }
-  const line = JSON.stringify({ ...clean, at: Date.now() }) + '\n';
+  let why = [];
+  if (clean.moves) { // not a history
+    try { why = reasonsOf(clean).map((r) => [r.kind, r.price, r.wait, r.pause, r.first ? 1 : 0, r.hinted ? 1 : 0, r.cats]); } catch (e) { console.error('plays reasons failed:', e.message); }
+  }
+  const line = JSON.stringify({ ...clean, ...(why.length ? { why } : {}), at: Date.now() }) + '\n';
   try {
     if (fs.existsSync(PLAYS_FILE) && fs.statSync(PLAYS_FILE).size + line.length > PLAYS_ROTATE) fs.renameSync(PLAYS_FILE, PLAYS_OLD);
     fs.appendFileSync(PLAYS_FILE, line);
@@ -322,14 +328,18 @@ function readPlays() {
   return out;
 }
 
-let playsCache = { at: -Infinity, totals: null };
-function playsTotals(mode) {
+let playsCache = { at: -Infinity, totals: null, reasons: null };
+function playsCached(kind, mode) {
   const now = Date.now();
   if (!playsCache.totals || now - playsCache.at >= PLAYS_CACHE_MS) {
     const records = readPlays();
-    playsCache = { at: now, totals: Object.fromEntries(MODES.map((m) => [m, summarizePlays(records, m)])) };
+    playsCache = {
+      at: now,
+      totals: Object.fromEntries(MODES.map((m) => [m, summarizePlays(records, m)])),
+      reasons: Object.fromEntries(MODES.map((m) => [m, summarizeReasons(records, m)])),
+    };
   }
-  return playsCache.totals[mode];
+  return playsCache[kind][mode];
 }
 
 function handlePlays(req, url, body) {
@@ -341,10 +351,11 @@ function handlePlays(req, url, body) {
     recordPlay(body);
     return { ok: true };
   }
-  if (sub.length === 1 && sub[0] === 'levels') {
+  if (sub.length === 1 && (sub[0] === 'levels' || sub[0] === 'reasons')) {
     if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
     const mode = url.searchParams.get('mode') ?? 'campaign';
     if (!MODES.includes(mode)) throw new HttpError(400, 'unknown mode');
+    if (sub[0] === 'reasons') return playsCached('reasons', mode);
     const bound = (k) => {
       const v = url.searchParams.get(k);
       if (v === null) return null;
@@ -354,7 +365,7 @@ function handlePlays(req, url, body) {
     const from = bound('from');
     const to = bound('to');
     if (from !== null && to !== null && from > to) throw new HttpError(400, 'from is after to');
-    return inRange(playsTotals(mode), from, to);
+    return inRange(playsCached('totals', mode), from, to);
   }
   throw new HttpError(404, 'not found');
 }

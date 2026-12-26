@@ -3,4 +3,7 @@ node_modules
 data
 shots
 odd
-tools
+tools/*
+!tools/human.mjs
+!tools/solver.mjs
+!tools/reasons.mjs

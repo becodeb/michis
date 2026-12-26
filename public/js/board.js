@@ -494,6 +494,7 @@ export class Board {
     }
     this.fast = false;
     this.said('a', targets.length ? targets[0].i : -1, targets.length);
+    if (cat >= 0) this.said('c', cat, this.catCount()); // a cat the hint put there: right after the a, so its wait counts as one with help
     if (cat >= 0) this.meow(cat); else if (targets.some((t) => t.mark === 'x')) { sfx.stitch(); this.tick(); } else { sfx.remove(); haptic(UI_HAPTICS.remove); }
     this.commit();
     return true;

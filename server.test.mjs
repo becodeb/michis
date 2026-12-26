@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { modelSolution } from './tools/human.mjs';
 
 const SERVER = path.resolve('server.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'michis-'));
@@ -697,4 +698,87 @@ test('plays: the totals are cached, so asking again does not read the files', as
   await new Promise((r) => setTimeout(r, 400));
   assert.equal((await qc('GET', '/api/plays/levels')).json.levels[0].plays, 2);
   await stop(Q);
+});
+
+// ---------- what each kind of reasoning costs (GET /api/plays/reasons) ----------
+// level 15 of the campaign (7x7, never changed by the later boards): the cats in the model's order, a long wait before the third one
+const L15 = JSON.parse(fs.readFileSync('public/levels/campaign.json', 'utf8')).levels[14];
+const solved = (over = {}) => {
+  const sol = modelSolution(L15.n, L15.regions);
+  const at = [3000, 5000, 35000, 37000, 39000, 41000, 43000];
+  return play({ num: 15, sig: 'c015:x', n: L15.n, regions: L15.regions, ms: 44000, moves: sol.map((c, i) => [at[i], c, 'c', i + 1]), ...over });
+};
+
+test('plays: the server works out why a run took what it took, stores it with the board, and a client cannot send it', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playswhy-'));
+  const P = await start(dir);
+  const pc = playsCall(P);
+  const bad = ['abc', 'a'.repeat(48), 'a'.repeat(50), 'h'.repeat(49), 5, null];
+  for (const regions of bad) assert.equal((await pc('POST', '/api/plays', solved({ regions }))).status, 400, String(regions));
+  assert.equal((await pc('POST', '/api/plays', { ...solved(), why: [['one-colour', 0, 1, 1, 0, 0, 0]], reasons: 'mine' })).status, 200);
+  assert.equal((await pc('POST', '/api/plays', play())).status, 200); // 1.20.0: no board, no why
+  assert.equal((await pc('POST', '/api/plays', solved({ resumed: true }))).status, 200); // a resumed run has no why
+  assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[1, 30000, 0, 0]] })).status, 200);
+  const [ok, old, resumed, hist] = playLines(dir);
+  assert.equal(ok.regions, L15.regions);
+  assert.equal(ok.why.length, 7);
+  assert.deepEqual(ok.why.map((w) => w.length), Array(7).fill(7));
+  assert.deepEqual(ok.why.map((w) => w[2]), [3000, 2000, 30000, 2000, 2000, 2000, 2000]);
+  assert.deepEqual(ok.why[2], ['room-colour', 0.8, 30000, 30000, 0, 0, 2]);
+  assert.deepEqual(ok.why[0].slice(4), [1, 0, 0]);
+  assert.equal(ok.reasons, undefined);
+  assert.ok(!('regions' in old) && !('why' in old) && !('why' in resumed) && !('why' in hist));
+  await stop(P);
+});
+
+test('plays: GET /api/plays/reasons gives the cost of each reasoning, anonymous, in its own method, mode and cache rules', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playsrs-'));
+  const P = await start(dir, { PLAYS_CACHE_MS: '0' });
+  const pc = playsCall(P);
+  assert.deepEqual((await pc('GET', '/api/plays/reasons')).json, { mode: 'campaign', reasons: [], people: [] });
+  const sent = [];
+  for (const iid of ['rp1rp1rp1rp1', 'rp2rp2rp2rp2']) for (let k = 0; k < 6; k++) { const r = solved({ iid }); sent.push(r); await pc('POST', '/api/plays', r); }
+  await pc('POST', '/api/plays', solved({ iid: 'rp3rp3rp3rp3', mode: 'calm', num: 4, sig: 't004:z' }));
+  const all = await pc('GET', '/api/plays/reasons');
+  assert.equal(all.status, 200);
+  assert.equal(all.headers.get('cache-control'), 'no-store');
+  assert.equal(all.json.mode, 'campaign');
+  const room = all.json.reasons.find((r) => r.kind === 'room-colour');
+  assert.deepEqual(room, { kind: 'room-colour', first: false, n: 12, players: 2, price: 0.8, wait: 30000, pause: 30000, extra: 28000, hinted: 0 });
+  assert.equal(all.json.people.length, 2);
+  assert.deepEqual(all.json.people.map((p) => [p.who, p.top, p.runs, p.easy]), [[1, 15, 6, 2000], [2, 15, 6, 2000]]);
+  const text = JSON.stringify(all.json);
+  for (const r of sent) assert.ok(!text.includes(r.id) && !text.includes(r.iid));
+  assert.ok(!/iid|"id"|date|moves|regions|rp[123]rp|"at"|sig/.test(text), text);
+  assert.equal((await pc('GET', '/api/plays/reasons?mode=calm')).json.people.length, 1);
+  assert.equal((await pc('GET', '/api/plays/reasons?mode=daily')).json.people.length, 0);
+  for (const q of ['mode=hard', 'mode=']) assert.equal((await pc('GET', `/api/plays/reasons?${q}`)).status, 400, q);
+  for (const m of ['POST', 'PUT', 'DELETE']) assert.equal((await pc(m, '/api/plays/reasons', solved())).status, 405, m);
+  assert.equal((await pc('GET', '/api/plays/reasons/x')).status, 404);
+  await stop(P);
+});
+
+test('plays: the reasons are cached with the totals, and are not worked out when they are read', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playsrc-'));
+  const P = await start(dir); // the default minute
+  const pc = playsCall(P);
+  await pc('POST', '/api/plays', solved());
+  const first = (await pc('GET', '/api/plays/reasons')).json;
+  assert.equal(first.people.length, 1);
+  await pc('POST', '/api/plays', solved({ iid: 'other1other1' }));
+  fs.rmSync(path.join(dir, 'plays.jsonl'));
+  assert.deepEqual((await pc('GET', '/api/plays/reasons')).json, first);
+  assert.equal((await pc('GET', '/api/plays/levels')).json.levels[0].plays, 1); // the same read fed both
+  await stop(P);
+});
+
+test('plays: the reasons endpoint has the same own rate bucket as the totals', async () => {
+  const P = await start(fs.mkdtempSync(path.join(tmp, 'playsrr-')), { RATE_BURST: '5', RATE_PER_MIN: '1' });
+  const pc = playsCall(P);
+  const st = [];
+  for (let i = 0; i < 7; i++) st.push((await pc('GET', '/api/plays/reasons')).status);
+  assert.deepEqual(st, [200, 200, 200, 200, 200, 429, 429]);
+  assert.equal((await pc('GET', '/api/plays/levels')).status, 429); // one bucket for all of /api/plays
+  assert.equal((await pc('GET', '/api/friends?token=nope')).status, 401); // the rest of the API is untouched
+  await stop(P);
 });
