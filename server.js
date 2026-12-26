@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isNameColour } from './public/js/looks.js';
 import { validPlay, summarizePlays, summarizeReasons, inRange, MODES } from './plays.mjs';
-import { reasonsOf } from './tools/reasons.mjs';
+import { reasonsOf, WHY_VERSION } from './tools/reasons.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(ROOT, 'public'));
@@ -26,7 +26,7 @@ const PERF_ROTATE = Number(process.env.PERF_ROTATE_BYTES || 2 * 1024 * 1024);
 const PERF_LIMIT = Number(process.env.PERF_LIMIT || 30); // reports per IP per PERF_WINDOW_MS
 const PERF_WINDOW_MS = Number(process.env.PERF_WINDOW_MS || 600000);
 const PERF_KEY = process.env.PERF_KEY || '';
-const MAX_PLAYS_BODY = 24 * 1024; // one run: a level played move by move (public/js/plays.js caps it at 600 moves)
+const MAX_PLAYS_BODY = 48 * 1024; // one run: a level played move by move (public/js/plays.js caps it at 600 moves and 3000 cells in drags, undos and hints)
 const PLAYS_FILE = path.join(DATA_DIR, 'plays.jsonl');
 const PLAYS_OLD = path.join(DATA_DIR, 'plays.1.jsonl');
 const PLAYS_ROTATE = Number(process.env.PLAYS_ROTATE_BYTES || 8 * 1024 * 1024);
@@ -301,14 +301,20 @@ function handlePerf(req, url, body) {
 // file kept): no name, token, IP or country goes with it. GET /api/plays/levels is public and gives anonymous totals per level, cached
 // in memory (PLAYS_CACHE_MS) so that asking again never reads the files; see plays.mjs. GET /api/plays/reasons is the same for what
 // each kind of reasoning costs: when a run is stored, tools/reasons.mjs works out `why` once (never at read time, never sent by clients).
+/** What the player worked out in a run, as stored: { v, f: [[by, kind, price, wait, pause, first, hinted, cats, cells]...] }, or null (a history, nothing found, a failure). */
+function whyOf(run) {
+  if (!run.moves) return null; // a history
+  try {
+    const f = reasonsOf(run).map((r) => [r.by, r.kind, r.price, r.wait, r.pause, r.first ? 1 : 0, r.hinted ? 1 : 0, r.cats, r.cells]);
+    return f.length ? { v: WHY_VERSION, f } : null;
+  } catch (e) { console.error('plays reasons failed:', e.message); return null; }
+}
+
 function recordPlay(body) {
   let clean;
   try { clean = validPlay(body); } catch (e) { throw new HttpError(400, e.message); }
-  let why = [];
-  if (clean.moves) { // not a history
-    try { why = reasonsOf(clean).map((r) => [r.kind, r.price, r.wait, r.pause, r.first ? 1 : 0, r.hinted ? 1 : 0, r.cats]); } catch (e) { console.error('plays reasons failed:', e.message); }
-  }
-  const line = JSON.stringify({ ...clean, ...(why.length ? { why } : {}), at: Date.now() }) + '\n';
+  const why = whyOf(clean);
+  const line = JSON.stringify({ ...clean, ...(why ? { why } : {}), at: Date.now() }) + '\n';
   try {
     if (fs.existsSync(PLAYS_FILE) && fs.statSync(PLAYS_FILE).size + line.length > PLAYS_ROTATE) fs.renameSync(PLAYS_FILE, PLAYS_OLD);
     fs.appendFileSync(PLAYS_FILE, line);
@@ -328,6 +334,31 @@ function readPlays() {
   return out;
 }
 
+// Runs stored by an older way of reading them are worked out again when the totals are made, newest first, a few at a time (REASONS_PER_READ),
+// so a change of the model reaches the old runs too; the rest wait for a later refresh and are left out of the reasons until then.
+const REASONS_PER_READ = 200;
+let whyMemo = new Map(); // run id -> { moves, why } for the runs worked out again
+function currentWhy(records) {
+  const memo = new Map();
+  let budget = REASONS_PER_READ;
+  const out = records.slice();
+  for (let i = out.length - 1; i >= 0; i--) { // newest first
+    const r = out[i];
+    if (!r || typeof r !== 'object' || r.kind === 'history' || (r.why && r.why.v === WHY_VERSION) || typeof r.regions !== 'string' || !Array.isArray(r.moves) || typeof r.id !== 'string') continue;
+    if (memo.has(r.id) && memo.get(r.id).line !== i) { out[i] = { ...r, why: null }; continue; } // an older line of a run that has a newer one: the last wins
+    let hit = whyMemo.get(r.id);
+    if (!hit || hit.moves !== r.moves.length) {
+      if (budget <= 0) { out[i] = { ...r, why: null }; continue; }
+      budget--;
+      hit = { moves: r.moves.length, why: whyOf(r) };
+    }
+    memo.set(r.id, { ...hit, line: i });
+    out[i] = { ...r, why: hit.why };
+  }
+  whyMemo = memo;
+  return out;
+}
+
 let playsCache = { at: -Infinity, totals: null, reasons: null };
 function playsCached(kind, mode) {
   const now = Date.now();
@@ -336,7 +367,7 @@ function playsCached(kind, mode) {
     playsCache = {
       at: now,
       totals: Object.fromEntries(MODES.map((m) => [m, summarizePlays(records, m)])),
-      reasons: Object.fromEntries(MODES.map((m) => [m, summarizeReasons(records, m)])),
+      reasons: Object.fromEntries(MODES.map((m) => [m, summarizeReasons(currentWhy(records), m)])),
     };
   }
   return playsCache[kind][mode];
@@ -355,7 +386,6 @@ function handlePlays(req, url, body) {
     if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
     const mode = url.searchParams.get('mode') ?? 'campaign';
     if (!MODES.includes(mode)) throw new HttpError(400, 'unknown mode');
-    if (sub[0] === 'reasons') return playsCached('reasons', mode);
     const bound = (k) => {
       const v = url.searchParams.get(k);
       if (v === null) return null;
@@ -365,7 +395,7 @@ function handlePlays(req, url, body) {
     const from = bound('from');
     const to = bound('to');
     if (from !== null && to !== null && from > to) throw new HttpError(400, 'from is after to');
-    return inRange(playsCached('totals', mode), from, to);
+    return inRange(playsCached(sub[0] === 'reasons' ? 'reasons' : 'totals', mode), from, to);
   }
   throw new HttpError(404, 'not found');
 }

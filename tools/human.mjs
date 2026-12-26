@@ -42,28 +42,20 @@ export function groupsOf(bd, s) {
 }
 
 /**
- * The easiest thing to do from a state, or null when the board is stuck (or broken). Either a cat with nothing to decide,
- * { kind: 'one-colour'|'one-line', cost: 0, cell }, or an elimination { kind, cost, gone: [cells that cannot hold a cat] }, the
- * cheapest in sight (the price of the step itself: the empty-board factor is the score's business, not the step's).
+ * Goes over every elimination in sight from a state, calling offer(kind, cost, gone, deps) for each: `gone` is a function that gives the
+ * cells that cannot hold a cat, `deps` the groups ([g, k]: colour, row or column k) whose open cells the step stands on. `skip(cost)`
+ * lets the caller leave out the sets that cannot beat what it already has.
  */
-export function nextStep(bd, s, groups = groupsOf(bd, s)) {
-  const { n, N, of, sees } = bd;
-  const { cells, left, dead } = groups;
-  if (dead) return null;
-  for (let g = 0; g < 3; g++) for (const k of left[g]) if (cells[g][k].length === 1) return { kind: g === 0 ? 'one-colour' : 'one-line', cost: 0, cell: cells[g][k][0] };
-  let best = null;
-  const offer = (kind, cost, gone) => {
-    if (best && cost >= best.cost) return;
-    const out = gone();
-    if (out.length) best = { kind, cost, gone: out };
-  };
+function scan(bd, s, groups, offer, skip) {
+  const { N, of, sees } = bd;
+  const { cells, left } = groups;
   for (let g = 0; g < 3; g++) {
     for (const k of left[g]) {
       const group = cells[g][k];
       const inOne = of.some((f, o) => o !== g && group.every((i) => f(i) === f(group[0]))); // a colour inside one line, or a line of one colour
       const cost = inOne ? (g === 0 ? 0.2 + 0.05 * group.length : 0.8) : (g === 0 ? COLOUR : LINE)[Math.min(7, group.length)];
       const kind = inOne ? (g === 0 ? 'line' : 'line-one-colour') : (g === 0 ? 'room-colour' : 'room-line');
-      offer(kind, cost, () => { const out = []; for (let i = 0; i < N; i++) if (s.open[i] && of[g](i) !== k && group.every((j) => sees(i, j))) out.push(i); return out; });
+      offer(kind, cost, () => { const out = []; for (let i = 0; i < N; i++) if (s.open[i] && of[g](i) !== k && group.every((j) => sees(i, j))) out.push(i); return out; }, [[g, k]]);
     }
   }
   for (const [a, b] of [[0, 1], [0, 2], [1, 0], [2, 0]]) {
@@ -75,14 +67,39 @@ export function nextStep(bd, s, groups = groupsOf(bd, s)) {
       if (chosen.length === size) {
         if (bits !== size) return;
         const crowd = chosen.reduce((t, k) => t + cells[a][k].length, 0);
-        offer(`${a === 0 ? 'set' : 'sets'}${size}`, SETS[size][a === 0 ? 0 : 1] + 0.05 * crowd, () => { const out = []; for (let i = 0; i < N; i++) if (s.open[i] && (union >> of[b](i)) & 1 && !chosen.includes(of[a](i))) out.push(i); return out; });
+        offer(`${a === 0 ? 'set' : 'sets'}${size}`, SETS[size][a === 0 ? 0 : 1] + 0.05 * crowd, () => { const out = []; for (let i = 0; i < N; i++) if (s.open[i] && (union >> of[b](i)) & 1 && !chosen.includes(of[a](i))) out.push(i); return out; }, chosen.map((k) => [a, k]));
         return;
       }
       for (let t = from; t < left[a].length; t++) pick(t + 1, [...chosen, left[a][t]], union | homes.get(left[a][t]), size);
     };
-    for (const size of [2, 3, 4]) if (size < left[a].length && (!best || best.cost > SETS[size][a === 0 ? 0 : 1])) pick(0, [], 0, size);
+    for (const size of [2, 3, 4]) if (size < left[a].length && !skip(SETS[size][a === 0 ? 0 : 1])) pick(0, [], 0, size);
   }
+}
+
+/**
+ * The easiest thing to do from a state, or null when the board is stuck (or broken). Either a cat with nothing to decide,
+ * { kind: 'one-colour'|'one-line', cost: 0, cell, deps }, or an elimination { kind, cost, gone: [cells that cannot hold a cat], deps },
+ * the cheapest in sight (the price of the step itself: the empty-board factor is the score's business, not the step's).
+ */
+export function nextStep(bd, s, groups = groupsOf(bd, s)) {
+  const { cells, left, dead } = groups;
+  if (dead) return null;
+  for (let g = 0; g < 3; g++) for (const k of left[g]) if (cells[g][k].length === 1) return { kind: g === 0 ? 'one-colour' : 'one-line', cost: 0, cell: cells[g][k][0], deps: [[g, k]] };
+  let best = null;
+  scan(bd, s, groups, (kind, cost, gone, deps) => {
+    if (best && cost >= best.cost) return;
+    const out = gone();
+    if (out.length) best = { kind, cost, gone: out, deps };
+  }, (cost) => best && best.cost <= cost);
   return best;
+}
+
+/** Every elimination in sight from a state (the same kinds and prices as `nextStep`, which gives only the cheapest): [{ kind, cost, gone, deps }]. */
+export function allSteps(bd, s, groups = groupsOf(bd, s)) {
+  const out = [];
+  if (groups.dead) return out;
+  scan(bd, s, groups, (kind, cost, gone, deps) => { const g = gone(); if (g.length) out.push({ kind, cost, gone: g, deps }); }, () => false);
+  return out;
 }
 
 /** Applies a step of `nextStep` and tells whether it was a cat. */

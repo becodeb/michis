@@ -235,59 +235,98 @@ test('the report: ranks with ties, Spearman and the levels that disagree most', 
   assert.deepEqual(disagreements(rows.map((r) => ({ ...r, pace: r.score })), 3), { slower: [], faster: [] });
 });
 
-// ---------- what each kind of reasoning costs ----------
-/** [kind, price, wait, pause, first, hinted, cats] */
-const cat = (kind, price, wait, { first = 0, hinted = 0, pause = wait, cats = 3 } = {}) => [kind, price, wait, pause, first, hinted, cats];
-const plain = (n, wait = 1000) => Array.from({ length: n }, () => cat('one-colour', 0, wait));
+// ---------- what each deduction costs ----------
+/** One finding as the server stores it: [by, kind, price, wait, pause, first, hinted, cats, cells] */
+const cat = (kind, price, wait, { by = 'x', first = 0, hinted = 0, pause = wait, cats = 3, cells = 1 } = {}) => [by, kind, price, wait, pause, first, hinted, cats, cells];
+const plain = (n, wait = 1000) => Array.from({ length: n }, () => cat('one-colour', 0, wait, { by: 'c', cells: 0 }));
+const why = (...f) => ({ v: 2, f });
 
-test('summarizeReasons: medians per kind, the wait over each player\'s own plain cat, hints apart, first looks apart', () => {
+test('validPlay: a move may carry the cells it changed (cell * 4 + mark), within the board, the move and the run', () => {
+  const regions = 'abcde'.repeat(5);
+  const ok = validPlay(run({ regions, moves: [[1000, 3, 'x', 2, [13, 17]], [2000, 3, 'u', 2, [12, 16]], [3000, 9, 'c', 1]] }));
+  assert.deepEqual(ok.moves, [[1000, 3, 'x', 2, [13, 17]], [2000, 3, 'u', 2, [12, 16]], [3000, 9, 'c', 1]]);
+  assert.deepEqual(validPlay(run({ moves: [[5, 3, 'u', 1, []]] })).moves, [[5, 3, 'u', 1, []]]);
+  assert.equal(validPlay(run()).moves.every((m) => m.length === 4), true, 'records of 1.20 and 1.21 stay valid');
+  const no = (moves) => assert.throws(() => validPlay(run({ moves })), /codes|code|move is/, JSON.stringify(moves).slice(0, 50));
+  no([[1, 0, 'x', 2, [100]]]); // 25 cells * 4 = 100: the first code out of the board
+  no([[1, 0, 'x', 2, [-1]]]);
+  no([[1, 0, 'x', 2, [1.5]]]);
+  no([[1, 0, 'x', 2, ['4']]]);
+  no([[1, 0, 'x', 2, 'no']]);
+  no([[1, 0, 'x', 2, Array(26).fill(1)]]); // more than n*n in one move
+  no([[1, 0, 'x', 2, [1], 5]]); // six elements
+  no(Array.from({ length: 121 }, (_, i) => [i, 0, 'x', 1, Array(25).fill(1)])); // 3025 in all: over 3000
+  assert.equal(validPlay(run({ moves: Array.from({ length: 120 }, (_, i) => [i, 0, 'x', 1, Array(25).fill(1)]) })).moves.length, 120); // 3000 exactly
+});
+
+test('summarizeReasons: medians per kind, the wait over each player\'s own plain cat, hints apart, first looks apart, crosses and cats apart', () => {
   const rs = [
-    run({ id: 'a'.repeat(16), iid: 'pa1pa1pa1', num: 9, why: [...plain(5), cat('one-colour', 0, 9000, { first: 1, cats: 0 }), cat('room-colour', 0.8, 6000, { pause: 4000 }), cat('room-colour', 0.8, 20000, { hinted: 1 })] }),
-    run({ id: 'b'.repeat(16), iid: 'pa1pa1pa1', num: 12, why: [cat('line', 0.3, 500)] }), // below the player's plain cat: extra never negative
-    run({ id: 'c'.repeat(16), iid: 'pb2pb2pb2', num: 4, why: [...plain(2), cat('room-colour', 0.8, 5000, { pause: 3000 })] }), // only 2 plain cats: no easy time
+    run({ id: 'a'.repeat(16), iid: 'pa1pa1pa1', num: 9, why: why(...plain(5), cat('one-colour', 0, 9000, { by: 'c', first: 1, cats: 0, cells: 0 }), cat('room-colour', 0.8, 6000, { pause: 4000 }), cat('room-colour', 0.8, 20000, { hinted: 1 })) }),
+    run({ id: 'b'.repeat(16), iid: 'pa1pa1pa1', num: 12, why: why(cat('line', 0.3, 500)) }), // below the player's plain cat: extra never negative
+    run({ id: 'c'.repeat(16), iid: 'pb2pb2pb2', num: 4, why: why(...plain(2), cat('room-colour', 0.8, 5000, { by: 'c', pause: 3000, cells: 0 })) }), // only 2 plain cats: no easy time
   ];
   const s = summarizeReasons(rs, 'campaign');
   assert.equal(s.mode, 'campaign');
   const row = (kind, first = false) => s.reasons.find((r) => r.kind === kind && r.first === first);
-  assert.deepEqual(row('room-colour'), { kind: 'room-colour', first: false, n: 2, players: 2, price: 0.8, wait: 5500, pause: 3500, extra: 5000, hinted: 0.33 });
-  assert.deepEqual(row('line'), { kind: 'line', first: false, n: 1, players: 1, price: 0.3, wait: 500, pause: 500, extra: 0, hinted: 0 });
-  assert.deepEqual(row('one-colour', true), { kind: 'one-colour', first: true, n: 1, players: 1, price: 0, wait: 9000, pause: 9000, extra: 8000, hinted: 0 });
+  assert.deepEqual(row('room-colour'), { kind: 'room-colour', first: false, n: 2, players: 2, price: 0.8, wait: 5500, pause: 3500, extra: 5000, hinted: 0.33, x: { n: 1, wait: 6000 }, c: { n: 1, wait: 5000 } });
+  assert.deepEqual(row('line'), { kind: 'line', first: false, n: 1, players: 1, price: 0.3, wait: 500, pause: 500, extra: 0, hinted: 0, x: { n: 1, wait: 500 }, c: { n: 0, wait: null } });
+  assert.deepEqual(row('one-colour', true), { kind: 'one-colour', first: true, n: 1, players: 1, price: 0, wait: 9000, pause: 9000, extra: 8000, hinted: 0, x: { n: 0, wait: null }, c: { n: 1, wait: 9000 } });
   assert.equal(row('one-colour').n, 7);
   assert.equal(row('one-colour').extra, 0);
-  // by price, the first looks after the rest
   assert.deepEqual(s.reasons.map((r) => [r.kind, r.first]), [['one-colour', false], ['line', false], ['room-colour', false], ['one-colour', true]]);
   assert.deepEqual(s.people.map((p) => [p.who, p.top, p.runs, p.easy]), [[1, 12, 2, 1000], [2, 4, 1, null]]);
-  assert.deepEqual(s.people[0].reasons.map((r) => r.kind), ['one-colour', 'line', 'room-colour']); // not the first cat
-  assert.equal(s.people[0].reasons[0].n, 5);
+  assert.deepEqual(s.people[0].reasons.map((r) => r.kind), ['one-colour', 'line', 'room-colour']); // not the first finding
   assert.deepEqual(s.people[0].reasons[2], { kind: 'room-colour', n: 1, price: 0.8, wait: 6000, extra: 5000, hinted: 0.5 });
   assert.equal(s.people[1].reasons.find((r) => r.kind === 'room-colour').extra, null, 'nobody with fewer than 5 plain cats has an extra time');
 });
 
-test('summarizeReasons: a run id counts once, modes are apart, runs without why are left out, the daily has no level', () => {
-  const a = run({ id: 'a'.repeat(16), iid: 'pa1pa1pa1', why: [cat('line', 0.3, 1000)] });
-  const rs = [a, { ...a, why: [cat('line', 0.3, 3000)] }, run({ id: 'b'.repeat(16), iid: 'pb2pb2pb2' }), run({ id: 'c'.repeat(16), iid: 'pc3pc3pc3', mode: 'calm', num: 3, why: [cat('line', 0.3, 7000)] }),
-    run({ id: 'd'.repeat(16), iid: 'pd4pd4pd4', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x', why: [cat('line', 0.3, 8000)] }), { v: 1, kind: 'history', iid: 'ph5ph5ph5', times: [[1, 5, 0, 0]] }, null, 5,
-    run({ id: 'e'.repeat(16), iid: 'pe5pe5pe5', why: 'junk' }), run({ id: 'f'.repeat(16), iid: 'pf6pf6pf6', why: [['line', 'x', 1, 1, 0, 0, 0], [1], null] })];
+test('summarizeReasons: the knots of a level: its findings by kind, by and cats, the longest five, never a hinted one', () => {
+  const a = (i, ...f) => run({ id: String(i).repeat(16), iid: `pa${i}pa${i}pa${i}`, num: 9, sig: 'c009:q', why: why(...f) });
+  const rs = [
+    a(1, ...plain(5), cat('line', 0.3, 51000, { cats: 2 }), cat('room-colour', 0.8, 8000, { by: 'c', cats: 3, cells: 0 }), cat('set2', 1.7, 90000, { hinted: 1 })),
+    a(2, ...plain(5), cat('line', 0.3, 31000, { cats: 2 }), cat('line', 0.3, 5000, { cats: 6 })),
+    run({ id: '9'.repeat(16), iid: 'pa3pa3pa3', num: 2, sig: 'c002:q', why: why(cat('line', 0.3, 700)) }),
+  ];
+  const s = summarizeReasons(rs, 'campaign');
+  assert.deepEqual(s.levels.map((l) => [l.num, l.sig, l.runs]), [[2, 'c002:q', 1], [9, 'c009:q', 2]]);
+  const nine = s.levels[1].knots;
+  assert.deepEqual(nine.slice(0, 2), [{ kind: 'line', by: 'x', cats: 2, price: 0.3, wait: 41000, extra: 40000, n: 2 }, { kind: 'room-colour', by: 'c', cats: 3, price: 0.8, wait: 8000, extra: 7000, n: 1 }]);
+  assert.ok(nine.length <= 5 && nine.every((k) => k.kind !== 'set2'), JSON.stringify(nine));
+  assert.ok(nine.every((k, i) => i === 0 || nine[i - 1].wait >= k.wait));
+  const many = summarizeReasons([run({ id: 'f'.repeat(16), iid: 'pm1pm1pm1', why: why(...Array.from({ length: 8 }, (_, i) => cat('line', 0.3, 1000 * (i + 1), { cats: i }))) })], 'campaign');
+  assert.deepEqual(many.levels[0].knots.map((k) => k.wait), [8000, 7000, 6000, 5000, 4000]);
+  assert.deepEqual(inRange(s, 5, 10).levels.map((l) => l.num), [9]);
+  assert.equal(inRange(s, 5, 10).reasons, s.reasons, 'a range only keeps levels');
+});
+
+test('summarizeReasons: a run id counts once, modes are apart, runs without a current why are left out, the daily has no level number', () => {
+  const a = run({ id: 'a'.repeat(16), iid: 'pa1pa1pa1', why: why(cat('line', 0.3, 1000)) });
+  const rs = [a, { ...a, why: why(cat('line', 0.3, 3000)) }, run({ id: 'b'.repeat(16), iid: 'pb2pb2pb2' }), run({ id: 'c'.repeat(16), iid: 'pc3pc3pc3', mode: 'calm', num: 3, why: why(cat('line', 0.3, 7000)) }),
+    run({ id: 'd'.repeat(16), iid: 'pd4pd4pd4', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x', why: why(cat('line', 0.3, 8000)) }), { v: 1, kind: 'history', iid: 'ph5ph5ph5', times: [[1, 5, 0, 0]] }, null, 5,
+    run({ id: 'e'.repeat(16), iid: 'pe5pe5pe5', why: 'junk' }), run({ id: 'f'.repeat(16), iid: 'pf6pf6pf6', why: why(['x', 'line', 'x', 1, 1, 0, 0, 0, 0], [1], null) }),
+    run({ id: '1'.repeat(16), iid: 'pg7pg7pg7', why: [['line', 0.3, 1000, 1000, 0, 0, 3]] }), // version 1: not read until it is worked out again
+    run({ id: '2'.repeat(16), iid: 'ph8ph8ph8', why: { v: 3, f: [cat('line', 0.3, 1000)] } })];
   const s = summarizeReasons(rs, 'campaign');
   assert.deepEqual(s.reasons.map((r) => [r.kind, r.n, r.wait]), [['line', 1, 3000]]);
   assert.deepEqual(s.people.map((p) => [p.who, p.runs]), [[1, 1]]);
   assert.equal(summarizeReasons(rs, 'calm').people[0].top, 3);
   const d = summarizeReasons(rs, 'daily');
   assert.equal(d.people[0].top, null);
-  assert.deepEqual(summarizeReasons([], 'campaign'), { mode: 'campaign', reasons: [], people: [] });
+  assert.deepEqual(d.levels.map((l) => [l.num, l.sig]), [[0, 'd001:x']]);
+  assert.deepEqual(summarizeReasons([], 'campaign'), { mode: 'campaign', reasons: [], people: [], levels: [] });
 });
 
 test('summarizeReasons: players are numbered by their runs (ties by who came first), and nothing names a player, a run or a day', () => {
   const rs = [
-    run({ id: '1'.repeat(16), iid: 'first1first1', why: [cat('line', 0.3, 1000)] }),
-    run({ id: '2'.repeat(16), iid: 'second2second2', why: [cat('line', 0.3, 1000)] }),
-    run({ id: '3'.repeat(16), iid: 'second2second2', why: [cat('line', 0.3, 1000)] }),
-    run({ id: '4'.repeat(16), iid: 'third3third3', why: [cat('line', 0.3, 1000)] }),
+    run({ id: '1'.repeat(16), iid: 'first1first1', why: why(cat('line', 0.3, 1000)) }),
+    run({ id: '2'.repeat(16), iid: 'second2second2', why: why(cat('line', 0.3, 1000)) }),
+    run({ id: '3'.repeat(16), iid: 'second2second2', why: why(cat('line', 0.3, 1000)) }),
+    run({ id: '4'.repeat(16), iid: 'third3third3', why: why(cat('line', 0.3, 1000)) }),
   ];
   const s = summarizeReasons(rs, 'campaign');
   assert.deepEqual(s.people.map((p) => [p.who, p.runs]), [[1, 2], [2, 1], [3, 1]]);
   const text = JSON.stringify(s);
-  assert.ok(!/first1|second2|third3|"iid"|"id"|"date"|"moves"|"at"|"sig"|1111111111111111|2222222222222222/.test(text), text);
-  const day = JSON.stringify(summarizeReasons([run({ id: '5'.repeat(16), iid: 'dayone1dayone', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd009:q', why: [cat('line', 0.3, 1000)] })], 'daily'));
-  assert.ok(!/2026|d009|dayone/.test(day), day);
+  assert.ok(!/first1|second2|third3|"iid"|"id"|"date"|"moves"|"at"|1111111111111111|2222222222222222/.test(text), text);
+  const day = JSON.stringify(summarizeReasons([run({ id: '5'.repeat(16), iid: 'dayone1dayone', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd009:q', why: why(cat('line', 0.3, 1000)) })], 'daily'));
+  assert.ok(!/2026|dayone|"id"|"iid"|"moves"/.test(day), day);
 });

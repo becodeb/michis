@@ -567,12 +567,17 @@ test('plays: a run is validated, cleaned, size-limited and stored with the serve
   }
   assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[1, 30000, 0, 0], [2, 40000, 1, 0]] })).status, 200);
   assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[231, 30000, 0, 0]] })).status, 400);
-  // 24 KB is the ceiling: 600 moves fit well under it, a padded body over it is refused and nothing is written
+  // 48 KB is the ceiling: 600 moves fit well under it (even the worst legal run, below), a padded body over it is refused and nothing is written
+  // the worst legal record: 600 moves of a 14x14 board, the latest times, 3000 cells in the lists of the first 15, each with a long code
+  const wide = Array.from({ length: 600 }, (_, i) => (i < 15 ? [86_400_000, 195, 'u', 196, Array.from({ length: 196 }, (_, k) => 780 + (k % 4))].slice(0, 5) : [86_400_000, 195, 'x', 196]));
+  const worst = play({ n: 14, regions: 'abcdefghijklmn'.repeat(14), marksAtStart: 0, ms: 86_400_000, moves: wide });
+  assert.ok(JSON.stringify(worst).length < 40 * 1024, `${JSON.stringify(worst).length} bytes`);
+  assert.equal((await pc('POST', '/api/plays', worst)).status, 200);
   const full = play({ moves: Array.from({ length: 600 }, (_, i) => [i * 1000, i % 25, 'x', 1]), cut: true });
-  assert.ok(JSON.stringify(full).length < 24 * 1024);
+  assert.ok(JSON.stringify(full).length < 48 * 1024);
   assert.equal((await pc('POST', '/api/plays', full)).status, 200);
-  assert.equal((await pc('POST', '/api/plays', { ...play(), pad: 'x'.repeat(25 * 1024) })).status, 413);
-  assert.equal(playLines(dir).length, 3);
+  assert.equal((await pc('POST', '/api/plays', { ...play(), pad: 'x'.repeat(49 * 1024) })).status, 413);
+  assert.equal(playLines(dir).length, 4);
   await stop(P);
 });
 
@@ -715,17 +720,18 @@ test('plays: the server works out why a run took what it took, stores it with th
   const pc = playsCall(P);
   const bad = ['abc', 'a'.repeat(48), 'a'.repeat(50), 'h'.repeat(49), 5, null];
   for (const regions of bad) assert.equal((await pc('POST', '/api/plays', solved({ regions }))).status, 400, String(regions));
-  assert.equal((await pc('POST', '/api/plays', { ...solved(), why: [['one-colour', 0, 1, 1, 0, 0, 0]], reasons: 'mine' })).status, 200);
+  assert.equal((await pc('POST', '/api/plays', { ...solved(), why: { v: 2, f: [['c', 'one-colour', 0, 1, 1, 0, 0, 0, 0]] }, reasons: 'mine' })).status, 200);
   assert.equal((await pc('POST', '/api/plays', play())).status, 200); // 1.20.0: no board, no why
   assert.equal((await pc('POST', '/api/plays', solved({ resumed: true }))).status, 200); // a resumed run has no why
   assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[1, 30000, 0, 0]] })).status, 200);
   const [ok, old, resumed, hist] = playLines(dir);
   assert.equal(ok.regions, L15.regions);
-  assert.equal(ok.why.length, 7);
-  assert.deepEqual(ok.why.map((w) => w.length), Array(7).fill(7));
-  assert.deepEqual(ok.why.map((w) => w[2]), [3000, 2000, 30000, 2000, 2000, 2000, 2000]);
-  assert.deepEqual(ok.why[2], ['room-colour', 0.8, 30000, 30000, 0, 0, 2]);
-  assert.deepEqual(ok.why[0].slice(4), [1, 0, 0]);
+  assert.equal(ok.why.v, 2);
+  assert.equal(ok.why.f.length, 7);
+  assert.deepEqual(ok.why.f.map((w) => w.length), Array(7).fill(9));
+  assert.deepEqual(ok.why.f.map((w) => w[3]), [3000, 2000, 30000, 2000, 2000, 2000, 2000]);
+  assert.deepEqual(ok.why.f[2], ['c', 'room-colour', 0.8, 30000, 30000, 0, 0, 2, 0]);
+  assert.deepEqual(ok.why.f[0].slice(5), [1, 0, 0, 0]);
   assert.equal(ok.reasons, undefined);
   assert.ok(!('regions' in old) && !('why' in old) && !('why' in resumed) && !('why' in hist));
   await stop(P);
@@ -735,7 +741,7 @@ test('plays: GET /api/plays/reasons gives the cost of each reasoning, anonymous,
   const dir = fs.mkdtempSync(path.join(tmp, 'playsrs-'));
   const P = await start(dir, { PLAYS_CACHE_MS: '0' });
   const pc = playsCall(P);
-  assert.deepEqual((await pc('GET', '/api/plays/reasons')).json, { mode: 'campaign', reasons: [], people: [] });
+  assert.deepEqual((await pc('GET', '/api/plays/reasons')).json, { mode: 'campaign', reasons: [], people: [], levels: [] });
   const sent = [];
   for (const iid of ['rp1rp1rp1rp1', 'rp2rp2rp2rp2']) for (let k = 0; k < 6; k++) { const r = solved({ iid }); sent.push(r); await pc('POST', '/api/plays', r); }
   await pc('POST', '/api/plays', solved({ iid: 'rp3rp3rp3rp3', mode: 'calm', num: 4, sig: 't004:z' }));
@@ -744,12 +750,17 @@ test('plays: GET /api/plays/reasons gives the cost of each reasoning, anonymous,
   assert.equal(all.headers.get('cache-control'), 'no-store');
   assert.equal(all.json.mode, 'campaign');
   const room = all.json.reasons.find((r) => r.kind === 'room-colour');
-  assert.deepEqual(room, { kind: 'room-colour', first: false, n: 12, players: 2, price: 0.8, wait: 30000, pause: 30000, extra: 28000, hinted: 0 });
+  assert.deepEqual(room, { kind: 'room-colour', first: false, n: 12, players: 2, price: 0.8, wait: 30000, pause: 30000, extra: 28000, hinted: 0, x: { n: 0, wait: null }, c: { n: 12, wait: 30000 } });
+  assert.deepEqual(all.json.levels.map((l) => [l.num, l.sig, l.runs]), [[15, 'c015:x', 12]]);
+  assert.deepEqual(all.json.levels[0].knots[0], { kind: 'room-colour', by: 'c', cats: 2, price: 0.8, wait: 30000, extra: 28000, n: 12 });
   assert.equal(all.json.people.length, 2);
   assert.deepEqual(all.json.people.map((p) => [p.who, p.top, p.runs, p.easy]), [[1, 15, 6, 2000], [2, 15, 6, 2000]]);
   const text = JSON.stringify(all.json);
   for (const r of sent) assert.ok(!text.includes(r.id) && !text.includes(r.iid));
-  assert.ok(!/iid|"id"|date|moves|regions|rp[123]rp|"at"|sig/.test(text), text);
+  assert.ok(!/iid|"id"|date|moves|regions|rp[123]rp|"at"/.test(text), text);
+  assert.deepEqual((await pc('GET', '/api/plays/reasons?from=16')).json.levels, []); // a range keeps the levels it asks for
+  assert.equal((await pc('GET', '/api/plays/reasons?from=15&to=15')).json.levels.length, 1);
+  for (const q of ['from=x', 'to=-1', 'from=9&to=3']) assert.equal((await pc('GET', `/api/plays/reasons?${q}`)).status, 400, q);
   assert.equal((await pc('GET', '/api/plays/reasons?mode=calm')).json.people.length, 1);
   assert.equal((await pc('GET', '/api/plays/reasons?mode=daily')).json.people.length, 0);
   for (const q of ['mode=hard', 'mode=']) assert.equal((await pc('GET', `/api/plays/reasons?${q}`)).status, 400, q);
@@ -781,4 +792,30 @@ test('plays: the reasons endpoint has the same own rate bucket as the totals', a
   assert.equal((await pc('GET', '/api/plays/levels')).status, 429); // one bucket for all of /api/plays
   assert.equal((await pc('GET', '/api/friends?token=nope')).status, 401); // the rest of the API is untouched
   await stop(P);
+});
+
+test('plays: runs stored by an older way of reading them are worked out again in memory, newest first, a few at a time', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playsre-'));
+  const lines = [];
+  // 205 runs with a version 1 why (the way of 1.21), one player each; the oldest 5 wait for a second read
+  for (let i = 0; i < 205; i++) {
+    const r = solved({ id: (0x1000 + i).toString(16).padStart(16, '0'), iid: `old${String(i).padStart(4, '0')}pl` });
+    lines.push(JSON.stringify({ ...r, why: [['one-colour', 0, 1, 1, 0, 0, 0]], at: 1000 + i }));
+  }
+  lines.push(JSON.stringify({ ...solved({ id: 'f'.repeat(16), iid: 'nowwayplayer' }), why: { v: 2, f: [['x', 'sets4', 9, 12345, 12345, 0, 0, 3, 1]] }, at: 5000 })); // already the current way: taken as it is
+  lines.push(JSON.stringify({ ...play({ id: 'e'.repeat(16), iid: 'noregions1' }), at: 6000 })); // no board: nothing to work out
+  fs.writeFileSync(path.join(dir, 'plays.jsonl'), lines.join('\n') + '\n');
+  const P = await start(dir, { PLAYS_CACHE_MS: '0' });
+  const pc = playsCall(P);
+  const first = (await pc('GET', '/api/plays/reasons')).json;
+  assert.equal(first.people.length, 201); // 200 worked out and the current one
+  assert.ok(first.reasons.some((r) => r.kind === 'sets4' && r.wait === 12345));
+  const room = first.reasons.find((r) => r.kind === 'room-colour');
+  assert.equal(room.n, 200);
+  assert.equal(room.wait, 30000);
+  const second = (await pc('GET', '/api/plays/reasons')).json;
+  assert.equal(second.people.length, 206); // the other 5 are in now (the run without a board never is)
+  await stop(P);
+  // the lines on disk are what they were: it was all in memory
+  assert.equal(fs.readFileSync(path.join(dir, 'plays.jsonl'), 'utf8').split('\n').filter(Boolean).length, 207);
 });

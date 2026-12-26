@@ -48,6 +48,9 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C11 How long each kind of reasoning takes to find, against the price the model gives it (owner 2026-12-26). The server replays each
       run when it arrives (`tools/reasons.mjs`) and `GET /api/plays/reasons` gives totals per kind and per anonymous player.
       Route: delegated direct (writer trigger: model, server, client, report, checks).
+- [x] C12 The reasoning measured is the one the player ended up making, read from the crosses and the cats, not the one the model would take
+      (owner 2026-12-26). Moves carry every cell they change; each cross or cat is matched with the deduction that explains it best from
+      what that player had already shown. Branch `feat/seen`. Route: delegated direct (writer trigger).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -84,3 +87,9 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   `plays-report.mjs` compares price and real seconds per kind and per anonymous player. Unit 216; smoke, check-calm, check-features,
   check-hard, check-strip, check-secretos, check-daily, check-offline and check-plays pass locally; the Docker image was built and
   answered. No real data yet: prices, limits of the marks and the curve itself are still a model to correct with it.
+- 2026-12-26: first real reading (one player, 12 clean runs of levels 30 to 40): one block takes about half of each level; simple steps
+  that were the only way on cost 17 to 70 s, as much as sets of two or three; too few runs to change prices. C12 done after it: drags,
+  undos and hints carry their cells, and the server reads the deductions the player made from crosses and cats (`why` v2, older runs are
+  read again up to their first drag). A cat with no crosses before it still gets the least reasoning that explains it. Unit 223; smoke,
+  check-calm, check-features, check-hard, check-strip, check-daily, check-offline and check-plays pass locally; Docker image built and
+  answering; worst run 13 ms on the Pi.

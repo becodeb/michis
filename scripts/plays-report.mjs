@@ -143,7 +143,7 @@ export async function report(base, mode = 'campaign', from, to) {
     console.log(`History (best times the phones already had, predicted from the boards of ${OLD_BOARDS}): ${past.length} levels, ${past.reduce((s, h) => s + h.players, 0)} times.`);
     correlation('History', past);
   }
-  await reasons(base, mode);
+  await reasons(base, mode, new Map(live.map((l) => [mode === 'daily' ? l.sig : l.num, l.ms])));
 }
 
 /** What each kind of reasoning is, in a few words. */
@@ -156,13 +156,14 @@ for (const k of [2, 3, 4]) { GLOSS[`set${k}`] = `${k} colours that only fit in $
 const MIN_KIND = 5; // timed cats a kind needs to count in the correlation
 
 /** The section of the reasonings: a row per kind, the correlation between its price and the extra time, and a block per player. */
-export function printReasons(data) {
+export function printReasons(data, ms = new Map()) {
   console.log('');
   const rows = data?.reasons || [];
-  if (!rows.length) { console.log('Reasonings: no analysed run yet (a run needs its board, the moves of 1.20.0 do not have it).'); return; }
-  const show = (r) => line([[r.kind + (r.first ? ' (1st)' : ''), 17], [fixed(r.price, 2), 5], [secs(r.extra), 6], [secs(r.pause), 6], [r.hinted == null ? '-' : `${Math.round(r.hinted * 100)}%`, 5], [r.n, 4], [r.players, 3], [GLOSS[r.kind] || '', 0]]);
-  console.log(`Reasonings (${data.mode}): for each kind, the price the model expected, the median seconds over a plain cat (extra), the longest pause inside the wait, the share with a hint, timed cats and players.`);
-  console.log(line([['kind', 17], ['price', 5], ['extra', 6], ['pause', 6], ['hint', 5], ['n', 4], ['pl', 3], ['what', 0]]));
+  if (!rows.length) { console.log('Deductions: no analysed run yet (a run needs its board and, for a drag, an undo or a hint, the cells it changed: records of 1.20 and 1.21 have only some of it).'); return; }
+  const part = (b) => (b && b.n ? `${b.n}/${secs(b.wait)}s` : '-');
+  const show = (r) => line([[r.kind + (r.first ? ' (1st)' : ''), 17], [fixed(r.price, 2), 5], [secs(r.extra), 6], [secs(r.pause), 6], [r.hinted == null ? '-' : `${Math.round(r.hinted * 100)}%`, 5], [r.n, 4], [r.players, 3], [part(r.x), 10], [part(r.c), 10], [GLOSS[r.kind] || '', 0]]);
+  console.log(`Deductions (${data.mode}): for each kind, the price the model expected, the median seconds over a plain cat (extra), the longest pause inside the wait, the share with a hint, timed findings and players, and how many ended in crosses (x) and in cats (c) with their median seconds.`);
+  console.log(line([['kind', 17], ['price', 5], ['extra', 6], ['pause', 6], ['hint', 5], ['n', 4], ['pl', 3], ['x n/secs', 10], ['c n/secs', 10], ['what', 0]]));
   rows.forEach((r) => console.log(show(r)));
   const kinds = rows.filter((r) => !r.first && r.n >= MIN_KIND && Number.isFinite(r.extra) && Number.isFinite(r.price));
   if (kinds.length < 3) console.log(`Spearman between price and extra: ${kinds.length} kinds with at least ${MIN_KIND} cats and an extra time; at least 3 are needed.`);
@@ -174,6 +175,17 @@ export function printReasons(data) {
     if (slower.length) console.log(`Costs the players more than the model says:\n${slower.map(say).join('\n')}`);
     if (faster.length) console.log(`Costs the players less than the model says:\n${faster.map(say).join('\n')}`);
   }
+  const knotted = (data.levels || []).filter((l) => l.knots.length);
+  if (knotted.length) {
+    console.log('');
+    console.log('Knots by level: the deductions that took longest (median seconds of the finding, by crosses or cat, the price the model expected, the cats already on the board).');
+    for (const l of knotted) {
+      const name = data.mode === 'daily' ? l.sig.split(':')[0] : String(l.num);
+      const total = ms.get(data.mode === 'daily' ? l.sig : l.num);
+      console.log(`level ${name}${total == null ? '' : `, ${secs(total)} s`}, ${l.runs} runs:`);
+      for (const k of l.knots) console.log(`  ${secs(k.wait)}s ${k.by} ${k.kind} (${fixed(k.price, 2)}) after ${k.cats} cats${k.n > 1 ? `, ${k.n} times` : ''}`);
+    }
+  }
   for (const p of data.people || []) {
     console.log('');
     console.log(`Player ${p.who}: ${p.runs} runs${p.top == null ? '' : `, up to level ${p.top}`}, ${p.easy == null ? 'no easy time yet (fewer than 5 plain cats)' : `${secs(p.easy)} s for a plain cat`}`);
@@ -181,14 +193,14 @@ export function printReasons(data) {
   }
 }
 
-async function reasons(base, mode) {
+async function reasons(base, mode, ms) {
   let data = null;
   try {
     const res = await fetch(`${base}/api/plays/reasons?${new URLSearchParams({ mode })}`);
     if (res.ok) data = await res.json();
     else { console.log(`\n${base}/api/plays/reasons answered ${res.status}: the reasonings are not available there.`); return; }
   } catch (e) { console.log(`\nThe reasonings could not be read: ${e.message}`); return; }
-  printReasons(data);
+  printReasons(data, ms);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -10,6 +10,7 @@ const ENDPOINT = '/api/plays';
 const QUEUE_KEY = 'michis.plays.queue'; // its own key: the saved game (michis.v1) never carries it
 const HISTORY_KEY = 'michis.plays.history'; // set once the times the phone already had were sent
 const MAX_MOVES = 600;
+const MAX_CODES = 3000; // cells in all the moves of a run that carry their own list (a drag, an undo, a hint)
 const MAX_QUEUE = 40;
 const MAX_QUEUE_CHARS = 200 * 1024;
 const FLUSH_DELAY_MS = 3500; // after a finished level: the win sequence and its frames go first
@@ -101,6 +102,7 @@ export function begin(info) {
   const id = hex(8);
   const moves = [];
   let cut = false;
+  let codeCount = 0;
   let closed = false;
   let acc = 0; // ms before the clock last started over (Borrar in the normal game sets it back to 0:00)
   let mark = info.resumed ? 0 : info.clock(); // a saved game keeps the time it already had; a new try starts at 0
@@ -109,16 +111,20 @@ export function begin(info) {
   const rec = {
     id,
     get closed() { return closed; },
-    /** One thing the player did: { what, cell, count, amend }; `amend` replaces the last move on that cell (a double tap is one cat). */
-    step({ what, cell = -1, count = 1, amend = false }) {
+    /** One thing the player did: { what, cell, count, amend, codes }; `codes` (cell * 4 + mark) says which cells a drag, an undo or a hint changed and to what; `amend` replaces the last move on that cell (a double tap is one cat). */
+    step({ what, cell = -1, count = 1, amend = false, codes = null }) {
       if (closed) return;
       const t = now();
       if (amend) {
         const last = moves[moves.length - 1];
         if (last && last[1] === cell && (last[2] === 'x' || last[2] === 'r')) moves.pop();
       }
-      if (moves.length >= MAX_MOVES) { cut = true; return; }
-      moves.push([t, cell, what, count]);
+      if (cut || moves.length >= MAX_MOVES) { cut = true; return; }
+      if (codes) {
+        if (codeCount + codes.length > MAX_CODES) { cut = true; return; }
+        codeCount += codes.length;
+        moves.push([t, cell, what, count, codes]);
+      } else moves.push([t, cell, what, count]);
     },
     /** Call just before the screen's clock goes back to 0. */
     clockReset() { acc = now(); mark = 0; },

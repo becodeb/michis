@@ -117,10 +117,14 @@ try {
   check('undo, hint asked and hint applied are there, in that order', ['u', 'h', 'a'].every((k) => nm(k).length === 1) && nm('u')[0][0] < nm('h')[0][0] && nm('h')[0][0] < nm('a')[0][0] && nm('u')[0][1] === A);
   check('times never go backwards and stay within the level time', mono(w.moves) && w.moves.at(-1)[0] <= w.ms, `last ${w.moves.at(-1)?.[0]}, ms ${w.ms}`);
   check('the queue is empty once it was sent', (await queue()).length === 0);
-  // the board travels with the record, and the server worked out why: one cat before the undo took it away (the analysis ends there)
+  // the board travels with the record, and the server worked out what the player found: the cross, then the cat (taking it away and putting
+  // another one is not a finding of the one taken away, and the hint is the player's to ask)
   const cs5 = nm('c');
-  check('the record carries its board, and the stored line has the reasoning of the cat before the undo', w.regions === b5.regions && Array.isArray(w.why) && w.why.length === 1 && w.why[0].length === 7
-    && typeof w.why[0][0] === 'string' && w.why[0][2] === cs5[0][0] && w.why[0][4] === 1 && w.why[0][6] === 0, JSON.stringify(w.why));
+  const f5 = w.why?.f || [];
+  check('the record carries its board and the stored line has the findings: the cross first, with the wait up to it', w.regions === b5.regions && w.why?.v === 2 && f5.length >= 3 && f5.every((x) => x.length === 9 && typeof x[1] === 'string')
+    && f5[0][0] === 'x' && f5[0][3] === w.moves[0][0] && f5[0][5] === 1 && f5[0][7] === 0 && f5[0][8] === 1, JSON.stringify(w.why));
+  check('the cat after it is the next finding, from the cross to the cat', f5[1]?.[0] === 'c' && f5[1][3] === cs5[0][0] - w.moves[0][0] && f5[1][5] === 0 && f5[1][7] === 0 && f5[1][8] === 0, JSON.stringify(f5[1]));
+  check('the hint of the run is in the record with the cells it changed', nm('a')[0].length === 5 && Array.isArray(nm('a')[0][4]) && nm('u')[0].length === 5 && nm('u')[0][4].includes(A * 4), JSON.stringify([nm('a')[0], nm('u')[0]]));
   await page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
 
   // ---- 3. a level left half way: away time is not counted and a mere visibilitychange is the same record ----
@@ -150,6 +154,29 @@ try {
   const r6b = runs((r) => r.mode === 'campaign' && r.num === 6);
   check('a saved game that is played again is a new record, flagged resumed, with its marks', r6b.length === 2 && r6b[1].resumed === true && r6b[1].marksAtStart === 2 && r6b[1].id !== r6b[0].id, JSON.stringify(r6b[1] && { resumed: r6b[1].resumed, marks: r6b[1].marksAtStart }));
 
+  // ---- 3b. a drag and the undo of it carry the cells they changed, and the finding comes out of the stored line ----
+  await home();
+  const b4 = await board('campaign', 4);
+  await open('#/play/4');
+  let run3 = null; // three empty cells in a row, none of them a cat of the solution
+  for (let r = 0; r < b4.n && !run3; r++) for (let c0 = 0; c0 + 2 < b4.n && !run3; c0++) if ([0, 1, 2].every((k) => b4.solution[r] !== c0 + k)) run3 = [0, 1, 2].map((k) => r * b4.n + c0 + k);
+  const drag = async (from, to) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up(); };
+  await drag(await cellCenter(page, run3[0]), await cellCenter(page, run3[2]));
+  await page.waitForTimeout(700);
+  await page.click('.tool.undo'); await page.waitForTimeout(500);
+  await tapCell(page, run3[0]); await page.waitForTimeout(500); // one cross on its own: no codes
+  await home();
+  await sendWait();
+  const r4 = runs((r) => r.mode === 'campaign' && r.num === 4)[0] || { moves: [] };
+  const dragMove = r4.moves.find((m) => m[2] === 'x' && m[3] === 3);
+  const undoMove = r4.moves.find((m) => m[2] === 'u');
+  const codes = (cells, mark) => JSON.stringify(cells.map((c) => c * 4 + mark).sort((x, y) => x - y));
+  check('the drag stores every cell it crossed', !!dragMove && dragMove.length === 5 && JSON.stringify([...dragMove[4]].sort((x, y) => x - y)) === codes(run3, 1), JSON.stringify(dragMove));
+  check('the undo of it stores the cells as they became (empty)', !!undoMove && undoMove.length === 5 && JSON.stringify([...undoMove[4]].sort((x, y) => x - y)) === codes(run3, 0), JSON.stringify(undoMove));
+  const single = r4.moves.filter((m) => m[2] === 'x' && m[3] === 1);
+  check('a single cross has no codes', single.length === 1 && single[0].length === 4, JSON.stringify(single));
+  check('the stored line has the finding of the drag: crosses, three cells, the wait up to it', Array.isArray(r4.why?.f) && r4.why.v === 2 && r4.why.f[0]?.[0] === 'x' && r4.why.f[0][8] === 3 && r4.why.f[0][3] === dragMove?.[0], JSON.stringify(r4.why));
+
   // ---- 4. the daily, with and without a move ----
   await open('#/daily'); await home(); // no move: no record
   await open('#/daily');
@@ -177,8 +204,8 @@ try {
   check('the lost one: three misses, three errors', lost.moves.filter((m) => m[2] === 'm').length === 3 && lost.errors === 3 && lost.moves.every((m) => m[2] === 'm') && mono(lost.moves), JSON.stringify(lost.moves));
   check('the retry starts clean: no miss, no errors, its own cats', won.errors === 0 && won.marksAtStart === 0 && won.resumed === false && won.moves.filter((m) => m[2] === 'c').length === c1.n && !won.moves.some((m) => m[2] === 'm' || m[2] === 'z') && mono(won.moves), JSON.stringify(won.moves.map((m) => m[2]).join('')));
   const catTimes = won.moves.filter((m) => m[2] === 'c').map((m) => m[0]);
-  check('calm retry: the board and a reasoning for every cat, waits as the cats came', won.regions === c1.regions && Array.isArray(won.why) && won.why.length === c1.n
-    && won.why.every((x, i) => x[2] === catTimes[i] - (catTimes[i - 1] ?? 0) && x[6] === i && x[4] === (i ? 0 : 1) && x[5] === 0 && x[3] <= x[2]) && !('why' in lost), JSON.stringify(won.why));
+  check('calm retry: the board and a finding for every cat, waits as the cats came', won.regions === c1.regions && Array.isArray(won.why?.f) && won.why.f.length === c1.n
+    && won.why.f.every((x, i) => x[0] === 'c' && x[3] === catTimes[i] - (catTimes[i - 1] ?? 0) && x[7] === i && x[5] === (i ? 0 : 1) && x[6] === 0 && x[4] <= x[3]) && !('why' in lost), JSON.stringify(won.why));
   check('calm has its clock too (no visible timer)', lost.ms > 1500 && won.ms > 2000 && won.moves.at(-1)[0] <= won.ms && won.moves[0][0] < 1500 && won.ms < 6000, `lost ${lost.ms}, won ${won.ms}, first ${won.moves[0]?.[0]}`);
   await page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
 
