@@ -14,6 +14,7 @@ const MAX_CODES = 3000; // cells in all the moves of a run that carry their own 
 const MAX_QUEUE = 40;
 const MAX_QUEUE_CHARS = 200 * 1024;
 const FLUSH_DELAY_MS = 3500; // after a finished level: the win sequence and its frames go first
+const BEST_TIMEOUT_MS = 4000;
 const HISTORY_MAX_NUM = 230; // from level 231 the boards changed (2026-12-25)
 
 const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -75,6 +76,23 @@ async function sendHistory() {
   times.sort((a, b) => a[0] - b[0]);
   if (times.length && (await post({ v: 1, kind: 'history', iid: installId(), times })) !== 'ok') return; // asked again the next time
   try { localStorage.setItem(HISTORY_KEY, '1'); } catch { /* blocked: it is not sent at all */ }
+}
+
+/**
+ * The best time on the board of a normal level, asked once when it opens: { others, best } (how many other installs finished it, the
+ * fastest clean first win among them in ms or null), or null when there is no answer (offline, slow over 4 s, an error, automation
+ * without the force flag). The id of the install goes in a header, never in the URL. The win never waits for this.
+ */
+export async function fetchBest({ num, sig }) {
+  if (!on || navigator.onLine === false) return null;
+  const abort = new AbortController();
+  const t = setTimeout(() => abort.abort(), BEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${ENDPOINT}/best?${new URLSearchParams({ num: String(num), sig })}`, { headers: { 'x-install': installId() }, signal: abort.signal, cache: 'no-store' });
+    if (!res.ok) return null;
+    const a = await res.json();
+    return a && Number.isInteger(a.others) && a.others >= 0 && (a.best === null || Number.isFinite(a.best)) ? { others: a.others, best: a.best } : null;
+  } catch { return null; } finally { clearTimeout(t); }
 }
 
 /** The app started: the history (once), then whatever an earlier visit left in the queue. */

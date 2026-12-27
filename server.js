@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isNameColour } from './public/js/looks.js';
-import { validPlay, summarizePlays, summarizeReasons, inRange, MODES } from './plays.mjs';
+import { validPlay, summarizePlays, summarizeReasons, inRange, buildBestIndex, bestOf, validBestQuery, MODES } from './plays.mjs';
 import { reasonsOf, WHY_VERSION } from './tools/reasons.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -359,18 +359,19 @@ function currentWhy(records) {
   return out;
 }
 
-let playsCache = { at: -Infinity, totals: null, reasons: null };
+let playsCache = { at: -Infinity, totals: null, reasons: null, best: null };
 function playsCached(kind, mode) {
   const now = Date.now();
   if (!playsCache.totals || now - playsCache.at >= PLAYS_CACHE_MS) {
     const records = readPlays();
     playsCache = {
       at: now,
+      best: buildBestIndex(records),
       totals: Object.fromEntries(MODES.map((m) => [m, summarizePlays(records, m)])),
       reasons: Object.fromEntries(MODES.map((m) => [m, summarizeReasons(currentWhy(records), m)])),
     };
   }
-  return playsCache[kind][mode];
+  return kind === 'best' ? playsCache.best : playsCache[kind][mode];
 }
 
 function handlePlays(req, url, body) {
@@ -381,6 +382,12 @@ function handlePlays(req, url, body) {
     if (!playsAllow(clientIp(req))) throw new HttpError(429, 'too many plays');
     recordPlay(body);
     return { ok: true };
+  }
+  if (sub.length === 1 && sub[0] === 'best') { // the id of the install goes in a header, so that it is in no URL or log
+    if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+    let q;
+    try { q = validBestQuery({ num: url.searchParams.get('num') ?? undefined, sig: url.searchParams.get('sig') ?? undefined, iid: req.headers['x-install'] }); } catch (e) { throw new HttpError(400, e.message); }
+    return bestOf(playsCached('best'), q);
   }
   if (sub.length === 1 && (sub[0] === 'levels' || sub[0] === 'reasons')) {
     if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');

@@ -327,3 +327,70 @@ export function summarizeReasons(records, mode = 'campaign') {
     .sort((a, b) => a.num - b.num || (a.sig < b.sig ? -1 : a.sig > b.sig ? 1 : 0));
   return { mode, reasons, people, levels: byLevel };
 }
+
+// ---------- the best time anybody made on a board ----------
+/**
+ * The times of the history are of the boards of 16199ce, and only levels 1 to 20 still have those boards (tools/levels.test.mjs keeps
+ * them); from level 21 on the boards changed, so an old time says nothing about today's and is ignored.
+ */
+export const HISTORY_BOARD_MAX = 20;
+
+/** A query for the best time: { num, sig, iid } with the rules of validPlay (the iid may be missing: it then leaves nobody out). Throws what is wrong. */
+export function validBestQuery({ num, sig, iid }) {
+  if (typeof num !== 'string' ? !Number.isInteger(num) : !/^\d{1,7}$/.test(num)) bad('num must be a level number');
+  const n = Number(num);
+  if (n < 1 || n > 1_000_000) bad('num must be a level number');
+  if (typeof sig !== 'string' || !/^[A-Za-z0-9._-]{1,24}:[a-z0-9]{1,8}$/.test(sig)) bad('invalid sig');
+  return { num: n, sig, iid: iid === undefined || iid === '' ? null : iidOf(iid) };
+}
+
+/**
+ * What it takes to answer "who else finished this board and how fast" without reading a file: built once per refresh of the totals.
+ * For each board (campaign number + sig) and install only the FIRST win in time counts (a resumed run counts, its ms already holds the
+ * time it had): { at, ms, clean }, `clean` when it had no hint (hints 0 and no `h` or `a` move). Real ms, no idle cap: a record is
+ * the time on the clock. A run id counts once (the last line wins). The history gives that install's first win for levels up to
+ * HISTORY_BOARD_MAX (a time with hints 0 is clean), whatever the sig, ahead of any live run.
+ */
+export function buildBestIndex(records) {
+  const runs = new Map();
+  const histories = new Map();
+  records.forEach((r, i) => {
+    if (!r || typeof r !== 'object') return;
+    if (r.kind === 'history') { if (!histories.has(r.iid)) histories.set(r.iid, r); return; }
+    if (r.mode === 'campaign' && typeof r.id === 'string') runs.set(r.id, { r, i });
+  });
+  const boards = new Map(); // `num|sig` -> Map(iid -> first win)
+  for (const { r, i } of runs.values()) {
+    if (r.end !== 'win' || typeof r.iid !== 'string' || !Number.isFinite(r.ms)) continue;
+    const key = `${r.num}|${r.sig}`;
+    if (!boards.has(key)) boards.set(key, new Map());
+    const wins = boards.get(key);
+    const at = Number.isFinite(r.at) ? r.at : 0;
+    const have = wins.get(r.iid);
+    if (have && (have.at < at || (have.at === at && have.i < i))) continue;
+    wins.set(r.iid, { at, i, ms: r.ms, clean: r.hints === 0 && !(r.moves || []).some((m) => m[2] === 'h' || m[2] === 'a') });
+  }
+  const past = new Map(); // num -> Map(iid -> first win), levels up to HISTORY_BOARD_MAX
+  for (const h of histories.values()) {
+    for (const [num, ms, hints] of h.times) {
+      if (num > HISTORY_BOARD_MAX) continue;
+      if (!past.has(num)) past.set(num, new Map());
+      past.get(num).set(h.iid, { ms, clean: hints === 0 });
+    }
+  }
+  return { boards, past };
+}
+
+/** { others, best } for a board: how many other installs finished it and the fastest clean first win among them (null if none). Nothing else leaves. */
+export function bestOf(index, { num, sig, iid = null }) {
+  const wins = new Map(index.boards.get(`${num}|${sig}`) || []);
+  if (num <= HISTORY_BOARD_MAX) for (const [who, w] of index.past.get(num) || []) wins.set(who, w); // the history was there first
+  let others = 0;
+  let best = null;
+  for (const [who, w] of wins) {
+    if (who === iid) continue;
+    others++;
+    if (w.clean && (best === null || w.ms < best)) best = w.ms;
+  }
+  return { others, best };
+}

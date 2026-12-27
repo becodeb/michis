@@ -2,7 +2,7 @@
 // force flag on (without it nothing is recorded under automation, which is the last thing checked).
 //   node scripts/check-plays.mjs                       starts its own server on PORT (3141) with a scratch DATA_DIR
 //   BASE=http://localhost:3000 DATA_DIR=<the server's> node scripts/check-plays.mjs     uses a server that is already running
-// Needs PLAYS_CACHE_MS=0 on a server that is already running only if you also read the totals; this check reads the file.
+// Needs PLAYS_CACHE_MS=0 on a server that is already running if you also read the totals or the best times (section 6b); the other checks read the file.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,7 +25,7 @@ const until = async (fn, ms = 9000) => { for (const end = Date.now() + ms; Date.
 let child = null;
 if (!process.env.BASE) {
   fs.mkdirSync(DATA, { recursive: true });
-  child = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, RATE_BURST: '100000', RATE_PER_MIN: '100000' }, stdio: 'ignore' });
+  child = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, RATE_BURST: '100000', RATE_PER_MIN: '100000', PLAYS_CACHE_MS: '0' }, stdio: 'ignore' });
   process.on('exit', () => child && child.kill());
   if (!await until(async () => (await fetch(`${BASE}/health`)).ok, 8000)) throw new Error('server did not start');
 }
@@ -227,6 +227,122 @@ try {
   check('exactly once, and the queue is empty', runs((r) => r.num === 2 && r.mode === 'calm').length === 1 && (await queue()).length === 0);
   await page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
   check('the queue lives outside the saved game', !JSON.stringify(await page.evaluate(() => JSON.parse(localStorage.getItem('michis.v1')))).includes('moves'));
+
+  // ---- 6b. the best time anybody made, in the win sheet of a normal level (and never in calm or the daily) ----
+  const SHOTS = process.env.SHOTS || `${os.homedir()}/.cache/michis-work/best-shots`;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const asked = [];
+  page.on('request', (r) => { if (r.url().includes('/api/plays/best')) asked.push({ url: r.url(), iid: r.headers()['x-install'] }); });
+  let otherSeq = 0;
+  const other = async (b, num, ms, over = {}) => { // a run of another install, sent straight to the server
+    const body = { v: 1, id: (0xabc000 + ++otherSeq).toString(16).padStart(16, '0'), iid: `other${otherSeq}xyz1`, mode: 'campaign', num, sig: b.sig, n: b.n, regions: b.regions, end: 'win', ms, hints: 0, errors: 0, resumed: false, marksAtStart: 0, moves: [[900, 0, 'c', 1]], ...over };
+    await fetch(`${BASE}/api/plays`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  };
+  const solve = async (b, { hint = false, clear = false } = {}) => {
+    if (clear) { await tapCell(page, wrongCell(b, 0)); await page.waitForTimeout(400); await page.click('.tool.trash'); await page.waitForSelector('.popover'); await page.click('.popover .btn.primary'); await page.waitForTimeout(500); }
+    if (hint) { await page.click('.tool.hint'); await page.waitForTimeout(500); await page.click('.tool.hint'); await page.waitForTimeout(600); }
+    for (let r = 0; r < b.n; r++) {
+      if ((await cats()).includes(r * b.n + b.solution[r])) continue;
+      await doubleTap(page, r * b.n + b.solution[r]); await page.waitForTimeout(450);
+    }
+    await page.waitForSelector('.sheet .win', { timeout: 15000 });
+    await page.waitForTimeout(900);
+  };
+  const sheetInfo = () => page.evaluate(() => {
+    const q = (s) => document.querySelector(s);
+    return { line: q('.sheet .best-line')?.textContent.trim() ?? null, first: !!q('.sheet .best-line.first'), fastest: !!q('.sheet .stat.fastest'), label: q('.sheet .stat.time small')?.textContent ?? null,
+      aria: q('.sheet .win-stats')?.getAttribute('aria-label') ?? '', h: Math.round(q('.sheet .win').getBoundingClientRect().height), scroll: q('.sheet .win').scrollWidth <= q('.sheet .win').clientWidth + 1 };
+  });
+  const close = () => page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
+  await page.setViewportSize({ width: 360, height: 640 });
+  // a player who got to level 30 (the levels are open up to the one after the last solved)
+  await home();
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('michis.v1')); d.progress.next = 30; localStorage.setItem('michis.v1', JSON.stringify(d)); });
+  await page.reload(); await page.waitForSelector('.home'); await page.waitForTimeout(500);
+  const playLevel = async (num) => { const b = await board('campaign', num); await home(); await open(`#/play/${num}`); return b; };
+
+  // nobody else has finished it: "the first", only in colour on the sheet, and the sheet keeps its height
+  let b = await playLevel(8);
+  await solve(b);
+  let info = await sheetInfo();
+  check('nobody else finished it: the sheet says "¡Sos el primero en pasarlo!"', info.first && info.line === '¡Sos el primero en pasarlo!' && !info.fastest && info.label === 'Tiempo', JSON.stringify(info));
+  check('...and the aria label of the stats group says it too', /¡Sos el primero en pasarlo!/.test(info.aria), info.aria);
+  await page.waitForTimeout(1200);
+  check('...the sheet does not change after it opened', (await sheetInfo()).h === info.h && info.scroll);
+  await page.screenshot({ path: `${SHOTS}/first-360x640.png` });
+  await close();
+
+  // others finished it and I am faster: the time cell in colour with its label
+  b = await board('campaign', 9);
+  await other(b, 9, 600000); await other(b, 9, 700000);
+  await home(); await open('#/play/9');
+  await solve(b);
+  info = await sheetInfo();
+  check('faster than the best of the others: "¡El más rápido!" on the time cell', info.fastest && info.label === '¡El más rápido!' && info.line === null && /¡El más rápido!/.test(info.aria), JSON.stringify(info));
+  await page.screenshot({ path: `${SHOTS}/fastest-360x640.png` });
+  await close();
+  // ...and a replay of it claims nothing (it is not my first win)
+  await home(); await open('#/play/9'); await solve(b);
+  info = await sheetInfo();
+  check('a replay claims nothing: no "first", no "fastest", no line (my own first win was already the fastest)', !info.first && !info.fastest && info.line === null && info.label !== '¡El más rápido!', JSON.stringify(info));
+  await close();
+
+  // the best of the others was quicker than me: my time as it is and a line with theirs
+  b = await board('campaign', 10);
+  await other(b, 10, 1500);
+  await home(); await open('#/play/10'); await solve(b);
+  info = await sheetInfo();
+  check('slower than the best of the others: my time as today and the line "Más rápido: 0:01"', !info.fastest && !info.first && info.line === 'Más rápido: 0:01' && info.label === 'Tiempo' && /Más rápido: 0:01/.test(info.aria), JSON.stringify(info));
+  await page.screenshot({ path: `${SHOTS}/line-360x640.png` });
+  await close();
+
+  // hints: no record, but the line; and "the first" still on my first win whatever hints I used
+  b = await board('campaign', 11);
+  await other(b, 11, 600000);
+  await home(); await open('#/play/11'); await solve(b, { hint: true });
+  info = await sheetInfo();
+  check('a win with a hint is no record: the line, not "fastest"', !info.fastest && info.line === 'Más rápido: 10:00', JSON.stringify(info));
+  await close();
+  b = await board('campaign', 12);
+  await home(); await open('#/play/12'); await solve(b, { hint: true });
+  info = await sheetInfo();
+  check('nobody else finished it and I used a hint: still "the first"', info.first, JSON.stringify(info));
+  await close();
+  // Borrar sends the visible clock to 0:00 but the server counts all of it: no record either
+  b = await board('campaign', 13);
+  await other(b, 13, 600000);
+  await home(); await open('#/play/13'); await solve(b, { clear: true });
+  info = await sheetInfo();
+  check('a run cleared with Borrar is no record: the line, not "fastest"', !info.fastest && info.line === 'Más rápido: 10:00', JSON.stringify(info));
+  await close();
+
+  // the request: the id of the install in a header, never in the URL; one per normal level opened
+  check('the request carries the id in a header and never in the URL', asked.length >= 6 && asked.every((r) => r.iid === iid && !r.url.includes(iid)), `${asked.length} requests`);
+  const nAsked = asked.length;
+
+  // offline: the sheet is as today and nothing breaks
+  b = await board('campaign', 14);
+  await other(b, 14, 1500);
+  await home();
+  await ctx.setOffline(true);
+  await open('#/play/14'); await solve(b);
+  info = await sheetInfo();
+  check('offline: the sheet is as today (no line, no first, no fastest) and the win did not wait', !info.line && !info.first && !info.fastest && info.label === 'Tiempo', JSON.stringify(info));
+  check('...and nothing was asked', asked.length === nAsked);
+  await close();
+  await ctx.setOffline(false);
+
+  // calm and the daily never ask nor show it
+  const c3 = await board('calm', 3);
+  await home(); await open('#/calm/3');
+  for (let r = 0; r < c3.n; r++) { await tapCell(page, r * c3.n + c3.solution[r]); await page.waitForTimeout(650); }
+  await page.waitForSelector('.sheet .win', { timeout: 15000 });
+  info = await sheetInfo();
+  check('calm: the win sheet has no best time line, and none was asked', !info.line && !info.fastest && asked.length === nAsked, JSON.stringify(info));
+  await close();
+  await home(); await open('#/daily'); await page.waitForTimeout(1500);
+  check('the daily asks nothing', asked.length === nAsked);
+  await page.setViewportSize({ width: 390, height: 844 });
 
   const mine = lines().slice(before);
   check('anonymous: no name, token, ip or country in any stored line', !/"name"|token|"ip"|country/.test(JSON.stringify(mine)));

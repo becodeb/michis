@@ -820,3 +820,25 @@ test('plays: runs stored by an older way of reading them are worked out again in
   // the lines on disk are what they were: it was all in memory
   assert.equal(fs.readFileSync(path.join(dir, 'plays.jsonl'), 'utf8').split('\n').filter(Boolean).length, 207);
 });
+
+test('plays: GET /api/plays/best says how many other installs finished a board and the fastest clean time, and nothing else', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'playsbest-'));
+  const P = await start(dir, { PLAYS_CACHE_MS: '0' });
+  const pc = playsCall(P);
+  const board = { num: 58, sig: 'c058:z1' };
+  for (const [iid, ms, over] of [['aaaaaa111111', 90000], ['bbbbbb222222', 70000], ['cccccc333333', 20000, { hints: 1 }]]) assert.equal((await pc('POST', '/api/plays', play({ iid, ms, ...board, ...(over || {}) }))).status, 200);
+  const ask = (q, headers = {}) => pc('GET', `/api/plays/best?${q}`, undefined, headers);
+  const who = (iid) => ({ 'x-install': iid });
+  let r = await ask('num=58&sig=c058:z1', who('zzzzzz999999'));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { others: 3, best: 70000 });
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.deepEqual((await ask('num=58&sig=c058:z1', who('bbbbbb222222'))).json, { others: 2, best: 90000 }, 'the asker is left out');
+  assert.deepEqual((await ask('num=58&sig=c058:z1')).json, { others: 3, best: 70000 }, 'no id leaves nobody out');
+  assert.deepEqual((await ask('num=58&sig=c058:other', who('zzzzzz999999'))).json, { others: 0, best: null });
+  assert.doesNotMatch(JSON.stringify((await ask('num=58&sig=c058:z1')).json), /aaaaaa|bbbbbb|iid|at/);
+  for (const q of ['', 'num=58', 'sig=c058:z1', 'num=x&sig=c058:z1', 'num=0&sig=c058:z1', 'num=58&sig=../../etc']) assert.equal((await ask(q)).status, 400, q);
+  assert.equal((await ask('num=58&sig=c058:z1', who('no'))).status, 400);
+  assert.equal((await pc('POST', '/api/plays/best?num=58&sig=c058:z1', {})).status, 405);
+  await stop(P);
+});

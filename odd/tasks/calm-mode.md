@@ -56,7 +56,7 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
       expected, and keep analysing", from everybody's plays, not only the owner's). Expected seconds instead of a score, fitted on both
       players; hard levels ask for several knots; dearer rows; calm levels 44 to 100 always open with a cat in sight. Automatic hints in
       calm mode only (owner). Harder in general: "the levels feel easy" (owner). A phone left on is not thinking (owner). Branch `feat/real-times`. Route: delegated direct (writer trigger), numbers measured by the parent.
-- [ ] C14 The win sheet of a normal level says the best time anybody made on that board (owner 2026-12-27), and marks mine in colour when I
+- [x] C14 The win sheet of a normal level says the best time anybody made on that board (owner 2026-12-27), and marks mine in colour when I
       am the first to finish it or the fastest. Anonymous: only a time and how many finished it. Only first wins without hints count, so a
       replay never takes a record; offline the sheet is as today and never waits. After C13, its own commit. Route: delegated direct.
 
@@ -109,3 +109,8 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   (44 47 51 81 82 96 97), the hint comes up by itself after 45 s without a change or after two losses in a row, not counted as asked for.
   Unit 233; smoke, check-calm, check-features, check-hard, check-strip, check-secretos, check-daily, check-offline and check-plays pass
   locally. The error for one level is still about x1.6 either way: `node tools/fit-time.mjs BASE` repeats the fit as plays arrive.
+- 2026-12-27: C13 deployed (1.23.0, b4284d0): served packs identical to the repo; smoke, check-hard and check-calm pass in production.
+- 2026-12-27: C14 done. `GET /api/plays/best` answers how many others finished a board and the fastest first win without hints; the sheet
+  shows "first", "fastest" or the time to beat, or nothing without an answer. Unit 243; check-plays, check-offline, check-daily, smoke,
+  check-features, check-hard, check-strip and check-calm pass locally. Known limits: two phones count as two people; a run cleared with
+  Borrar, left and opened again only counts the time since the clearing; the sheet with every optional line at once was not looked at.

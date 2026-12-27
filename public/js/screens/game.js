@@ -18,6 +18,7 @@ import { UI_HAPTICS } from '../haptic-sets.js';
 import { go, back } from '../nav.js';
 import * as tele from '../telemetry.js';
 import * as plays from '../plays.js';
+import { bestTimeNote } from '../best-time.js';
 import { rankToday, beatenBy, cacheFor } from '../daily-rank.js';
 import { dailyBlock } from '../daily-rank-view.js';
 
@@ -59,6 +60,7 @@ export function gameScreen(opts) {
       if (calm) { restart(); return; } // calm mode: the same level over, with its three lives
       hintView.dismiss();
       rec && rec.clockReset(); // the record goes on from where the clock was
+      cleared = true; // and this time is no record: the server counts all of it, the visible clock does not
       elapsed = 0;
       last = performance.now();
       board.clear();
@@ -223,6 +225,10 @@ export function gameScreen(opts) {
     mode, num, date: opts.date, sig, n: level.n, regions: level.regions, resumed, marksAtStart: board.filled, clock: activeMs, totals: () => ({ hints: board.hints, errors: board.errors }),
   });
   rec = openRec(!!saved);
+  // Normal levels: the best time anybody made on this board, asked once after the first paint. If it has not come when the sheet opens, the sheet is as ever.
+  let cleared = false; // Borrar sent the visible clock back to 0:00 during this run
+  let others = null;
+  if (!daily && !calm) requestAnimationFrame(() => plays.fetchBest({ num, sig }).then((a) => { others = a; }));
 
   // ---- fit ----
   const fit = () => {
@@ -279,13 +285,17 @@ export function gameScreen(opts) {
     const stat = (kind, value, label, icon) => h('div', { class: `stat ${kind}${icon && !value ? ' zero' : ''}` },
       h('b', null, icon ? iconEl(icon) : null, h('span', null, value), icon && !value ? h('i', null, iconEl('check')) : null), h('small', null, label));
     const record = prev && ms < prev.ms;
+    // what the others did on this board (only if the answer was here before the sheet opened: nothing is added to it later)
+    const note = !daily && !calm ? bestTimeNote({ answer: others, ms, hints, first: !prev, cleared, mine: prev ? prev.ms : null }) : null;
+    const noteText = note ? (note.kind === 'first' ? '¡Sos el primero en pasarlo!' : note.kind === 'fastest' ? '¡El más rápido!' : `Más rápido: ${fmtTime(note.best)}`) : '';
     if (!calm) {
-      root.append(h('div', { class: 'win-stats', role: 'group', 'aria-label': `Tiempo ${fmtTime(ms)}. ${solveLine(hints, errors)}` },
-        stat('time', fmtTime(ms), record ? '¡Récord!' : 'Tiempo'),
+      root.append(h('div', { class: 'win-stats', role: 'group', 'aria-label': `Tiempo ${fmtTime(ms)}. ${solveLine(hints, errors)}${noteText ? ` ${noteText}.` : ''}` },
+        stat(note && note.kind === 'fastest' ? 'time fastest' : 'time', fmtTime(ms), note && note.kind === 'fastest' ? '¡El más rápido!' : record ? '¡Récord!' : 'Tiempo'),
         prev && !record ? stat('best', fmtTime(prev.ms), 'Mejor') : null,
         stat('hints', hints, hints === 1 ? 'Pista' : 'Pistas', 'hint'),
         stat('errors', errors, errors === 1 ? 'Error' : 'Errores', 'miss')));
     }
+    if (note && note.kind !== 'fastest') root.append(h('div', { class: `best-line ${note.kind}` }, note.kind === 'first' ? iconEl('paw') : null, noteText));
     const extras = h('div', { class: 'extras' });
     if (perfect && !store.hasCrown(prev)) { const k = store.crowns(); extras.append(h('div', { class: 'crown-line' }, iconEl('crown'), k === 1 ? '¡Tu primera corona!' : `¡${k} coronas!`)); }
     if (streak && streak.extended) extras.append(h('div', { class: 'streak-line' }, flameEl('bump'), `Racha: ${streak.cur} ${streak.cur === 1 ? 'día' : 'días'}`));

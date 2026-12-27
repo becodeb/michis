@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WHY_VERSION } from './reasons.mjs';
-import { validPlay, summarizePlays, summarizeReasons, inRange, MAX_MOVES, IDLE_MS, LONG_MS } from '../plays.mjs';
+import { validPlay, summarizePlays, summarizeReasons, inRange, MAX_MOVES, IDLE_MS, LONG_MS, buildBestIndex, bestOf, validBestQuery, HISTORY_BOARD_MAX } from '../plays.mjs';
 import { ranks, spearman, disagreements } from '../scripts/plays-report.mjs';
 
 let seq = 0;
@@ -367,4 +367,49 @@ test('summarizeReasons: no wait or pause counts more than IDLE_MS either', () =>
   const row = summarizeReasons(rs, 'campaign').reasons[0];
   assert.equal(row.wait, IDLE_MS);
   assert.equal(row.pause, IDLE_MS);
+});
+
+// ---- the best time anybody made on a board ----
+const win = (iid, ms, over = {}) => run({ iid, ms, at: 1000 + (seq % 1000), sig: 'c058:z1', num: 58, ...over });
+const hist = (iid, times) => ({ v: 1, kind: 'history', iid, times });
+
+test('best: the other installs, never the asker, the first win of each, and only clean ones count for the time', () => {
+  const idx = buildBestIndex([
+    win('aaaaaa', 90000), win('aaaaaa', 40000), // aaaaaa: the first win counts, the later (faster) replay does not
+    win('bbbbbb', 70000), win('cccccc', 30000, { hints: 2 }), win('dddddd', 20000, { moves: [[1000, 3, 'h', 1], [20000, 5, 'c', 1]] }),
+    win('eeeeee', 10000, { end: 'lost' }), win('ffffff', 15000, { sig: 'c058:other' }), win('gggggg', 12000, { mode: 'calm' }),
+  ]);
+  assert.deepEqual(bestOf(idx, { num: 58, sig: 'c058:z1', iid: null }), { others: 4, best: 70000 }, 'a, b, c (hinted) and d (hint in the moves) won it; the best clean first win is b');
+  assert.deepEqual(bestOf(idx, { num: 58, sig: 'c058:z1', iid: 'bbbbbb' }), { others: 3, best: 90000 }, 'my own time is left out');
+  assert.deepEqual(bestOf(idx, { num: 58, sig: 'c058:z1', iid: 'zzzzzz' }), { others: 4, best: 70000 });
+  assert.deepEqual(bestOf(idx, { num: 58, sig: 'c058:nope', iid: null }), { others: 0, best: null }, 'a sig that differs is another board');
+  assert.deepEqual(bestOf(idx, { num: 59, sig: 'c058:z1', iid: null }), { others: 0, best: null });
+  assert.deepEqual(Object.keys(bestOf(idx, { num: 58, sig: 'c058:z1' })).sort(), ['best', 'others'], 'no ids, names or dates');
+});
+
+test('best: a run id counts once (the last line wins), a resumed run counts, real time with no idle cap', () => {
+  const a = win('aaaaaa', 99000, { id: 'f'.repeat(16), end: 'leave' });
+  const b = win('aaaaaa', 800000, { id: 'f'.repeat(16), resumed: true });
+  assert.deepEqual(bestOf(buildBestIndex([a, b]), { num: 58, sig: 'c058:z1' }), { others: 1, best: 800000 });
+});
+
+test('best: the first win in time of an install is the one that counts', () => {
+  const early = win('aaaaaa', 90000, { at: 10 });
+  const late = win('aaaaaa', 40000, { at: 20 });
+  assert.equal(bestOf(buildBestIndex([late, early]), { num: 58, sig: 'c058:z1' }).best, 90000);
+});
+
+test('best: the history counts up to level 20 as the first win of its install, and not from 21 on', () => {
+  assert.equal(HISTORY_BOARD_MAX, 20);
+  const idx = buildBestIndex([hist('hhhhhh', [[7, 31000, 0, 0], [20, 50000, 1, 0], [21, 10000, 0, 0]]), run({ iid: 'hhhhhh', num: 7, sig: 'c007:abc', ms: 15000, at: 5 }), run({ iid: 'jjjjjj', num: 7, sig: 'c007:abc', ms: 45000, at: 5 })]);
+  assert.deepEqual(bestOf(idx, { num: 7, sig: 'c007:abc' }), { others: 2, best: 31000 }, 'the later live run of the same install does not replace its history');
+  assert.deepEqual(bestOf(idx, { num: 7, sig: 'c007:never-played', iid: 'jjjjjj' }), { others: 1, best: 31000 }, 'for 1 to 20 the number is enough');
+  assert.deepEqual(bestOf(idx, { num: 20, sig: 'c020:x' }), { others: 1, best: null }, 'a time with hints is a win but no record');
+  assert.deepEqual(bestOf(idx, { num: 21, sig: 'c021:x' }), { others: 0, best: null });
+});
+
+test('best: the query is validated like a run', () => {
+  assert.deepEqual(validBestQuery({ num: '58', sig: 'c058:z1', iid: 'abc123def456' }), { num: 58, sig: 'c058:z1', iid: 'abc123def456' });
+  assert.equal(validBestQuery({ num: '58', sig: 'c058:z1' }).iid, null);
+  for (const q of [{ sig: 'c058:z1' }, { num: '0', sig: 'c058:z1' }, { num: '1e3', sig: 'c058:z1' }, { num: '58' }, { num: '58', sig: '../x' }, { num: '58', sig: 'c058:z1', iid: 'no' }, { num: '58', sig: 'c058:z1', iid: 'a b c d e f' }]) assert.throws(() => validBestQuery(q), JSON.stringify(q));
 });

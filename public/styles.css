@@ -395,6 +395,11 @@ html[data-theme='dark'] .tile-ic { background: var(--t); }
 .stat.zero small { color: inherit; }
 .stat.zero i { width: 18px; height: 18px; border-radius: 50%; background: var(--ok); color: var(--card); display: grid; place-items: center; }
 .stat.zero i .ic { width: 13px; height: 13px; }
+.stat.fastest { background: var(--ok-soft); color: var(--ok); } /* the label says it too: colour is never alone */
+.stat.fastest small { color: inherit; font-weight: 700; }
+.best-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--muted); }
+.best-line.first { padding: 4px 12px; border-radius: 14px; background: var(--hl); color: var(--gold); font-size: 17px; font-weight: 700; }
+.best-line .ic { width: 20px; height: 20px; }
 .crown-big { width: 30px; height: 30px; color: #f0b429; vertical-align: -5px; margin-left: 7px; }
 .extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 10px; font-size: 17px; font-weight: 600; }
 .extras > div { display: inline-flex; align-items: center; gap: 6px; }
