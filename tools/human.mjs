@@ -4,12 +4,28 @@
 // how hard it is to SEE, and let the worst moments weigh more than the number of steps.
 import { regionIndices } from './solver.mjs';
 
-/** Price of "a cat here would leave this group without room", by the open cells of the group (a colour, or a row or column). */
+/**
+ * Price of "a cat here would leave this group without room", by the open cells of the group (a colour, or a row or column). A colour is drawn
+ * on the board; a row has to be read, so rows are priced higher. The evidence is thin: in the real times of 2026-12-27 without the times over
+ * 600 s (a phone left on), the medium levels (1.2 to 2.5) that ask for a row show no difference (87 s against 112 s, 7 levels); only the
+ * harder ones keep it (366 s, 11 levels, against 188 s, 16 levels). These prices stand on few levels; they are not settled.
+ */
 const COLOUR = [0, 0, 0.4, 0.8, 1.5, 2.5, 4, 6];
-const LINE = [0, 0, 0.8, 1.4, 2.5, 4, 5.5, 7];
+const LINE = [0, 0, 2.4, 3.2, 4, 5, 6, 7];
+const LINE_ONE_COLOUR = 1.2; // a row or column whose open cells are all of one colour
 /** k groups that only fit in k others. Colours that fill lines are seen on the board; lines that hold only some colours have to be counted. */
 const SETS = { 2: [1.5, 2.5], 3: [3.5, 5], 4: [6, 8] };
 const EMPTY_BOARD = 1.3; // everything is harder to see before the first cat
+export const KNOT = 1.2; // an elimination priced at least this is a knot: something to stop and think about, not a glance
+
+/**
+ * Expected seconds of a typical run: exp(base + size*(n-8) + worst*sqrt(dearest elimination) + rest*sqrt(sum of the others)).
+ * Pooled robust fit of log time, 2026-12-27, the best times of one phone (levels 21-230) + the live levels of two players, leaving out times over 600 s
+ * and counting at most 120 s of any single wait (a phone left on is not thinking); the error of
+ * one level is still large (about x1.7 either way), so it orders levels and sizes groups, it does not predict one run. Re-fit with
+ * tools/fit-time.mjs, which prints the coefficients next to these.
+ */
+export const TIME = { base: 3.70, size: 0.19, worst: 0.47, rest: 0.18 };
 
 /** What a step is called by the generator, which only compares one level with the previous one: the finer `kind` folded into a few families. */
 export const trickOf = (kind) => (kind.startsWith('line') ? 'line' : kind.startsWith('room') ? 'room' : kind.startsWith('sets') ? kind.replace('sets', 'set') : kind);
@@ -53,7 +69,7 @@ function scan(bd, s, groups, offer, skip) {
     for (const k of left[g]) {
       const group = cells[g][k];
       const inOne = of.some((f, o) => o !== g && group.every((i) => f(i) === f(group[0]))); // a colour inside one line, or a line of one colour
-      const cost = inOne ? (g === 0 ? 0.2 + 0.05 * group.length : 0.8) : (g === 0 ? COLOUR : LINE)[Math.min(7, group.length)];
+      const cost = inOne ? (g === 0 ? 0.2 + 0.05 * group.length : LINE_ONE_COLOUR) : (g === 0 ? COLOUR : LINE)[Math.min(7, group.length)];
       const kind = inOne ? (g === 0 ? 'line' : 'line-one-colour') : (g === 0 ? 'room-colour' : 'room-line');
       offer(kind, cost, () => { const out = []; for (let i = 0; i < N; i++) if (s.open[i] && of[g](i) !== k && group.every((j) => sees(i, j))) out.push(i); return out; }, [[g, k]]);
     }
@@ -140,5 +156,8 @@ export function humanEffort(n, regions) {
     if (!cats) opening = Math.max(opening, cost);
   }
   const round = (x) => Math.round(x * 100) / 100;
-  return { score: round(Math.sqrt(costs.reduce((t, c) => t + c * c, 0)) + 0.05 * costs.reduce((t, c) => t + c, 0)), worst: round(Math.max(0, ...costs)), opening: round(opening), trick };
+  const worst = Math.max(0, ...costs);
+  const rest = costs.reduce((t, c) => t + c, 0) - worst;
+  const seconds = Math.exp(TIME.base + TIME.size * (n - 8) + TIME.worst * Math.sqrt(worst) + TIME.rest * Math.sqrt(rest));
+  return { score: Math.round(seconds), worst: round(worst), rest: round(rest), opening: round(opening), trick, knots: costs.filter((c) => c >= KNOT).length };
 }

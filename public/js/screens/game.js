@@ -24,6 +24,7 @@ import { dailyBlock } from '../daily-rank-view.js';
 const SAVE_MS = 400;
 const STRIP_H = 36; // the cat strip over the board (styles.css)
 const NUDGE_MS = 25000; // calm mode: this long without a change on the board and the hint button calls for attention
+const AUTO_HINT_MS = 45000; // calm mode: this long without a change and the hint comes up by itself (owner 2026-12-27), once until the next change
 const LOST_MS = 1200; // calm mode: from the last life going to the sheet that offers another go
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -96,7 +97,7 @@ export function gameScreen(opts) {
     onStep: (step) => rec && rec.step(step),
     onMiss: () => { hintView.dismiss(); save(true); updateUi(); nudgeArm(); if (!board.lives) lose(); },
   });
-  const hintView = new HintView(board, stage, { onShown: () => { save(true); rec && rec.step({ what: 'h', cell: hintView.hint.targets[0].i }); } });
+  const hintView = new HintView(board, stage, { onShown: () => { save(true); rec && rec.step({ what: 'h', cell: hintView.hint.targets[0].i }); }, onClosed: () => nudgeArm() });
   // a saved game is only loaded for the board it was played on (endless boards were regenerated once; a changed board drops it)
   const sig = boardSig(level);
   let saved = alreadySolved ? null : store.getBoard(key);
@@ -133,8 +134,10 @@ export function gameScreen(opts) {
   // Calm mode, the last life: the board locks and, a moment after the cat has left, a kind sheet offers the same level again.
   let lostT = 0;
   let lostSheet = null;
+  let losses = 0; // calm mode: lives lost in a row on this level, counted by this screen
   function lose() {
     out = true;
+    losses++;
     rec && rec.finish('lost');
     board.locked = true;
     nudgeOff();
@@ -147,12 +150,12 @@ export function gameScreen(opts) {
       h('h2', null, 'Se terminaron las vidas'),
       h('p', { class: 'lead' }, 'No pasa nada. Empezá este nivel otra vez, con tres vidas.'),
       h('div', { class: 'actions' },
-        btn('Probar de nuevo', 'primary', () => restart()),
+        btn('Probar de nuevo', 'primary', () => restart(losses >= 2)),
         btn('Volver', 'ghost', () => { lostSheet.close(); back(); })));
     lostSheet = openSheet(root, { dismissible: false, cls: 'lost-sheet' });
   }
-  /** Calm mode, "Probar de nuevo" and Borrar: this level over in place, with three lives and nothing to undo. */
-  function restart() {
+  /** Calm mode, "Probar de nuevo" and Borrar: this level over in place, with three lives and nothing to undo. After two losses in a row (`help`) the new try opens with the hint up. */
+  function restart(help = false) {
     clearTimeout(lostT);
     lostT = 0;
     if (lostSheet) { lostSheet.close(); lostSheet = null; }
@@ -163,18 +166,27 @@ export function gameScreen(opts) {
     updateUi();
     save(true);
     nudgeArm();
+    if (help) hintView.show({ auto: true });
   }
 
   // Calm mode: the hint button asks for a tap after a while without a change, or at once when a colour, row or column has no room left or one life is left.
   // A cat off the solution is told by the lives (see Board.miss); this nudge is for a board that is stuck anyway, or a player who stopped. It goes away on the next change or when the hint is pressed.
   let nudgeT = 0;
-  function nudgeOff() { clearTimeout(nudgeT); nudgeT = 0; hintBtn.classList.remove('nudge-hint'); }
+  let autoT = 0;
+  function nudgeOff() { clearTimeout(nudgeT); nudgeT = 0; clearTimeout(autoT); autoT = 0; hintBtn.classList.remove('nudge-hint'); }
+  // the hint itself comes up after AUTO_HINT_MS without a change, under the same conditions as the nudge and only once: the next change, or the person closing it, starts the wait again
+  function autoHint() {
+    autoT = 0;
+    if (finished || out || document.hidden || hintView.active || !board.lives) return;
+    hintView.show({ auto: true });
+  }
   function nudgeArm() {
     if (!calm) return;
     nudgeOff();
     if (finished || out || document.hidden) return;
     if (board.lives === 1 || isStuck(board.n, board.level.reg, board.marks)) hintBtn.classList.add('nudge-hint');
     else nudgeT = setTimeout(() => hintBtn.classList.add('nudge-hint'), NUDGE_MS);
+    autoT = setTimeout(autoHint, AUTO_HINT_MS); // stuck or on the last life the nudge was at once, the hint still waits
   }
   nudgeArm();
 

@@ -198,8 +198,15 @@ try {
   check('no nudge after a few seconds', (await page.locator('.tool.hint.nudge-hint').count()) === 0);
   await wait(23000);
   check('nudge after 25 s without a change', (await page.locator('.tool.hint.nudge-hint').count()) === 1);
+  check('no hint by itself yet at 27 s', (await page.locator('.hint-bubble').count()) === 0);
+  await wait(19000); // 46 s without a change
+  check('the hint comes up by itself after 45 s without a change', (await page.locator('.hint-bubble').count()) === 1);
+  const hinted = await store();
+  check('...and it is not counted among the hints the person asked for', (hinted.boards['t:3']?.hints || 0) === 0, JSON.stringify(hinted.boards['t:3']));
+  await page.click('.hint-bubble .x'); await wait(5000);
+  check('...closing it starts the wait over: it does not come back at once', (await page.locator('.hint-bubble').count()) === 0);
   await tapCell(page, solutionCells(pack[2])[0]); await wait(400);
-  check('...and a change on the board takes it away', (await page.locator('.tool.hint.nudge-hint').count()) === 0);
+  check('...and a change on the board takes the nudge away', (await page.locator('.tool.hint.nudge-hint').count()) === 0);
 
   // ---- 9. a 6x6 board: drags paint and erase crosses only, and never touch the automatic ones ----
   const i6 = pack.findIndex((l) => l.n === 6) + 4;
@@ -357,12 +364,25 @@ try {
   await page.screenshot({ path: `${SHOTS}/lives-zero-360x640.png` });
   await page.click('.sheet .btn.primary'); await wait(600);
   hi = await heartsInfo(); s = await snap();
-  check('"Probar de nuevo": same level, empty board, three hearts, no sheet', (await page.locator('.sheet').count()) === 0 && hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.evaluate(() => location.hash)) === '#/calm/1');
+  check('"Probar de nuevo": same level, empty board, three hearts, no sheet, no hint after the first loss', (await page.locator('.sheet').count()) === 0 && (await page.locator('.hint-bubble').count()) === 0 && hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.evaluate(() => location.hash)) === '#/calm/1');
   check('...unlocked with the toolbar right (nothing to undo or clear, hint ready)', (await page.locator('button[aria-label="Deshacer"]').isDisabled()) && (await page.locator('.tool.trash').isDisabled()) && !(await page.locator('.tool.hint').isDisabled()));
   await tapCell(page, Ar); await wait(400);
   check('...and a right cat can be put again', (await snap()).cat.includes(Ar) && (await lives()) === 0);
   sv = await saved();
   check('...the save has no misses', JSON.stringify(sv.missed) === '[]' && sv.marks[Ar] === '2');
+  // the second loss in a row opens the next try with the hint up (owner 2026-12-27), asked by nobody: three hearts, an empty board, not counted
+  await page.setViewportSize({ width: 360, height: 640 }); await wait();
+  await page.click('.tool.trash'); await page.waitForSelector('.popover'); await page.click('.popover .btn.primary'); await wait(400);
+  await missAt(W1); await wait(); await missAt(W2); await wait(); await missAt(W3);
+  await page.waitForSelector('.sheet .lost', { timeout: 3000 }); await wait(500);
+  await page.click('.sheet .btn.primary'); await wait(800);
+  hi = await heartsInfo(); s = await snap();
+  check('a second loss in a row opens the next try with the hint up, three hearts and an empty board', (await page.locator('.hint-bubble').count()) === 1 && hi.lost === 0 && s.cat.length + s.auto.length + s.stitch.length === 0 && (await page.locator('.sheet').count()) === 0);
+  check('...and it is not counted among the hints the person asked for', (await saved()).hints === 0);
+  await page.screenshot({ path: `${SHOTS}/hint-after-two-losses-360x640.png` });
+  await page.setViewportSize({ width: 390, height: 844 }); await wait();
+  await page.click('.hint-bubble .x'); await wait(300);
+  await tapCell(page, Ar); await wait(400);
 
   // leaving at zero lives and coming back: a fresh board
   await wait(); await page.click('.tool.trash'); await page.waitForSelector('.popover'); await page.click('.popover .btn.primary'); await wait(400);
@@ -406,6 +426,8 @@ try {
   check('normal mode shows no hearts and no calm bar', (await page.locator('.lives').count()) === 0 && (await page.locator('.topbar.has-lives').count()) === 0 && (await page.locator('.timer').count()) === 1);
   await doubleTap(page, 0); await wait(1800); // level 1 (c001) has its cat of row 0 in column 3, so cell 0 is wrong
   check('a wrong cat stays on its normal board and is only marked as a clash if it breaks a rule', (await page.locator('.board .cell:first-child .cat').count()) === 1);
+  await wait(46000);
+  check('the normal game never brings up a hint by itself, not after 45 s either', (await page.locator('.hint-bubble').count()) === 0 && (await page.locator('.tool.hint.nudge-hint').count()) === 0);
 
   check('no console errors', errors.length === 0, errors.join(' | '));
 } catch (e) {

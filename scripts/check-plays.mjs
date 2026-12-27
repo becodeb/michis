@@ -121,7 +121,7 @@ try {
   // another one is not a finding of the one taken away, and the hint is the player's to ask)
   const cs5 = nm('c');
   const f5 = w.why?.f || [];
-  check('the record carries its board and the stored line has the findings: the cross first, with the wait up to it', w.regions === b5.regions && w.why?.v === 2 && f5.length >= 3 && f5.every((x) => x.length === 9 && typeof x[1] === 'string')
+  check('the record carries its board and the stored line has the findings: the cross first, with the wait up to it', w.regions === b5.regions && w.why?.v === 3 && f5.length >= 3 && f5.every((x) => x.length === 9 && typeof x[1] === 'string')
     && f5[0][0] === 'x' && f5[0][3] === w.moves[0][0] && f5[0][5] === 1 && f5[0][7] === 0 && f5[0][8] === 1, JSON.stringify(w.why));
   check('the cat after it is the next finding, from the cross to the cat', f5[1]?.[0] === 'c' && f5[1][3] === cs5[0][0] - w.moves[0][0] && f5[1][5] === 0 && f5[1][7] === 0 && f5[1][8] === 0, JSON.stringify(f5[1]));
   check('the hint of the run is in the record with the cells it changed', nm('a')[0].length === 5 && Array.isArray(nm('a')[0][4]) && nm('u')[0].length === 5 && nm('u')[0][4].includes(A * 4), JSON.stringify([nm('a')[0], nm('u')[0]]));
@@ -175,7 +175,7 @@ try {
   check('the undo of it stores the cells as they became (empty)', !!undoMove && undoMove.length === 5 && JSON.stringify([...undoMove[4]].sort((x, y) => x - y)) === codes(run3, 0), JSON.stringify(undoMove));
   const single = r4.moves.filter((m) => m[2] === 'x' && m[3] === 1);
   check('a single cross has no codes', single.length === 1 && single[0].length === 4, JSON.stringify(single));
-  check('the stored line has the finding of the drag: crosses, three cells, the wait up to it', Array.isArray(r4.why?.f) && r4.why.v === 2 && r4.why.f[0]?.[0] === 'x' && r4.why.f[0][8] === 3 && r4.why.f[0][3] === dragMove?.[0], JSON.stringify(r4.why));
+  check('the stored line has the finding of the drag: crosses, three cells, the wait up to it', Array.isArray(r4.why?.f) && r4.why.v === 3 && r4.why.f[0]?.[0] === 'x' && r4.why.f[0][8] === 3 && r4.why.f[0][3] === dragMove?.[0], JSON.stringify(r4.why));
 
   // ---- 4. the daily, with and without a move ----
   await open('#/daily'); await home(); // no move: no record

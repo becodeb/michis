@@ -52,6 +52,14 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
       (owner 2026-12-26). Moves carry every cell they change; each cross or cat is matched with the deduction that explains it best from
       what that player had already shown. Branch `feat/seen`. Route: delegated direct (writer trigger).
 
+- [x] C13 The difficulty is the time a level really takes (owner 2026-12-27: "reorder or change the levels so that they are as hard as you
+      expected, and keep analysing", from everybody's plays, not only the owner's). Expected seconds instead of a score, fitted on both
+      players; hard levels ask for several knots; dearer rows; calm levels 44 to 100 always open with a cat in sight. Automatic hints in
+      calm mode only (owner). Harder in general: "the levels feel easy" (owner). A phone left on is not thinking (owner). Branch `feat/real-times`. Route: delegated direct (writer trigger), numbers measured by the parent.
+- [ ] C14 The win sheet of a normal level says the best time anybody made on that board (owner 2026-12-27), and marks mine in colour when I
+      am the first to finish it or the fastest. Anonymous: only a time and how many finished it. Only first wins without hints count, so a
+      replay never takes a record; offline the sheet is as today and never waits. After C13, its own commit. Route: delegated direct.
+
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
 check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 authored lines (the pack is generated).
@@ -93,3 +101,11 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   read again up to their first drag). A cat with no crosses before it still gets the least reasoning that explains it. Unit 223; smoke,
   check-calm, check-features, check-hard, check-strip, check-daily, check-offline and check-plays pass locally; Docker image built and
   answering; worst run 13 ms on the Pi.
+- 2026-12-27: C13 done. The plays of two people (253 level times) showed that levels marked hard were no slower: the score let one dear
+  step decide. `humanEffort().score` is now the expected seconds of a typical run (size, hardest step, the rest), hard from 210, very hard
+  from 320, with three knots at least; two quick levels per ten instead of three or more. Mean expected seconds went from 84, 106, 111,
+  115, 117, 119 to 116, 133, 143, 152, 158, 163 (levels 21-60, -150, -300, -500, -750, -1050). Waits count up to 120 s and old times over
+  600 s are left out: some were a phone left on. Without them the higher price of rows stands on few levels. Calm: seven boards replaced
+  (44 47 51 81 82 96 97), the hint comes up by itself after 45 s without a change or after two losses in a row, not counted as asked for.
+  Unit 233; smoke, check-calm, check-features, check-hard, check-strip, check-secretos, check-daily, check-offline and check-plays pass
+  locally. The error for one level is still about x1.6 either way: `node tools/fit-time.mjs BASE` repeats the fit as plays arrive.

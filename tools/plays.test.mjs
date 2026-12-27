@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validPlay, summarizePlays, summarizeReasons, inRange, MAX_MOVES } from '../plays.mjs';
+import { WHY_VERSION } from './reasons.mjs';
+import { validPlay, summarizePlays, summarizeReasons, inRange, MAX_MOVES, IDLE_MS, LONG_MS } from '../plays.mjs';
 import { ranks, spearman, disagreements } from '../scripts/plays-report.mjs';
 
 let seq = 0;
@@ -12,6 +13,9 @@ function run(over = {}) {
     resumed: false, marksAtStart: 0, moves: [[2000, 3, 'c', 1], [5000, 9, 'x', 1], [9000, 12, 'c', 2], [20000, 20, 'c', 3]], ...over,
   };
 }
+
+/** Moves every 10 s up to `ms`: a run with no gap long enough to be a phone left on. */
+const steady = (ms) => Array.from({ length: Math.ceil(ms / 10000) }, (_, i) => [Math.min(ms, (i + 1) * 10000), i % 25, 'x', 1]);
 
 test('validPlay: a good run comes back clean, with only the known fields', () => {
   const clean = validPlay({ ...run(), name: 'Eze', token: 'secret', country: 'AR', extra: { a: 1 } });
@@ -132,7 +136,7 @@ test('summarizePlays: pace is each player against their own median, so slow and 
   // a fast player (about 10 s) and a slow one (about 100 s) over levels 1 to 3; on level 3 both are twice as slow as usual
   const rs = [];
   for (const [iid, base] of [['fast11', 10000], ['slow22', 100000]]) {
-    for (const [num, k] of [[1, 1], [2, 1], [3, 2], [4, 0.5]]) rs.push(run({ iid, num, sig: `c00${num}:q`, ms: base * k }));
+    for (const [num, k] of [[1, 1], [2, 1], [3, 2], [4, 0.5]]) rs.push(run({ iid, num, sig: `c00${num}:q`, ms: base * k, moves: steady(base * k) }));
   }
   const s = campaign(rs);
   // own median of each player: sorted 0.5, 1, 1, 2 (times base) -> 1 * base
@@ -239,7 +243,7 @@ test('the report: ranks with ties, Spearman and the levels that disagree most', 
 /** One finding as the server stores it: [by, kind, price, wait, pause, first, hinted, cats, cells] */
 const cat = (kind, price, wait, { by = 'x', first = 0, hinted = 0, pause = wait, cats = 3, cells = 1 } = {}) => [by, kind, price, wait, pause, first, hinted, cats, cells];
 const plain = (n, wait = 1000) => Array.from({ length: n }, () => cat('one-colour', 0, wait, { by: 'c', cells: 0 }));
-const why = (...f) => ({ v: 2, f });
+const why = (...f) => ({ v: WHY_VERSION, f });
 
 test('validPlay: a move may carry the cells it changed (cell * 4 + mark), within the board, the move and the run', () => {
   const regions = 'abcde'.repeat(5);
@@ -305,7 +309,7 @@ test('summarizeReasons: a run id counts once, modes are apart, runs without a cu
     run({ id: 'd'.repeat(16), iid: 'pd4pd4pd4', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd001:x', why: why(cat('line', 0.3, 8000)) }), { v: 1, kind: 'history', iid: 'ph5ph5ph5', times: [[1, 5, 0, 0]] }, null, 5,
     run({ id: 'e'.repeat(16), iid: 'pe5pe5pe5', why: 'junk' }), run({ id: 'f'.repeat(16), iid: 'pf6pf6pf6', why: why(['x', 'line', 'x', 1, 1, 0, 0, 0, 0], [1], null) }),
     run({ id: '1'.repeat(16), iid: 'pg7pg7pg7', why: [['line', 0.3, 1000, 1000, 0, 0, 3]] }), // version 1: not read until it is worked out again
-    run({ id: '2'.repeat(16), iid: 'ph8ph8ph8', why: { v: 3, f: [cat('line', 0.3, 1000)] } })];
+    run({ id: '2'.repeat(16), iid: 'ph8ph8ph8', why: { v: WHY_VERSION + 1, f: [cat('line', 0.3, 1000)] } })];
   const s = summarizeReasons(rs, 'campaign');
   assert.deepEqual(s.reasons.map((r) => [r.kind, r.n, r.wait]), [['line', 1, 3000]]);
   assert.deepEqual(s.people.map((p) => [p.who, p.runs]), [[1, 1]]);
@@ -329,4 +333,38 @@ test('summarizeReasons: players are numbered by their runs (ties by who came fir
   assert.ok(!/first1|second2|third3|"iid"|"id"|"date"|"moves"|"at"|1111111111111111|2222222222222222/.test(text), text);
   const day = JSON.stringify(summarizeReasons([run({ id: '5'.repeat(16), iid: 'dayone1dayone', mode: 'daily', num: 0, date: '2026-12-26', sig: 'd009:q', why: why(cat('line', 0.3, 1000)) })], 'daily'));
   assert.ok(!/2026|dayone|"id"|"iid"|"moves"/.test(day), day);
+});
+
+test('summarizePlays: a phone left on is not thinking: no gap counts more than IDLE_MS, and `idle` says how many runs had one', () => {
+  // 2 s, then 10 minutes without a move, then a cat, then 5 s more and the end
+  const left = run({ iid: 'l1l1l1', ms: 607000, moves: [[2000, 3, 'c', 1], [602000, 9, 'c', 2], [607000, 12, 'c', 3]] });
+  const ok = run({ iid: 'o2o2o2', ms: 30000, moves: [[3000, 3, 'c', 1], [10000, 9, 'c', 2], [30000, 12, 'c', 3]] });
+  const l = levelOf(campaign([left, ok]));
+  assert.equal(l.idle, 1);
+  assert.equal(l.clean, 2);
+  assert.equal(l.ms, (2000 + IDLE_MS + 5000 + 30000) / 2);
+  assert.equal(l.waits[1], (IDLE_MS + 7000) / 2, 'the wait before the second cat is counted up to IDLE_MS');
+  assert.equal(l.slowest.ms, (IDLE_MS + 20000) / 2);
+  assert.equal(levelOf(campaign([ok])).idle, 0);
+  // the last move to the end is a gap too
+  assert.equal(levelOf(campaign([run({ ms: 400000, moves: [[1000, 3, 'c', 1]] })])).ms, 1000 + IDLE_MS);
+  // a run with `cut` keeps its ms
+  assert.equal(levelOf(campaign([run({ ms: 400000, cut: true, moves: [[1000, 3, 'c', 1]] })])).ms, 400000);
+});
+
+test('summarizePlays: the history leaves out a time over LONG_MS, in the level and in the median of the phone', () => {
+  const hist = (times) => ({ v: 1, kind: 'history', iid: 'h1h1h1', times: times.map(([num, ms]) => [num, ms, 0, 0]) });
+  const s = summarizePlays([hist([[21, 50000], [22, LONG_MS + 1], [23, 70000], [24, 60000]]), { ...hist([[21, 90000]]), iid: 'h2h2h2' }], 'campaign');
+  assert.deepEqual(s.history.map((h) => h.num), [21, 23, 24]);
+  assert.equal(s.history[0].ms, 70000);
+  assert.equal(s.history[0].players, 2);
+  assert.equal(s.history.find((h) => h.num === 23).pace, round3(70000 / 60000));
+});
+const round3 = (x) => Math.round(x * 1000) / 1000;
+
+test('summarizeReasons: no wait or pause counts more than IDLE_MS either', () => {
+  const rs = [run({ id: 'd'.repeat(16), iid: 'pd4pd4pd4', num: 9, why: why(cat('room-colour', 0.8, 900000, { pause: 800000 })) })];
+  const row = summarizeReasons(rs, 'campaign').reasons[0];
+  assert.equal(row.wait, IDLE_MS);
+  assert.equal(row.pause, IDLE_MS);
 });

@@ -1,12 +1,12 @@
 // How real play compares with the difficulty model: node scripts/plays-report.mjs [BASE] [mode] [from] [to]
 // Reads the anonymous totals of GET /api/plays/levels (BASE defaults to $BASE or http://localhost:3000, mode to campaign) and prints
-// them per level next to what tools/human.mjs predicts for the board in public/levels (score, worst step, opening step, hard mark),
-// then the Spearman correlation between the pace of the players and the score, and the levels where they disagree most.
+// them per level (`idle`: the clean runs with a gap over two minutes between moves, which the server counts as two minutes) next to what tools/human.mjs predicts for the board in public/levels (expected seconds, worst step, opening step, knots, hard mark),
+// then the Spearman correlation between the pace of the players and the expected seconds, and the levels where they disagree most.
 // Then GET /api/plays/reasons: for every kind of reasoning, what the model expected it to cost and how much longer than a plain cat
 // the players took to find it, the Spearman between the two, and a block per player (anonymous numbers).
-// A record whose sig is not the one of today's board is looked up in the packs of commit OLD_BOARDS (read with `git show`, skipped if git
-// fails), and skipped if it is not there either: it was played on a board nobody has any more. The History section (the best times
-// phones already had) is always predicted from those packs: it was played on the boards before the change.
+// A record whose sig is not the one of today's board is looked up in the packs of the commits of OLD_BOARDS (read with `git show`,
+// skipped if git fails), and skipped if it is in none: it was played on a board nobody has any more. The History section (the best
+// times phones already had) is always predicted from the first of them: it was played on the boards before the change.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -16,9 +16,9 @@ import { locate, locateCalm, lapLevel } from '../public/js/sequence.js';
 
 const MIN_LEVELS = 8; // fewer levels than this say nothing about a correlation
 const LEVELS_URL = new URL('../public/levels/', import.meta.url);
-const OLD_BOARDS = '16199ce';
+export const OLD_BOARDS = ['16199ce', 'cef7e90'];
 const pack = (file) => JSON.parse(fs.readFileSync(new URL(file, LEVELS_URL), 'utf8'));
-const oldPack = (file) => JSON.parse(execFileSync('git', ['show', `${OLD_BOARDS}:public/levels/${file}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
+const oldPack = (commit) => (file) => JSON.parse(execFileSync('git', ['show', `${commit}:public/levels/${file}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 
 /** Average ranks (1 = smallest), ties share the mean of their places. */
 export function ranks(xs) {
@@ -59,7 +59,7 @@ export function disagreements(rows, count = 5) {
 }
 
 /** The board of a level number (campaign, calm) or of a sig (daily), as the game builds it, from the packs `pack` reads. */
-function lookup(mode, pack) {
+export function lookup(mode, pack) {
   if (mode === 'daily') {
     const bySig = new Map(pack('daily.json').levels.map((l) => [boardSig(l), l]));
     return { of: (num, sig) => bySig.get(sig) || null };
@@ -82,9 +82,16 @@ function lookup(mode, pack) {
 }
 
 /** The same, from the packs of an older commit; nothing is found when git cannot give them. */
-function lookupOld(mode) {
+export function lookupOld(mode, commit) {
   let found = null;
-  return { of: (num, sig) => { try { found ||= lookup(mode, oldPack); return found.of(num, sig); } catch { return null; } } };
+  return { of: (num, sig) => { try { found ||= lookup(mode, oldPack(commit)); return found.of(num, sig); } catch { return null; } } };
+}
+
+/** The board a record was played on: today's, else the one of the first old commit that has it (a sig that is in none gives null). `old(num)` is the board of OLD_BOARDS[0]. */
+export function finder(mode) {
+  const boards = lookup(mode, pack);
+  const before = OLD_BOARDS.map((commit) => lookupOld(mode, commit));
+  return { find: (num, sig) => [boards, ...before].map((packs) => packs.of(num, sig)).find((l) => l && boardSig(l) === sig) || null, old: (num) => before[0].of(num) };
 }
 
 const fixed = (x, d = 1) => (x == null ? '-' : Number(x).toFixed(d));
@@ -94,20 +101,20 @@ const pad = (s, n) => String(s).padStart(n);
 function line(cols) { return cols.map(([v, n]) => pad(v, n)).join(' '); }
 
 function printLevels(rows) {
-  console.log(line([['level', 6], ['n', 2], ['clean', 5], ['pl', 3], ['plays', 5], ['win', 3], ['lost', 4], ['left', 4], ['secs', 6], ['pace', 5], ['hint', 4], ['err', 4], ['1stcat', 6], ['slowest', 11], ['score', 5], ['worst', 5], ['open', 5], ['hard', 4]]));
+  console.log(line([['level', 6], ['n', 2], ['clean', 5], ['idle', 4], ['pl', 3], ['plays', 5], ['win', 3], ['lost', 4], ['left', 4], ['secs', 6], ['pace', 5], ['hint', 4], ['err', 4], ['1stcat', 6], ['slowest', 11], ['exp s', 5], ['worst', 5], ['open', 5], ['knots', 5], ['hard', 4]]));
   for (const r of rows) {
     const slow = r.slowest ? `${r.slowest.at}c ${secs(r.slowest.ms)}s` : '-';
-    console.log(line([[r.label, 6], [r.n, 2], [r.clean, 5], [r.players, 3], [r.plays, 5], [r.wins, 3], [r.lost, 4], [r.left, 4], [secs(r.ms), 6], [fixed(r.pace, 2), 5], [fixed(r.hints), 4], [fixed(r.errors), 4], [secs(r.firstCat), 6], [slow, 11], [fixed(r.score, 2), 5], [fixed(r.worst, 2), 5], [fixed(r.opening, 2), 5], [r.hard ? '*'.repeat(r.hard) : '', 4]]));
+    console.log(line([[r.label, 6], [r.n, 2], [r.clean, 5], [r.idle ?? '-', 4], [r.players, 3], [r.plays, 5], [r.wins, 3], [r.lost, 4], [r.left, 4], [secs(r.ms), 6], [fixed(r.pace, 2), 5], [fixed(r.hints), 4], [fixed(r.errors), 4], [secs(r.firstCat), 6], [slow, 11], [fixed(r.score, 0), 5], [fixed(r.worst, 2), 5], [fixed(r.opening, 2), 5], [r.knots ?? '-', 5], [r.hard ? '*'.repeat(r.hard) : '', 4]]));
   }
 }
 
 function correlation(title, rows) {
   const r = rows.filter((x) => Number.isFinite(x.pace) && Number.isFinite(x.score));
-  if (r.length < MIN_LEVELS) { console.log(`${title}: ${r.length} levels with a pace and a prediction; at least ${MIN_LEVELS} are needed for a correlation.`); return; }
+  if (r.length < MIN_LEVELS) { console.log(`${title}: ${r.length} levels with a pace and an expected time; at least ${MIN_LEVELS} are needed for a correlation.`); return; }
   const rho = spearman(r.map((x) => x.pace), r.map((x) => x.score));
-  console.log(`${title}: Spearman between pace and score ${rho == null ? 'undefined (one of them never changes)' : rho.toFixed(3)} over ${r.length} levels.`);
+  console.log(`${title}: Spearman between pace and expected seconds ${rho == null ? 'undefined (one of them never changes)' : rho.toFixed(3)} over ${r.length} levels.`);
   const { slower, faster } = disagreements(r);
-  const show = (x) => `  ${x.label}: pace ${fixed(x.pace, 2)}, score ${fixed(x.score, 2)}, ${x.gap > 0 ? '+' : ''}${x.gap} places`;
+  const show = (x) => `  ${x.label}: pace ${fixed(x.pace, 2)}, expected ${fixed(x.score, 0)} s, ${x.gap > 0 ? '+' : ''}${x.gap} places`;
   if (slower.length) console.log(`Much slower than predicted:\n${slower.map(show).join('\n')}`);
   if (faster.length) console.log(`Much faster than predicted:\n${faster.map(show).join('\n')}`);
 }
@@ -119,8 +126,7 @@ export async function report(base, mode = 'campaign', from, to) {
   const res = await fetch(`${base}/api/plays/levels?${query}`);
   if (!res.ok) throw new Error(`${base}/api/plays/levels answered ${res.status}`);
   const totals = await res.json();
-  const boards = lookup(mode, pack);
-  const before = lookupOld(mode);
+  const { find, old } = finder(mode);
   const predict = (level) => {
     const e = level && humanEffort(level.n, level.regions);
     return e ? { ...e, hard: level.hard || 0 } : {};
@@ -128,19 +134,18 @@ export async function report(base, mode = 'campaign', from, to) {
   let skipped = 0;
   const live = [];
   for (const t of totals.levels) {
-    let level = boards.of(t.num, t.sig);
-    if (!level || boardSig(level) !== t.sig) level = before.of(t.num, t.sig);
-    if (!level || boardSig(level) !== t.sig) { skipped++; continue; }
+    const level = find(t.num, t.sig);
+    if (!level) { skipped++; continue; }
     live.push({ ...t, label: mode === 'daily' ? t.sig.split(':')[0] : String(t.num), ...predict(level) });
   }
   console.log(`${mode}: ${live.length} levels played${skipped ? `, ${skipped} skipped (a board that is in no pack)` : ''}.`);
   if (live.length) printLevels(live);
   console.log('');
   correlation('Live play', live);
-  const past = totals.history.map((h) => ({ ...h, label: String(h.num), ...predict(before.of(h.num)) }));
+  const past = totals.history.map((h) => ({ ...h, label: String(h.num), ...predict(old(h.num)) }));
   if (past.length) {
     console.log('');
-    console.log(`History (best times the phones already had, predicted from the boards of ${OLD_BOARDS}): ${past.length} levels, ${past.reduce((s, h) => s + h.players, 0)} times.`);
+    console.log(`History (best times the phones already had, predicted from the boards of ${OLD_BOARDS[0]}): ${past.length} levels, ${past.reduce((s, h) => s + h.players, 0)} times.`);
     correlation('History', past);
   }
   await reasons(base, mode, new Map(live.map((l) => [mode === 'daily' ? l.sig : l.num, l.ms])));

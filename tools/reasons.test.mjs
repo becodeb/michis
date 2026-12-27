@@ -68,7 +68,7 @@ test('reasons: a player who shows every deduction of the model\'s path gets the 
 // one small real board for each kind of deduction: a player who follows the model finds it
 const KINDS = [
   ['line', 5, 'aaaaaacabbccaddccaddceddd'], ['line-one-colour', 7, 'bbbbaadbbbbbddbccbbbdeefbbddeeffdddfffgdddfffggdd'],
-  ['room-colour', 6, 'aaaaaaaaaabaecdabbeeddbbeddffbeedfff'], ['room-line', 6, 'caabbbccdddbccdddbeddfddeffffdeeefff'],
+  ['room-colour', 6, 'aaaaaaaaaabaecdabbeeddbbeddffbeedfff'], ['room-line', 7, 'aaadbbbacdddbbccccdbbccdddbbcceeeebcfefeeeffffgee'],
   ['set2', 6, 'ccccaabcccddccccddccccfdceccfdeeeffd'], ['set3', 7, 'cbbbaaacbbbbaaccccbaadddaaaadfeegaadfeegagdfeeggg'],
   ['set4', 8, 'aaacddbbaccccdbbeceecdbheeeecdhheggeccfhegeegffheggggfhheegghhhh'], ['sets2', 7, 'bbbaaaabbbbaaabbbbacaddddccfdeddcffdddgcffdggggff'],
   ['sets3', 9, 'aabbbbbbcfabddbbbcfafddbcccfafdccccgfffhiieighfhhhiiighhhiiiiighhhiigggghhiiiiiii'],
@@ -200,7 +200,7 @@ test('reasons: resumed or cut runs, no board, a board over 10x10 or not solvable
   assert.deepEqual(reasonsOf({ ...good, regions: undefined }), []);
   assert.deepEqual(reasonsOf({ ...good, n: 11, regions: 'a'.repeat(121) }), []);
   assert.deepEqual(reasonsOf({ ...good, regions: 'a'.repeat(49) }), []);
-  assert.equal(WHY_VERSION, 2);
+  assert.equal(WHY_VERSION, 3);
 });
 
 test('reasons: hostile input never throws and is quick', () => {

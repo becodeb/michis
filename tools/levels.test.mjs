@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { canonical } from './gen-calm.mjs';
 import { countSolutions, logicalSolve } from './solver.mjs';
 import { humanEffort } from './human.mjs';
-import { TEACH, WAVES, LIGHT, KINDS, HARD, VERY_HARD, markOf } from './gen-curve.mjs';
+import { SHIPPED, TEACH, WAVES, LIGHT, KINDS, HARD, VERY_HARD, SHADOW, knotsFor, markOf } from './gen-curve.mjs';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'levels');
 const load = (f) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
@@ -146,9 +146,9 @@ test('levels 1 to 20 keep the boards that teach the game', async () => {
 
 test('a board somebody may have played already never comes back at a later number', () => {
   const at = new Map();
-  for (const commit of ['16199ce', 'b30dea1']) {
+  for (const [commit, upTo] of SHIPPED) {
     const pack = ['campaign', 'endless-0', 'endless-1', 'endless-2', 'endless-3'].flatMap((f) => JSON.parse(execFileSync('git', ['show', `${commit}:public/levels/${f}.json`], { cwd: dir, encoding: 'utf8', maxBuffer: 1e8 })).levels);
-    pack.forEach((l, i) => { const key = canonical(l); at.set(key, Math.min(at.get(key) ?? Infinity, i + 1)); });
+    pack.slice(0, upTo).forEach((l, i) => { const key = canonical(l); at.set(key, Math.min(at.get(key) ?? Infinity, i + 1)); });
   }
   numbered.forEach((l, i) => { const was = at.get(canonical(l)); assert.ok(was === undefined || was >= i + 1, `level ${i + 1} was level ${was}`); });
 });
@@ -167,17 +167,22 @@ test('what players said (2026-12-26): the old level 240 is fairly easy and the o
   assert.ok(markOf(of(241)));
 });
 
-test('every ten is a story: it opens quick, never puts two thoughtful levels together and ends in its only hard one', () => {
+test('every ten is a story: it opens quick, never puts two thoughtful levels together and ends in its only hard one, which really is the hardest', () => {
+  const median = (xs) => [...xs].sort((x, y) => x - y)[xs.length >> 1];
   for (let first = TEACH + 1; first <= numbered.length; first += 10) {
     const ten = effort.slice(first - 1, first + 9).map((e) => e.score);
     const name = `levels ${first} to ${first + 9}: ${ten.join(' ')}`;
-    assert.ok(ten[0] <= 1.3 && numbered[first - 1].n <= 8, `${name} opens quick, on a small board`);
+    assert.ok(ten[0] <= 105 && numbered[first - 1].n <= 8, `${name} opens quick, on a small board`);
     if (first > 21) assert.ok(ten[9] >= HARD, `${name} ends in a hard one`);
     assert.ok(ten.slice(0, 9).every((x) => x < HARD), `${name} has no other hard one`);
     assert.equal(ten[9] >= VERY_HARD, first + 9 >= 100 && (first + 9) % 50 === 0, `${name}: very hard only every fifty`);
-    assert.ok(ten.filter((x) => x <= 1.3).length >= 3, `${name} has room to breathe`);
-    assert.ok(ten.slice(0, 9).some((x) => x >= 1.5), `${name} has something to think about`);
-    assert.ok(ten[8] < 3, `${name}: a breath before the hard one`);
+    assert.ok(ten.filter((x) => x <= 105).length >= 2, `${name} has room to breathe`);
+    assert.ok(ten.slice(0, 9).some((x) => x >= 100), `${name} has something to think about`);
+    assert.ok(ten[8] <= 170, `${name}: a breath before the hard one`);
+    // what the real times asked for (2026-12-27): the hard one is not one level more of the thoughtful ones
+    assert.ok(ten[9] >= 1.5 * median(ten), `${name}: the hard one is 1.5 times the median of its ten`);
+    assert.ok(Math.max(...ten.slice(0, 9)) <= SHADOW * ten[9], `${name}: nothing in the ten comes within ${SHADOW} of its hard one`);
+    assert.ok(effort[first + 8].knots >= knotsFor(first + 9), `level ${first + 9} has ${effort[first + 8].knots} knots`);
   }
   for (const w of [...WAVES, ...LIGHT]) assert.match(w, /^q(?!.*(ii|ih|mmm|qqq))[qmi]{8}h$/);
 });
@@ -187,11 +192,11 @@ test('it keeps climbing, by chapters of fifty, and never gets wild', () => {
   const bands = [[21, 60], [61, 150], [151, 300], [301, 500], [501, 750], [751, 1050]].map(([a, b]) => mean(a, b));
   bands.forEach((m, k) => { if (k) assert.ok(m > bands[k - 1], `${bands}`); });
   for (let c = 101; c + 49 <= numbered.length; c += 50) assert.ok(mean(c, c + 9) < mean(c - 10, c - 1), `after level ${c - 1} comes a lighter ten`);
-  assert.ok(Math.max(...effort.slice(TEACH).map((e) => e.score)) < 10.6);
+  assert.ok(Math.max(...effort.slice(TEACH).map((e) => e.score)) <= 480, 'no level is expected to take more than 480 s');
 });
 
 test('variety: never the same size four times running, and no wall while the board is empty', () => {
   for (let i = TEACH + 3; i < numbered.length; i++) assert.ok(new Set(numbered.slice(i - 3, i + 1).map((l) => l.n)).size > 1, `levels ${i - 2} to ${i + 1}`);
   effort.slice(TEACH).forEach((e, i) => assert.ok(e.opening <= (e.score >= VERY_HARD ? KINDS.v.open : KINDS.h.open), `level ${i + TEACH + 1} opens at ${e.opening}`));
-  assert.ok(score(241) <= 1.3, 'the wall players met at 241 is now a quick level');
+  assert.ok(score(241) <= 105, 'the wall players met at 241 is now a quick level');
 });

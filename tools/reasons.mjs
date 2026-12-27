@@ -4,7 +4,7 @@
 // showed (`known`), never the path the model would have taken.
 import { modelBoard, freshState, groupsOf, nextStep, allSteps, apply, place, modelSolution } from './human.mjs';
 
-export const WHY_VERSION = 2; // what a stored `why` says it is: a run is worked out again when the way of reading it changes
+export const WHY_VERSION = 3; // what a stored `why` says it is: a run is worked out again when the way of reading it changes
 export const MAX_N = 10; // the model's look at sets is exponential in the size; the game only has up to 10x10 anyway
 const MAX_MOVES = 600;
 const BURST_GAP = 2500; // ms between two crosses that are still one deduction

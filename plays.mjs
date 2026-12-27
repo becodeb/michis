@@ -4,7 +4,7 @@
 // A run is one time a level screen was played: { v: 1, id, iid, mode, num, [date], sig, n, [regions], end, ms, hints, errors, resumed,
 // marksAtStart, [cut], moves: [[t, cell, what, count, codes?]...] }. `regions` is the board itself (n*n letters), so that a record stands
 // on its own when the boards change (the first versions did not send it). The server adds `why` when it stores a run: what the player
-// worked out, worked out by tools/reasons.mjs, { v: 2, f: [[by, kind, price, wait, pause, first, hinted, cats, cells]...] }. `what` is x (cross), c (cat), r (took something away), m (a miss, calm
+// worked out, worked out by tools/reasons.mjs, { v: WHY_VERSION, f: [[by, kind, price, wait, pause, first, hinted, cats, cells]...] }. `what` is x (cross), c (cat), r (took something away), m (a miss, calm
 // mode), h (a hint was asked for), a (a hint was applied), u (undo) or z (cleared or restarted); `cell` is -1 when no cell applies;
 // `count` is how many cells a drag changed, how many cats stand on the board after a `c`, or how many cells a step changed.
 // `codes` (1.22 on) lists those cells: cell * 4 + the mark the cell got (0 empty, 1 cross, 2 cat, 3 automatic cross), for a drag, an undo
@@ -20,6 +20,8 @@ export const HISTORY_MAX_NUM = 230; // from level 231 the boards changed (2026-1
 const WHATS = 'xcrmhauz';
 const ENDS = ['win', 'lost', 'leave'];
 const DAY_MS = 86_400_000;
+export const IDLE_MS = 120_000; // of any one wait between two moves no more than this counts: a phone left on is not thinking (owner 2026-12-27)
+export const LONG_MS = 600_000; // a time of the history over this is not a run
 const MIN_OWN = 3; // levels a player needs before their own median says anything about how fast they are
 
 const bad = (message) => { throw new Error(message); };
@@ -109,6 +111,22 @@ function ownMedians(byPlayer) {
   return own;
 }
 
+/**
+ * A first clean win with its clock fixed: every gap between two consecutive moves (and before the first one, and from the last one to the
+ * end) counts up to IDLE_MS, so `ms` and the move times are the time somebody could have been thinking. `idle` says there was such a gap.
+ * A run with `cut` (its moves are not all there) keeps its ms.
+ */
+function active(r) {
+  if (r.cut) return { ...r, idle: false };
+  let idle = false;
+  let before = 0;
+  let clock = 0;
+  const step = (t) => { const gap = Math.max(0, t - before); before = Math.max(before, t); if (gap > IDLE_MS) idle = true; clock += Math.min(gap, IDLE_MS); return clock; };
+  const moves = r.moves.map((m) => [step(m[0]), ...m.slice(1)]);
+  const ms = step(r.ms);
+  return { ...r, ms, moves, idle };
+}
+
 /** Wait before each cat, by the cats already on the board: the first time that number came up in the run. */
 function waitsOf(moves) {
   const waits = [];
@@ -136,6 +154,7 @@ function levelTotals(runs, sample, own, n) {
   return {
     n,
     clean: sample.length, // how many clean first wins the times below stand on
+    idle: sample.filter((r) => r.idle).length, // how many of them had a gap over IDLE_MS (counted as IDLE_MS)
     players: new Set(runs.map((r) => r.iid)).size,
     plays: runs.length,
     wins: runs.filter((r) => r.end === 'win').length,
@@ -153,11 +172,12 @@ function levelTotals(runs, sample, own, n) {
 
 /**
  * Anonymous totals per level for one mode (never an iid, a run id, a date of play or a record):
- * { mode, levels: [{ num, sig, n, clean, players, plays, wins, lost, left, ms, pace, hints, errors, firstCat, waits, slowest }],
+ * { mode, levels: [{ num, sig, n, clean, idle, players, plays, wins, lost, left, ms, pace, hints, errors, firstCat, waits, slowest }],
  *   history: [{ num, players, ms, pace }] }.
  * A run id counts once (the last line wins, a snapshot is replaced by the finished run); several wins of one player on a level count
  * the first clean one (not resumed, so its moves are all there). `pace` is the median over the players of their time on the level
- * divided by their own median over the levels of the mode, so slow and fast people compare. Daily levels are told apart by `sig`.
+ * divided by their own median over the levels of the mode, so slow and fast people compare. A gap over IDLE_MS between two moves counts as
+ * IDLE_MS (see `active`); `idle` is how many clean runs had one. A time of the history over LONG_MS is left out. Daily levels are told apart by `sig`.
  */
 export function summarizePlays(records, mode = 'campaign') {
   const runs = new Map();
@@ -174,9 +194,10 @@ export function summarizePlays(records, mode = 'campaign') {
     if (r.end !== 'win' || r.resumed) continue;
     const k = `${r.iid}|${keyOf(r)}`;
     if (first.has(k)) continue;
-    first.set(k, r);
+    const a = active(r);
+    first.set(k, a);
     if (!byPlayer.has(r.iid)) byPlayer.set(r.iid, []);
-    byPlayer.get(r.iid).push(r.ms);
+    byPlayer.get(r.iid).push(a.ms);
   }
   const own = ownMedians(byPlayer);
   const groups = new Map();
@@ -193,8 +214,8 @@ export function summarizePlays(records, mode = 'campaign') {
   const mine = new Map();
   if (mode === 'campaign') {
     for (const h of histories.values()) {
-      mine.set(h.iid, h.times.map((t) => t[1]));
-      for (const [num, ms] of h.times) { if (!past.has(num)) past.set(num, []); past.get(num).push({ iid: h.iid, ms }); }
+      mine.set(h.iid, h.times.map((t) => t[1]).filter((ms) => ms <= LONG_MS));
+      for (const [num, ms] of h.times) { if (ms > LONG_MS) continue; if (!past.has(num)) past.set(num, []); past.get(num).push({ iid: h.iid, ms }); }
     }
   }
   const homes = ownMedians(mine);
@@ -218,11 +239,11 @@ export function inRange(summary, from = null, to = null) {
 const MIN_EASY = 5; // easy cats a player needs before their own time on them says how fast they see
 const EASY = /^one-/;
 
-/** The findings of a run as the server stored them ({ v: 2, f: [[by, kind, price, wait, pause, first, hinted, cats, cells]...] }), or [] when it holds something else (an older version). */
+/** The findings of a run as the server stored them ({ v: WHY_VERSION, f: [[by, kind, price, wait, pause, first, hinted, cats, cells]...] }), or [] when it holds something else (an older version). */
 function whyOf(r) {
   if (!r.why || r.why.v !== WHY_VERSION || !Array.isArray(r.why.f)) return [];
   return r.why.f.filter((w) => Array.isArray(w) && w.length === 9 && (w[0] === 'x' || w[0] === 'c') && typeof w[1] === 'string' && [2, 3, 4, 7, 8].every((i) => Number.isFinite(w[i]))
-    && w[5] === (w[5] ? 1 : 0) && w[6] === (w[6] ? 1 : 0)).map((w) => ({ by: w[0], kind: w[1], price: w[2], wait: w[3], pause: w[4], first: w[5] === 1, hinted: w[6] === 1, cats: w[7] }));
+    && w[5] === (w[5] ? 1 : 0) && w[6] === (w[6] ? 1 : 0)).map((w) => ({ by: w[0], kind: w[1], price: w[2], wait: w[3], pause: w[4], first: w[5] === 1, hinted: w[6] === 1, cats: w[7] })).map((c) => ({ ...c, wait: Math.min(c.wait, IDLE_MS), pause: Math.min(c.pause, IDLE_MS) }));
 }
 
 /** One row of a table: the findings of a kind (and of first looks or not), by the players that made them. */

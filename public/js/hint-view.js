@@ -14,7 +14,7 @@ const sat = (hint, marks, i) => {
 };
 
 export class HintView {
-  /** @param stage the element holding the board (positioned); opts.onShown fires once per hint shown */
+  /** @param stage the element holding the board (positioned); opts.onShown fires once per hint shown, opts.onClosed when the person closes the bubble */
   constructor(board, stage, opts = {}) {
     this.board = board;
     this.stage = stage;
@@ -33,7 +33,8 @@ export class HintView {
     return this.show();
   }
 
-  show() {
+  /** `auto`: the screen brought it up (calm mode), nobody asked: it is not counted among the hints the person asked for. */
+  show({ auto = false } = {}) {
     const b = this.board;
     if (b.locked) return false;
     const hint = nextHint(b.level, b.marks);
@@ -41,7 +42,7 @@ export class HintView {
     this.dismiss();
     this.hint = hint;
     this.snap = Uint8Array.from(b.marks);
-    b.hints++;
+    if (!auto) b.hints++;
     this.draw();
     this.opts.onShown && this.opts.onShown();
     return true;
@@ -172,7 +173,7 @@ export class HintView {
     const bubble = h('div', { class: 'hint-bubble', role: 'status' },
       h('p', null, hint.text),
       h('button', { class: 'go', type: 'button', onclick: () => { sfx.button(); this.apply(); } }, hint.kind === 'mistake' ? 'Sacarlo' : 'Hacerlo'),
-      h('button', { class: 'x', type: 'button', 'aria-label': 'Cerrar pista', onclick: () => { sfx.button(); this.dismiss(); } }, '✕'));
+      h('button', { class: 'x', type: 'button', 'aria-label': 'Cerrar pista', onclick: () => { sfx.button(); this.dismiss(); this.opts.onClosed && this.opts.onClosed(); } }, '✕'));
     stage.append(bubble);
     // above or below the board, whichever is farther from the evidence and has room
     const q = board.wrap.getBoundingClientRect();

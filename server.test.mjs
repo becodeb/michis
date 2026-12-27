@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { WHY_VERSION } from './tools/reasons.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -726,7 +727,7 @@ test('plays: the server works out why a run took what it took, stores it with th
   assert.equal((await pc('POST', '/api/plays', { v: 1, kind: 'history', iid: 'abc123def456', times: [[1, 30000, 0, 0]] })).status, 200);
   const [ok, old, resumed, hist] = playLines(dir);
   assert.equal(ok.regions, L15.regions);
-  assert.equal(ok.why.v, 2);
+  assert.equal(ok.why.v, WHY_VERSION);
   assert.equal(ok.why.f.length, 7);
   assert.deepEqual(ok.why.f.map((w) => w.length), Array(7).fill(9));
   assert.deepEqual(ok.why.f.map((w) => w[3]), [3000, 2000, 30000, 2000, 2000, 2000, 2000]);
@@ -802,7 +803,7 @@ test('plays: runs stored by an older way of reading them are worked out again in
     const r = solved({ id: (0x1000 + i).toString(16).padStart(16, '0'), iid: `old${String(i).padStart(4, '0')}pl` });
     lines.push(JSON.stringify({ ...r, why: [['one-colour', 0, 1, 1, 0, 0, 0]], at: 1000 + i }));
   }
-  lines.push(JSON.stringify({ ...solved({ id: 'f'.repeat(16), iid: 'nowwayplayer' }), why: { v: 2, f: [['x', 'sets4', 9, 12345, 12345, 0, 0, 3, 1]] }, at: 5000 })); // already the current way: taken as it is
+  lines.push(JSON.stringify({ ...solved({ id: 'f'.repeat(16), iid: 'nowwayplayer' }), why: { v: WHY_VERSION, f: [['x', 'sets4', 9, 12345, 12345, 0, 0, 3, 1]] }, at: 5000 })); // already the current way: taken as it is
   lines.push(JSON.stringify({ ...play({ id: 'e'.repeat(16), iid: 'noregions1' }), at: 6000 })); // no board: nothing to work out
   fs.writeFileSync(path.join(dir, 'plays.jsonl'), lines.join('\n') + '\n');
   const P = await start(dir, { PLAYS_CACHE_MS: '0' });
