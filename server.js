@@ -149,6 +149,7 @@ const publicPlayer = (p, today) => ({
 // ---------- field telemetry ----------
 // POST /api/perf appends one anonymous report per line to perf.jsonl (rotated to perf.1.jsonl, one old file kept).
 // GET /api/perf (latest N) and /api/perf/summary need the x-perf-key header to equal PERF_KEY; without PERF_KEY they are 404.
+// GET /api/perf/phones?days=7&version=1.24.0 is public (owner 2026-12-27): the same totals per kind of phone, with no ids, countries or reports.
 /** At most `limit` hits per IP in a sliding window of `windowMs`. */
 function limiter(limit, windowMs) {
   const hitsOf = new Map();
@@ -276,6 +277,27 @@ function summarizePerf(all) {
   return out;
 }
 
+const PHONES_DAYS = 60; // the most days somebody may ask for
+const phonesCache = new Map(); // `days|version` -> { at, body }: asking again within PLAYS_CACHE_MS never reads the files
+function phones(params) {
+  const days = Number(params.get('days') ?? 7);
+  if (!Number.isInteger(days) || days < 1 || days > PHONES_DAYS) throw new HttpError(400, `days must be 1-${PHONES_DAYS}`);
+  const version = params.get('version') ?? '';
+  if (!/^[0-9.]{0,12}$/.test(version)) throw new HttpError(400, 'invalid version');
+  const now = Date.now();
+  const key = `${days}|${version}`;
+  const have = phonesCache.get(key);
+  if (have && now - have.at < PLAYS_CACHE_MS) return have.body;
+  const recent = readPerf(5000, (r) => r.kind !== 'diag' && r.at >= now - days * 86_400_000);
+  const versions = {};
+  for (const r of recent) { const v = String(r.device?.version || '?').slice(0, 12); versions[v] = (versions[v] || 0) + 1; }
+  const reports = version ? recent.filter((r) => r.device?.version === version) : recent;
+  const body = { days, version: version || null, reports: reports.length, versions, devices: summarizePerf(reports) };
+  if (phonesCache.size >= 50) phonesCache.clear();
+  phonesCache.set(key, { at: now, body });
+  return body;
+}
+
 function handlePerf(req, url, body) {
   const sub = url.pathname.split('/').filter(Boolean).slice(2); // after "api", "perf"
   if (!sub.length && req.method === 'POST') {
@@ -284,6 +306,7 @@ function handlePerf(req, url, body) {
     return { ok: true };
   }
   if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+  if (sub.length === 1 && sub[0] === 'phones') return phones(url.searchParams);
   perfKeyOk(req);
   const asked = Number(url.searchParams.get('n'));
   const limit = Number.isInteger(asked) && asked > 0 ? Math.min(asked, 500) : 50;

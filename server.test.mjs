@@ -501,6 +501,27 @@ test('perf: GET needs x-perf-key; without PERF_KEY it does not exist', async () 
   await stop(N);
 });
 
+test('perf: /api/perf/phones is public, by days and version, and tells nothing about who', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'perfphones-'));
+  const old = { ...report({ iid: 'olderphone11' }), at: Date.now() - 20 * 86_400_000 };
+  fs.writeFileSync(path.join(dir, 'perf.jsonl'), JSON.stringify(old) + '\n');
+  const P = await start(dir, { PERF_KEY: 'sesame', PLAYS_CACHE_MS: '0' });
+  const pc = perfCall(P);
+  const at = (version) => ({ device: { ...report().device, version } });
+  for (const v of ['1.23.0', '1.24.0', '1.24.0']) await pc('POST', '/api/perf', report(at(v)), { 'cf-ipcountry': 'ar' });
+  const week = await pc('GET', '/api/perf/phones');
+  assert.equal(week.status, 200);
+  assert.deepEqual([week.json.days, week.json.reports, week.json.versions], [7, 3, { '1.23.0': 1, '1.24.0': 2 }]);
+  assert.equal(week.json.devices[0].catVisible.p50, 60);
+  assert.equal(week.json.devices[0].installs, 1);
+  assert.equal((await pc('GET', '/api/perf/phones?version=1.24.0')).json.reports, 2);
+  assert.equal((await pc('GET', '/api/perf/phones?days=30')).json.reports, 4);
+  assert.doesNotMatch(JSON.stringify(week.json), /abc123def456|"iid"|"AR"|country/);
+  for (const q of ['days=0', 'days=61', 'days=x', 'version=%3Cb%3E']) assert.equal((await pc('GET', `/api/perf/phones?${q}`)).status, 400, q);
+  assert.equal((await pc('GET', '/api/perf')).status, 401, 'the reports themselves still need the key');
+  await stop(P);
+});
+
 test('perf: per-IP limit of reports (client address from cf-connecting-ip)', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'perfrl-'));
   const P = await start(dir, { PERF_KEY: 'k', PERF_LIMIT: '3' });
