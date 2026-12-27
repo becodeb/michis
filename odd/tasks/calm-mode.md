@@ -114,3 +114,7 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   shows "first", "fastest" or the time to beat, or nothing without an answer. Unit 243; check-plays, check-offline, check-daily, smoke,
   check-features, check-hard, check-strip and check-calm pass locally. Known limits: two phones count as two people; a run cleared with
   Borrar, left and opened again only counts the time since the clearing; the sheet with every optional line at once was not looked at.
+- 2026-12-27: 1.24.0 and 1.25.0 deployed. The owner did not want the "first to finish" line, so with nobody else the sheet is as before.
+  `GET /api/perf/phones?days=7&version=` is public (owner agreed): totals per phone model, no ids. First reading, 475 reports: levels open
+  in 30 to 60 ms (median), a mark shows in 14 to 48 ms, wins run at 60 fps. The one weak spot is a Galaxy S20+: single frames up to 1.8 s
+  while bitmaps.js decodes the cats in 1.6.0, 0.8 s in 1.16.0, 0.16 to 0.29 s from 1.19.0 on. Nothing changed for it yet.
