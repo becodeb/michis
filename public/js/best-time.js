@@ -7,15 +7,14 @@ export const validTry = ({ first, hints, cleared }) => !!first && hints === 0 &&
 
 /**
  * What the sheet says: one of
- *   { kind: 'first' }            nobody else has finished this board and this is my first win (hints or not)
  *   { kind: 'fastest' }          a valid try, faster than the best of the others
  *   { kind: 'best', best }       the best of the others, as a plain line
- *   null                         nothing: no answer, nothing to compare, or what I did before was already faster than all of them
+ *   null                         nothing: no answer, nobody else has finished it (the owner wants no word about being the first), nothing
+ *                                to compare, or what I did before was already faster than all of them
  * `answer` is { others, best } (anything else, or null, means it never came). `mine` is my own best time before this win (null on a first win).
  */
 export function bestTimeNote({ answer, ms, hints, first, cleared, mine = null }) {
-  if (!answer || !Number.isInteger(answer.others) || answer.others < 0) return null;
-  if (answer.others === 0) return first ? { kind: 'first' } : null;
+  if (!answer || !Number.isInteger(answer.others) || answer.others < 1) return null;
   const best = answer.best;
   if (!Number.isFinite(best) || best <= 0) return null;
   if (validTry({ first, hints, cleared }) && ms < best) return { kind: 'fastest' };

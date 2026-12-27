@@ -250,7 +250,7 @@ try {
   };
   const sheetInfo = () => page.evaluate(() => {
     const q = (s) => document.querySelector(s);
-    return { line: q('.sheet .best-line')?.textContent.trim() ?? null, first: !!q('.sheet .best-line.first'), fastest: !!q('.sheet .stat.fastest'), label: q('.sheet .stat.time small')?.textContent ?? null,
+    return { line: q('.sheet .best-line')?.textContent.trim() ?? null, fastest: !!q('.sheet .stat.fastest'), label: q('.sheet .stat.time small')?.textContent ?? null,
       aria: q('.sheet .win-stats')?.getAttribute('aria-label') ?? '', h: Math.round(q('.sheet .win').getBoundingClientRect().height), scroll: q('.sheet .win').scrollWidth <= q('.sheet .win').clientWidth + 1 };
   });
   const close = () => page.evaluate(() => document.querySelectorAll('.sheet-back').forEach((n) => n.remove()));
@@ -261,15 +261,14 @@ try {
   await page.reload(); await page.waitForSelector('.home'); await page.waitForTimeout(500);
   const playLevel = async (num) => { const b = await board('campaign', num); await home(); await open(`#/play/${num}`); return b; };
 
-  // nobody else has finished it: "the first", only in colour on the sheet, and the sheet keeps its height
+  // nobody else has finished it: the sheet as ever, not a word about being the first (owner), and it keeps its height
   let b = await playLevel(8);
   await solve(b);
   let info = await sheetInfo();
-  check('nobody else finished it: the sheet says "¡Sos el primero en pasarlo!"', info.first && info.line === '¡Sos el primero en pasarlo!' && !info.fastest && info.label === 'Tiempo', JSON.stringify(info));
-  check('...and the aria label of the stats group says it too', /¡Sos el primero en pasarlo!/.test(info.aria), info.aria);
+  check('nobody else finished it: the sheet says nothing about it', info.line === null && !info.fastest && info.label === 'Tiempo' && !/primero|rápido/.test(info.aria), JSON.stringify(info));
   await page.waitForTimeout(1200);
   check('...the sheet does not change after it opened', (await sheetInfo()).h === info.h && info.scroll);
-  await page.screenshot({ path: `${SHOTS}/first-360x640.png` });
+  await page.screenshot({ path: `${SHOTS}/alone-360x640.png` });
   await close();
 
   // others finished it and I am faster: the time cell in colour with its label
@@ -284,7 +283,7 @@ try {
   // ...and a replay of it claims nothing (it is not my first win)
   await home(); await open('#/play/9'); await solve(b);
   info = await sheetInfo();
-  check('a replay claims nothing: no "first", no "fastest", no line (my own first win was already the fastest)', !info.first && !info.fastest && info.line === null && info.label !== '¡El más rápido!', JSON.stringify(info));
+  check('a replay claims nothing: no "fastest", no line (my own first win was already the fastest)', !info.fastest && info.line === null && info.label !== '¡El más rápido!', JSON.stringify(info));
   await close();
 
   // the best of the others was quicker than me: my time as it is and a line with theirs
@@ -292,21 +291,16 @@ try {
   await other(b, 10, 1500);
   await home(); await open('#/play/10'); await solve(b);
   info = await sheetInfo();
-  check('slower than the best of the others: my time as today and the line "Más rápido: 0:01"', !info.fastest && !info.first && info.line === 'Más rápido: 0:01' && info.label === 'Tiempo' && /Más rápido: 0:01/.test(info.aria), JSON.stringify(info));
+  check('slower than the best of the others: my time as today and the line "Más rápido: 0:01"', !info.fastest && info.line === 'Más rápido: 0:01' && info.label === 'Tiempo' && /Más rápido: 0:01/.test(info.aria), JSON.stringify(info));
   await page.screenshot({ path: `${SHOTS}/line-360x640.png` });
   await close();
 
-  // hints: no record, but the line; and "the first" still on my first win whatever hints I used
+  // hints: no record, but the line
   b = await board('campaign', 11);
   await other(b, 11, 600000);
   await home(); await open('#/play/11'); await solve(b, { hint: true });
   info = await sheetInfo();
   check('a win with a hint is no record: the line, not "fastest"', !info.fastest && info.line === 'Más rápido: 10:00', JSON.stringify(info));
-  await close();
-  b = await board('campaign', 12);
-  await home(); await open('#/play/12'); await solve(b, { hint: true });
-  info = await sheetInfo();
-  check('nobody else finished it and I used a hint: still "the first"', info.first, JSON.stringify(info));
   await close();
   // Borrar sends the visible clock to 0:00 but the server counts all of it: no record either
   b = await board('campaign', 13);
@@ -317,7 +311,7 @@ try {
   await close();
 
   // the request: the id of the install in a header, never in the URL; one per normal level opened
-  check('the request carries the id in a header and never in the URL', asked.length >= 6 && asked.every((r) => r.iid === iid && !r.url.includes(iid)), `${asked.length} requests`);
+  check('the request carries the id in a header and never in the URL', asked.length >= 5 && asked.every((r) => r.iid === iid && !r.url.includes(iid)), `${asked.length} requests`);
   const nAsked = asked.length;
 
   // offline: the sheet is as today and nothing breaks
@@ -327,7 +321,7 @@ try {
   await ctx.setOffline(true);
   await open('#/play/14'); await solve(b);
   info = await sheetInfo();
-  check('offline: the sheet is as today (no line, no first, no fastest) and the win did not wait', !info.line && !info.first && !info.fastest && info.label === 'Tiempo', JSON.stringify(info));
+  check('offline: the sheet is as today (no line, no fastest) and the win did not wait', !info.line && !info.fastest && info.label === 'Tiempo', JSON.stringify(info));
   check('...and nothing was asked', asked.length === nAsked);
   await close();
   await ctx.setOffline(false);

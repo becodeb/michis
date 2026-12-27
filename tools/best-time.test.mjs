@@ -5,10 +5,8 @@ import { bestTimeNote, validTry } from '../public/js/best-time.js';
 const ans = (others, best) => ({ others, best });
 const my = (over) => ({ ms: 50000, hints: 0, first: true, cleared: false, mine: null, ...over });
 
-test('nobody else has finished the board: the first, on my first win only, hints or not', () => {
-  assert.deepEqual(bestTimeNote(my({ answer: ans(0, null) })), { kind: 'first' });
-  assert.deepEqual(bestTimeNote(my({ answer: ans(0, null), hints: 3, cleared: true })), { kind: 'first' });
-  assert.equal(bestTimeNote(my({ answer: ans(0, null), first: false, mine: 40000 })), null, 'a replay is nothing to tell');
+test('nobody else has finished the board: not a word about being the first', () => {
+  for (const over of [{}, { hints: 3, cleared: true }, { first: false, mine: 40000 }]) assert.equal(bestTimeNote(my({ answer: ans(0, null), ...over })), null, JSON.stringify(over));
 });
 
 test('the fastest: a valid try that beats the best of the others', () => {
