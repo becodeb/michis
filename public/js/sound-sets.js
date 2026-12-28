@@ -68,6 +68,15 @@ export const MUSIC_SETS = [
 /** What the game plays unless this device picked its own set on /sonidos.html. */
 export const DEFAULTS = { cat: 'g', x: 'q', win: 'f', music: 'g', hcross: HAPTIC_DEFAULTS.cross, hcat: HAPTIC_DEFAULTS.cat, hwin: HAPTIC_DEFAULTS.win };
 export const UI_FILES = ['button.mp3', 'violate.mp3'];
+/** How much of a sound's samples `rmsOf` reads: one out of this many. The loudness is only ever used as a ratio between takes, so a stride is enough. */
+export const RMS_STRIDE = 8;
+/** Root mean square of every `stride`-th sample of `data` (the loudness of a take). */
+export function rmsOf(data, stride = RMS_STRIDE) {
+  let m = 0;
+  let n = 0;
+  for (let i = 0; i < data.length; i += stride) { m += data[i] * data[i]; n++; }
+  return n ? Math.sqrt(m / n) : 0;
+}
 export const STORAGE_KEY = 'michis.sounds';
 // hcross / hcat / hwin are the vibrations (js/haptic-sets.js), picked the same way as the sounds
 const LISTS = { cat: CAT_SETS, x: X_SETS, win: WIN_SETS, music: MUSIC_SETS, hcross: HAPTIC_SETS.cross, hcat: HAPTIC_SETS.cat, hwin: HAPTIC_SETS.win };

@@ -1,7 +1,7 @@
 // The quilt board: rendering, pointer interaction, undo, hints, violations, win celebration.
 import { parseLevel, violations, relatedCells, clashCells, isMistake } from './rules.js';
 import { onlyCorners } from './puzzles.js';
-import { catEl, setExpr, warmFaces } from './art.js';
+import { catEl, setExpr, warmFaces, warmWinCat } from './art.js';
 import { regionColours } from './palette.js';
 import { dressBoard } from './quilt.js';
 import { sfx, haptic, hapticPatterns } from './audio.js';
@@ -12,7 +12,7 @@ import { progress, sparkleCount, hapticFor, ACE_SPARKLES, CLASH_HAPTIC } from '.
 import { lite, watchFrames } from './perf.js';
 import { mark } from './telemetry.js';
 import { flags } from './flags.js';
-import { pic, refresh } from './bitmaps.js';
+import { pic, refresh, holdBakes } from './bitmaps.js';
 import { freedBy, livesLeft, validMissed, withoutWrongCats } from './calm.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -24,6 +24,7 @@ const AUTO = 3; // stitch placed by the "cruces automáticas" option
 /** Win sequence: the lit regions fade at FADE_MS and the sheet comes at SHEET_MS after the winning tap (the burst keeps flying behind it). */
 const FADE_MS = 1150;
 const SHEET_MS = 1500;
+const SHEET_SLACK_MS = 600; // after the sheet's moment: it slides in and its cat appears
 /** Calm mode: a cat put off the solution stays this long on its cell, shaking its head, and leaves. */
 const MISS_MS = 900;
 
@@ -112,8 +113,10 @@ const strokeSvg = (thick, soft) => {
 };
 
 let cellPx = 0; // the cell's size on screen, CSS px: the bitmaps are made at this size
+const CELL_KEY = 'michis.cell'; // the last board's cell size: the next launch gets those marks ready (they are stored), not some size nobody plays
+const lastCell = () => { try { const v = +localStorage.getItem(CELL_KEY); return v >= 20 && v <= 200 ? v : 40; } catch { return 40; } };
 function registerPics() {
-  const c = cellPx || 40;
+  const c = cellPx || lastCell();
   for (let v = 0; v < VARIANTS.length; v++) {
     pic(`sx${v}`, `.sx.v${v}`, settledSvg(v, false), c, c);
     pic(`sa${v}`, `.sx.auto.v${v}`, settledSvg(v, true), c, c);
@@ -131,6 +134,7 @@ function installStyles() {
 function setCell(px) {
   if (Math.abs(px - cellPx) < 1) return;
   cellPx = px;
+  try { localStorage.setItem(CELL_KEY, String(px)); } catch { /* the default size is warmed next time */ }
   registerPics();
 }
 
@@ -280,6 +284,7 @@ export class Board {
     this.board.style.setProperty('--cat-inset', `${inset * 100}%`);
     setCell(this.cellPx);
     warmFaces(this.skin, this.catPx);
+    warmWinCat(this.skin);
     this.board.style.setProperty('--cell', `${this.cellPx}px`);
     this.gap = Math.max(2, Math.round(this.cellPx * 0.06));
     this.board.style.setProperty('--gap', `${this.gap}px`);
@@ -919,6 +924,7 @@ export class Board {
     const { n, reg } = this.level;
     const cats = [...this.catEls.entries()].sort((a, b) => a[0] - b[0]);
     const anim = !reduced();
+    holdBakes((anim ? SHEET_MS : 700) + SHEET_SLACK_MS); // no picture is drawn until the sheet is in
     sfx.win();
     this.aceFx();
     haptic(hapticPatterns().win);

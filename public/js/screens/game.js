@@ -4,7 +4,7 @@ import { Board } from '../board.js';
 import { parseLevel } from '../rules.js';
 import { regionColours } from '../palette.js';
 import { HintView } from '../hint-view.js';
-import { catEl, iconEl, pawsEl, setSkin } from '../art.js';
+import { catEl, iconEl, pawsEl, setSkin, WIN_CAT } from '../art.js';
 import { WEAR, dress } from '../wear.js';
 import { flameEl, medalEl } from '../badges.js';
 import * as store from '../storage.js';
@@ -272,7 +272,7 @@ export function gameScreen(opts) {
     const root = h('div', { class: 'win' },
       h('h2', null, calm ? '¡Muy bien!' : perfect ? '¡Perfecto!' : '¡Resuelto!', perfect ? iconEl('crown', 'crown-big') : null));
     // the cat in use looks over the sheet
-    const me = dress(catEl(store.get().skin, 'happy', '', { px: 112 }), wear);
+    const me = dress(catEl(store.get().skin, WIN_CAT.expr, '', { px: WIN_CAT.px }), wear);
     let paws = pawsEl(store.get().skin);
     let count = null;
     if (!daily && advanced) {

@@ -380,6 +380,12 @@ function faceClass(skinId, expr, px, sil) {
   }
   return `f${id}`;
 }
+/** The cat that looks over the win sheet: its size on screen (CSS px) and expression, shared by the sheet and the board's warm-up. */
+export const WIN_CAT = { px: 112, expr: 'happy' };
+/** Registers the win sheet's cat, so its picture is made (or found) while the board is played, not when the level is won. */
+export function warmWinCat(skinId) {
+  if (flags.bitmaps) faceClass(skinId, WIN_CAT.expr, WIN_CAT.px, false);
+}
 /** Registers the faces of a skin that the board swaps between, so their bitmaps are made while idle. */
 export function warmFaces(skinId, px) {
   if (!flags.bitmaps) return;

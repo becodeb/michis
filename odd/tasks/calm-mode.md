@@ -59,6 +59,8 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C14 The win sheet of a normal level says the best time anybody made on that board (owner 2026-12-27), and marks mine in colour when I
       am the first to finish it or the fastest. Anonymous: only a time and how many finished it. Only first wins without hints count, so a
       replay never takes a record; offline the sheet is as today and never waits. After C13, its own commit. Route: delegated direct.
+- [x] C15 The Galaxy S20+ that one of the players uses stutters (owner 2026-12-28). Pictures are kept between launches and between board
+      sizes, never drawn while the player touches or during the win. Branch `feat/s20-smooth`. Route: delegated direct (writer trigger).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -118,3 +120,11 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   `GET /api/perf/phones?days=7&version=` is public (owner agreed): totals per phone model, no ids. First reading, 475 reports: levels open
   in 30 to 60 ms (median), a mark shows in 14 to 48 ms, wins run at 60 fps. The one weak spot is a Galaxy S20+: single frames up to 1.8 s
   while bitmaps.js decodes the cats in 1.6.0, 0.8 s in 1.16.0, 0.16 to 0.29 s from 1.19.0 on. Nothing changed for it yet.
+- 2026-12-28: C15. Reports of that phone (1.16.0 to 1.22.0) blame two scripts for the long frames: bitmaps.js drawing SVG pictures and
+  audio.js reading every sample. The pictures lived only in memory, so each launch and each change of board size drew 32 to 42 again.
+  Now `pic-store.js` keeps them in IndexedDB by content. `scripts/perf-sizes.mjs` (CPU x6, 8 levels): 232 pictures drawn before and 96 now
+  on the first load, 238 before and 0 now on the second. The long tasks did NOT go down in total (13, 1701 ms before; 11, 1635 ms now on
+  the second load, inside the noise): what is left is one task when a level opens, about 150 to 210 ms at x6. `scripts/check-pics.mjs` is
+  new. Unit 249; check-daily, smoke, check-calm, check-features, check-hard, check-strip, check-secretos and check-plays pass locally.
+  Not verified: the phone itself. Its delay from a tap to the screen (57 ms median, 29 on an S25) has no explanation yet and may not
+  change; compare `GET /api/perf/phones?version=1.26.0` with 1.22.0.

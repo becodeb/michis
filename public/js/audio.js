@@ -4,7 +4,7 @@
 // Respects the mute setting. A sample that is not decoded yet is skipped silently.
 
 import { settings } from './storage.js';
-import { activeSets, afterMusic, filesOf, UI_FILES } from './sound-sets.js';
+import { activeSets, afterMusic, filesOf, UI_FILES, rmsOf } from './sound-sets.js';
 import { UI_HAPTICS } from './haptic-sets.js';
 import { plan, ACE, MEOW_JITTER, STREAK_FILES } from './streak.js';
 import { advance, freshState, releaseDyad, RELEASE_GAIN } from './crosses.js';
@@ -25,12 +25,7 @@ const buffers = new Map(); // file -> AudioBuffer
 const peaks = new Map(); // file -> loudness (RMS over the sound)
 const decoding = new Map(); // file -> Promise<AudioBuffer | null>
 
-function peakOf(buf) {
-  const d = buf.getChannelData(0);
-  let m = 0;
-  for (let i = 0; i < d.length; i++) m += d[i] * d[i];
-  return Math.sqrt(m / d.length);
-}
+const peakOf = (buf) => rmsOf(buf.getChannelData(0)); // one sample out of every few: it is only a ratio between takes
 
 export function setEnabled(v) {
   enabled = !!v;
@@ -92,7 +87,24 @@ function ensureContext() {
  */
 export function warmup() {
   fetchFiles(gameFiles);
-  if (ensureContext()) for (const f of raw.keys()) decode(f);
+  if (!ensureContext()) return;
+  if (warming) { warmAgain = true; return; } // already going: it looks again for what was asked meanwhile
+  warming = drainDecodes().finally(() => { warming = null; });
+}
+let warming = null;
+let warmAgain = false;
+/** The files in the order they are needed: a cross, then the cats, then the win, then the interface and the streak, then whatever else was asked. */
+const warmOrder = () => [...new Set([...filesOf('x', active.x), ...filesOf('cat', active.cat), ...filesOf('win', active.win), ...UI_FILES, ...STREAK_FILES, ...raw.keys()])];
+/** Decodes one file after the other (every decode is a main thread task of its own, so a long one never stacks on another). */
+async function drainDecodes() {
+  do {
+    warmAgain = false;
+    for (const f of warmOrder()) {
+      if (!raw.has(f) || buffers.has(f)) continue;
+      await decode(f);
+      await new Promise((res) => setTimeout(res, 0));
+    }
+  } while (warmAgain);
 }
 /** Resolves when every sample asked for so far has been fetched (or failed). */
 export const soundsSettled = () => Promise.all([...raw.values()]);
