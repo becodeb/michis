@@ -102,7 +102,7 @@ export function gameScreen(opts) {
   const hintView = new HintView(board, stage, { onShown: () => { save(true); rec && rec.step({ what: 'h', cell: hintView.hint.targets[0].i }); }, onClosed: () => nudgeArm() });
   // a saved game is only loaded for the board it was played on (endless boards were regenerated once; a changed board drops it)
   const sig = boardSig(level);
-  let saved = alreadySolved ? null : store.getBoard(key);
+  let saved = alreadySolved && !store.hasGame(key) ? null : store.getBoard(key); // a finished level played again is kept half way too
   if (saved && (saved.sig ? saved.sig !== sig : isEndless(level))) { store.dropBoard(key); saved = null; }
   // a calm save with no lives left opens as a fresh board
   if (saved && calm && validMissed(board.n, board.level.solution, saved.missed).length >= LIVES) { store.dropBoard(key); saved = null; }

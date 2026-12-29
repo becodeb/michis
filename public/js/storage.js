@@ -24,8 +24,10 @@ const defaults = () => ({
 });
 
 let data;
-try {
-  data = { ...defaults(), ...(JSON.parse(localStorage.getItem(KEY)) || {}) };
+let raw = null; // the text `data` was read from or last written as
+function read() {
+  raw = localStorage.getItem(KEY);
+  data = { ...defaults(), ...(JSON.parse(raw) || {}) };
   data.settings = { ...defaults().settings, ...data.settings };
   data.progress = { ...defaults().progress, ...data.progress };
   data.streak = { ...defaults().streak, ...data.streak };
@@ -34,7 +36,8 @@ try {
   if (!Array.isArray(data.seen)) data.seen = [...new Set(['naranja', data.skin])];
   if (!Array.isArray(data.casa)) data.casa = [];
   data.looks = cleanLooks(data.looks);
-} catch {
+}
+try { read(); } catch {
   data = defaults();
   data.seen = ['naranja'];
 }
@@ -43,8 +46,33 @@ const listeners = new Set();
 export const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* quota or private mode */ }
+  try {
+    const text = JSON.stringify(data);
+    localStorage.setItem(KEY, text);
+    raw = text;
+  } catch { /* quota or private mode */ }
   listeners.forEach((fn) => fn(data));
+}
+
+// The game may be open twice (the installed app and a browser tab). Every save writes the whole store, so a window that kept an old copy
+// would erase what the other one saved: each window takes the other's version as soon as it is written, and again when it comes back.
+const outside = new Set();
+/** `fn` runs when another window changed the store. */
+export const onOutside = (fn) => { outside.add(fn); return () => outside.delete(fn); };
+function reread() {
+  const mine = data;
+  try {
+    const now = localStorage.getItem(KEY);
+    if (now === raw || now === null) return;
+    read();
+  } catch { data = mine; return; }
+  listeners.forEach((fn) => fn(data));
+  outside.forEach((fn) => fn(data));
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('storage', (e) => { if (e.key === KEY) reread(); });
+  window.addEventListener('pageshow', reread);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reread(); });
 }
 
 export const get = () => data;
@@ -166,6 +194,8 @@ export function migrate(campaignCount, today) {
 function addUnlockedQuiet(idx) { if (!data.unlocked.includes(idx)) data.unlocked.push(idx); }
 
 export const getBoard = (id) => data.boards[id] || null;
+/** Is there a game half way under this key (at least one mark)? */
+export const hasGame = (id) => /[1-9]/.test(getBoard(id)?.marks || '');
 export function putBoard(id, b) { data.boards[id] = b; save(); }
 export function dropBoard(id) { delete data.boards[id]; save(); }
 

@@ -73,6 +73,21 @@ async function route() {
   }
 }
 
+// another window finished a level: this one's home must not offer it again
+store.onOutside(() => { if (current && current.el.classList.contains('home') && !document.querySelector('.sheet-back')) render(); });
+
+/**
+ * The app opened on a level that is already finished: it was closed on the win sheet, whose address is still that level's. Playing it
+ * again from zero looks like a lost game, so it opens at home, unless that level was being played again and is half way.
+ */
+function leaveFinished() {
+  const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  const num = parseInt(arg, 10);
+  const finished = { play: () => num < store.nextLevel(), calm: () => num < store.calmNext(), daily: () => !!store.get().daily[todayStr()] }[name];
+  const key = { play: `n:${num}`, calm: `t:${num}`, daily: `d:${todayStr()}` }[name];
+  if (finished && finished() && !store.hasGame(key)) history.replaceState(history.state, '', '#/home');
+}
+
 let renderToken = 0;
 async function render() {
   const token = ++renderToken;
@@ -139,6 +154,7 @@ async function start() {
   const launch = readLaunchLinks();
   window.addEventListener('hashchange', render);
   if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/home');
+  leaveFinished();
   window.addEventListener('pointerdown', startDeferred, { once: true, passive: true });
   render().then(() => idle(startDeferred, 1500));
   if (launch) launch();

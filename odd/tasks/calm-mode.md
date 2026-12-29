@@ -61,6 +61,9 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
       replay never takes a record; offline the sheet is as today and never waits. After C13, its own commit. Route: delegated direct.
 - [x] C15 The Galaxy S20+ that one of the players uses stutters (owner 2026-12-28). Pictures are kept between launches and between board
       sizes, never drawn while the player touches or during the win. Branch `feat/s20-smooth`. Route: delegated direct (writer trigger).
+- [x] C16 "I left a level half way, came back and it started from zero" (owner 2026-12-29). Closed on the win sheet, the app opened the
+      same finished level from zero, and a finished level played again was never restored. Also: two open windows erased each other's save.
+      Branch `fix/keep-game`. Route: direct inline (few lines in three files, already read to diagnose).
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -128,3 +131,6 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
   new. Unit 249; check-daily, smoke, check-calm, check-features, check-hard, check-strip, check-secretos and check-plays pass locally.
   Not verified: the phone itself. Its delay from a tap to the screen (57 ms median, 29 on an S25) has no explanation yet and may not
   change; compare `GET /api/perf/phones?version=1.26.0` with 1.22.0.
+- 2026-12-29: C16. All three reproduced first with `scripts/check-resume.mjs` (6 of 7 failing), then fixed. Which one hit the owner is an
+  inference: the public totals of level 89 show one player with two wins and one run left half way, which fits the first two. Unit 249;
+  check-resume, check-daily, smoke, check-calm, check-features, check-hard, check-strip, check-secretos, check-plays and check-offline pass.
