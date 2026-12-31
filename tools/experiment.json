@@ -1,0 +1,2314 @@
+{
+ "version": 1,
+ "blocks": {
+  "a": 121,
+  "b": 331
+ },
+ "count": 60,
+ "levels": [
+  {
+   "num": 121,
+   "player": "a",
+   "key": "aaaaaaaaaaaaaabbaaaacccbaadaccbbeadacffbeadcccbbeddghbbbeggggbbb",
+   "size": 8,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 5,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.9,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 62
+   }
+  },
+  {
+   "num": 122,
+   "player": "a",
+   "key": "aaaaaaaaaaaabbbcdaaabbccddaaabefddddebefggggeeefgghgggefghhggeef",
+   "size": 8,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 1,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.49,
+    "alts": 1,
+    "opening": 0.59,
+    "knots": 3,
+    "trick": "line",
+    "score": 99
+   }
+  },
+  {
+   "num": 123,
+   "player": "a",
+   "key": "aaaaaaaaaaaaaaabaacccaabbbadceeebaaadcceeeffagceeeeeffggeeeeeffgghheeiffggghheiif",
+   "size": 9,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 0,
+   "features": {
+    "worst": 1.56,
+    "rest": 1.73,
+    "alts": 5,
+    "opening": 1.56,
+    "knots": 1,
+    "trick": "line",
+    "score": 111
+   }
+  },
+  {
+   "num": 124,
+   "player": "a",
+   "key": "aaaaaaaaabccacaaaaabcaacaaabbbccacaaadddeccccaaffdegggfffffheeeggffffhegggggihfhegejgiihhheeegggiiii",
+   "size": 10,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 4.15,
+    "rest": 9.3,
+    "alts": 1,
+    "opening": 0,
+    "knots": 5,
+    "trick": "set3",
+    "score": 267
+   }
+  },
+  {
+   "num": 125,
+   "player": "a",
+   "key": "aaaaaabbaabbabbbabbbbbccaaddbcccaddeecccfdeeegccfdfeeghhffffhhhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 0,
+   "features": {
+    "worst": 4.16,
+    "rest": 3.51,
+    "alts": 3,
+    "opening": 4.16,
+    "knots": 3,
+    "trick": "set2",
+    "score": 148
+   }
+  },
+  {
+   "num": 126,
+   "player": "a",
+   "key": "aaaaaaabcaaaabbbcccaabbadaaaaaaaddaaeeaafdddddagfffdaaagfffdhggg",
+   "size": 8,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 1.2,
+    "rest": 0.6,
+    "alts": 6,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 78
+   }
+  },
+  {
+   "num": 127,
+   "player": "a",
+   "key": "aaaaaaaaaaabaabcaddbbabcadeebbbbdddeebbbdddfggbbhhdffgbghhhfgggg",
+   "size": 8,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 5.53,
+    "rest": 10.47,
+    "alts": 1,
+    "opening": 5.53,
+    "knots": 5,
+    "trick": "set3",
+    "score": 219
+   }
+  },
+  {
+   "num": 128,
+   "player": "a",
+   "key": "aaaaaaaaabaaaaaccccbaaaaddcccbeaaafccccbeaaafbbbcbeeeafffbbbegeahfibibeghhhhiiiieeeehhhiiieeeeehhhjj",
+   "size": 10,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 4.03,
+    "rest": 5.12,
+    "alts": 1,
+    "opening": 4.03,
+    "knots": 2,
+    "trick": "set2",
+    "score": 228
+   }
+  },
+  {
+   "num": 129,
+   "player": "a",
+   "key": "aaaaaaaaaaaaabcaccaaabbccccdbbbbecccdddebecccfffegeeccfhfeeeeecfhhhefeeeffffffiie",
+   "size": 9,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 5,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.2,
+    "alts": 6,
+    "opening": 0,
+    "knots": 3,
+    "trick": "line",
+    "score": 118
+   }
+  },
+  {
+   "num": 130,
+   "player": "a",
+   "key": "aaaaaaabbaccccdaabacaacddbbaaaaccdbdaeeeeedddfeegheeeefeehhheeeffehhiieehhhhiieee",
+   "size": 9,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 4,
+    "rest": 11.05,
+    "alts": 3,
+    "opening": 0,
+    "knots": 5,
+    "trick": "room",
+    "score": 228
+   }
+  },
+  {
+   "num": 131,
+   "player": "a",
+   "key": "aaaaaaaaabaaaaccbbadddccbdddeccfbbgeeeffbbgeefffbbbbeeehbbbbeehh",
+   "size": 8,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 5.53,
+    "rest": 19.63,
+    "alts": 1,
+    "opening": 5.53,
+    "knots": 8,
+    "trick": "set3",
+    "score": 271
+   }
+  },
+  {
+   "num": 132,
+   "player": "a",
+   "key": "aaaaaabbaaaaaaaaaaaaaaaaaacaaaaaddccaeffadccceefggcccceecccchhceecccchccieccchhhh",
+   "size": 9,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 63
+   }
+  },
+  {
+   "num": 133,
+   "player": "a",
+   "key": "aaaaaaaaaaaaaabbccaadaebbbbccaddefgbbacadggfggaacadgggggaaaadddgaaaahaggdgaaiiiaggggggggiagggjjjjgia",
+   "size": 10,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 2,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.3,
+    "alts": 6,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 84
+   }
+  },
+  {
+   "num": 134,
+   "player": "a",
+   "key": "aaaaaaaaabccaddebbbcaaddbabaaddabaaaaaaabafaaggaaafahhggaafaaaag",
+   "size": 8,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 4,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 52
+   }
+  },
+  {
+   "num": 135,
+   "player": "a",
+   "key": "aaaaaaaaaaaabccaddeabbcaeeeacbcaeeffcccceefffffcgghhhffcgggghfff",
+   "size": 8,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 5,
+   "features": {
+    "worst": 4.16,
+    "rest": 10.46,
+    "alts": 4,
+    "opening": 4.16,
+    "knots": 6,
+    "trick": "room",
+    "score": 189
+   }
+  },
+  {
+   "num": 136,
+   "player": "a",
+   "key": "aaaaaaabaacddeebadddddeeaaaaadeeafggdddeffggghheffgfghheffffgghe",
+   "size": 8,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.9,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 62
+   }
+  },
+  {
+   "num": 137,
+   "player": "a",
+   "key": "aaaaaabbbacaccddbbaccccdbbbaccdddbbedddddeeeedffgggeeeddffgggehdfffffeehffffffiih",
+   "size": 9,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 1,
+   "features": {
+    "worst": 3.95,
+    "rest": 4.02,
+    "alts": 1,
+    "opening": 2.54,
+    "knots": 2,
+    "trick": "set3",
+    "score": 179
+   }
+  },
+  {
+   "num": 138,
+   "player": "a",
+   "key": "aaaaaaabbaccaadddbacaaeeddbccaaaefddcggagefddccgggffddccgggfhhdcccciffddciiiifffd",
+   "size": 9,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 5.59,
+    "rest": 13.13,
+    "alts": 1,
+    "opening": 5.59,
+    "knots": 5,
+    "trick": "set3",
+    "score": 285
+   }
+  },
+  {
+   "num": 139,
+   "player": "a",
+   "key": "aaaaaaaaaabcdddaaccceedaccceeaaacfeeeeeecfeeegeehffgggeehfffggee",
+   "size": 8,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 5,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 52
+   }
+  },
+  {
+   "num": 140,
+   "player": "a",
+   "key": "aaaabccbaadabbbbaadabbeefadaggeefdddhggeddddhhggddhhhhhgdddhhggg",
+   "size": 8,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 6.5,
+    "rest": 18.13,
+    "alts": 3,
+    "opening": 6.5,
+    "knots": 6,
+    "trick": "room",
+    "score": 289
+   }
+  },
+  {
+   "num": 141,
+   "player": "a",
+   "key": "aaaaaaabaaabbbbbaacbcdbeaccccdbeacfffdffaffgfffffffggfggfhffgggg",
+   "size": 8,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.65,
+    "alts": 6,
+    "opening": 0,
+    "knots": 4,
+    "trick": "line",
+    "score": 100
+   }
+  },
+  {
+   "num": 142,
+   "player": "a",
+   "key": "aaaaaabbbbacaaabbdddacccaabdefaacaaaeeefggccageeefgccaaggggfgggagghhffgggggghhhfggigggggffjiiigggggg",
+   "size": 10,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 6.1,
+    "rest": 1.8,
+    "alts": 4,
+    "opening": 0,
+    "knots": 2,
+    "trick": "set3",
+    "score": 240
+   }
+  },
+  {
+   "num": 143,
+   "player": "a",
+   "key": "aaaabbbbaaccbcccaadccccceeddcddcfeedcdccfggddddcfggfhhddffffhhhd",
+   "size": 8,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 5.53,
+    "rest": 10.73,
+    "alts": 2,
+    "opening": 5.53,
+    "knots": 4,
+    "trick": "set3",
+    "score": 220
+   }
+  },
+  {
+   "num": 144,
+   "player": "a",
+   "key": "aaaaaaaaaaaabccddeeafaaacgdeaafafacgeeeefffagggeeeffaaghggiefjjgghgiiiffjghhgiihffffhgghhhffffhhhhhh",
+   "size": 10,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 1.5,
+    "rest": 5.1,
+    "alts": 1,
+    "opening": 0,
+    "knots": 4,
+    "trick": "room",
+    "score": 158
+   }
+  },
+  {
+   "num": 145,
+   "player": "a",
+   "key": "aaaaabbbcbaadaaaabcbaadaaaabbbeaddbbbbffegddbbdbfbeggddbdbbbeeeddddddbeddddhddiidddddhhiiijjdhhhhhhi",
+   "size": 10,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 3.85,
+    "rest": 5.18,
+    "alts": 3,
+    "opening": 0.39,
+    "knots": 2,
+    "trick": "set3",
+    "score": 224
+   }
+  },
+  {
+   "num": 146,
+   "player": "a",
+   "key": "aaaaaabbbbaacccbbdbbaaefccbdddeeeffcccggehhhfffgggehehfggggieeehjggigieehhjggigihehhhgiigihhhgggiiii",
+   "size": 10,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 5.85,
+    "rest": 6.95,
+    "alts": 1,
+    "opening": 5.85,
+    "knots": 4,
+    "trick": "set3",
+    "score": 296
+   }
+  },
+  {
+   "num": 147,
+   "player": "a",
+   "key": "aaaaaaaabaaaccababdeeceebabdeeceebabddeeebbbbddefebbbbghhffffibgghffffffgggggffff",
+   "size": 9,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 63
+   }
+  },
+  {
+   "num": 148,
+   "player": "a",
+   "key": "aaaaaaaaaaaaabaaacaaddabaaacccdeabbaaaacdeeeeaaffcdaaeeagfhhdaaeaaaffhiaaaajffffiajajjfjjfiijjjjjjjf",
+   "size": 10,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 1.5,
+    "rest": 5.05,
+    "alts": 5,
+    "opening": 0,
+    "knots": 3,
+    "trick": "room",
+    "score": 158
+   }
+  },
+  {
+   "num": 149,
+   "player": "a",
+   "key": "aaaaaaaaaaaabacccaaabbddeefgadddddefaaadeddefaaaeeeeefaaaahieeeaahahieeeaahhhhhee",
+   "size": 9,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 2,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 6,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 77
+   }
+  },
+  {
+   "num": 150,
+   "player": "a",
+   "key": "aaaaabbbbcdddaaabbceedddddbccccdbbbbcccccbbbbccfgccbchcffgcccchffccccchhccciiiccc",
+   "size": 9,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 3,
+   "features": {
+    "worst": 3.95,
+    "rest": 11.18,
+    "alts": 1,
+    "opening": 0.39,
+    "knots": 6,
+    "trick": "set3",
+    "score": 227
+   }
+  },
+  {
+   "num": 151,
+   "player": "a",
+   "key": "aaaaaaabcaaaabbbcccaabbadaaaaaaaddaaeeaafdddddagfffdaaagfffdhggg",
+   "size": 8,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 5,
+   "repeatOf": 126,
+   "features": {
+    "worst": 1.2,
+    "rest": 0.6,
+    "alts": 6,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 78
+   }
+  },
+  {
+   "num": 152,
+   "player": "a",
+   "key": "aaaaaaabbcadeeaaabbfaddeabbbffedeeaaggffedeeaagggheeeeaaggghiiieeeegghiieeejjhhhieeijjjjjhiiiiijjhhh",
+   "size": 10,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 3,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 93
+   }
+  },
+  {
+   "num": 153,
+   "player": "a",
+   "key": "aaaaaabbbacaaaaddbccaaabbdbecffbbbbbecgfbbeeeeggfbeeeeeeffeeeheeeeeeeeeeeeeiiieee",
+   "size": 9,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.55,
+    "alts": 1,
+    "opening": 0,
+    "knots": 2,
+    "trick": "line",
+    "score": 120
+   }
+  },
+  {
+   "num": 154,
+   "player": "a",
+   "key": "aaaaaaaabaaaacdaabaaeaddddbaaedddbbbaaeedddbbfaeddddghfaiidggghfiiddiiggfiiiiiigg",
+   "size": 9,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 6,
+   "features": {
+    "worst": 5.5,
+    "rest": 8,
+    "alts": 1,
+    "opening": 0,
+    "knots": 4,
+    "trick": "set3",
+    "score": 245
+   }
+  },
+  {
+   "num": 155,
+   "player": "a",
+   "key": "aaaaaaaaaaabbccbadaabbbbddaaabebddddfeebdgggfeeegggeeeeeeeeeehhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 6,
+   "features": {
+    "worst": 3.64,
+    "rest": 10.86,
+    "alts": 1,
+    "opening": 3.64,
+    "knots": 5,
+    "trick": "set2",
+    "score": 179
+   }
+  },
+  {
+   "num": 156,
+   "player": "a",
+   "key": "aaaaaaaaaaabaaaacaadabbbaccaaaabaaaceaaaabbacceeffagbccccchfagiiijchhfajjjjjchhfajjjjjcchfajjjjjjcff",
+   "size": 10,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 6,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 93
+   }
+  },
+  {
+   "num": 157,
+   "player": "a",
+   "key": "aaaaaabbaaaaaaaaaaaaaaaaaacaaaaaddccaeffadccceefggcccceecccchhceecccchccieccchhhh",
+   "size": 9,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 0,
+   "repeatOf": 132,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 63
+   }
+  },
+  {
+   "num": 158,
+   "player": "a",
+   "key": "aaaaaaaaabaacddddeabadcddfdeeedddfffdddedfffdfdddeddddddddeedddddggggedhhgggiiiiddhhggijiidddhggjjjj",
+   "size": 10,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 4.29,
+    "rest": 9.97,
+    "alts": 3,
+    "opening": 4.29,
+    "knots": 3,
+    "trick": "set2",
+    "score": 276
+   }
+  },
+  {
+   "num": 159,
+   "player": "a",
+   "key": "aaaaaaabbaccccdaabacaacddbbaaaaccdbdaeeeeedddfeegheeeefeehhheeeffehhiieehhhhiieee",
+   "size": 9,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 2,
+   "repeatOf": 130,
+   "features": {
+    "worst": 4,
+    "rest": 11.05,
+    "alts": 3,
+    "opening": 0,
+    "knots": 5,
+    "trick": "room",
+    "score": 228
+   }
+  },
+  {
+   "num": 160,
+   "player": "a",
+   "key": "aaaaaabbbaaccaaaabadccabbbbadcccbbeecccccbbbefccccbbeeccgcccbbegggcccbbhgiiiiiibh",
+   "size": 9,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 1.5,
+    "rest": 1.7,
+    "alts": 1,
+    "opening": 0,
+    "knots": 1,
+    "trick": "room",
+    "score": 110
+   }
+  },
+  {
+   "num": 161,
+   "player": "a",
+   "key": "aaaaaaaaaabbbcbbbadebbbccbbbeebfbbbbbggebfggggggggffghhhhhggfffhhgghhgiihhhhghhgijjjhgghhgiijjhggggg",
+   "size": 10,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.3,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 84
+   }
+  },
+  {
+   "num": 162,
+   "player": "a",
+   "key": "aaaaabbcdaeaccbcdeeacccceeaaccccffgggchhffghhhhhfffffffhffffhhhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 1,
+   "features": {
+    "worst": 4.16,
+    "rest": 3.51,
+    "alts": 1,
+    "opening": 4.16,
+    "knots": 1,
+    "trick": "set2",
+    "score": 148
+   }
+  },
+  {
+   "num": 163,
+   "player": "a",
+   "key": "aaaaaaabbacaaaaadbccaaeeeddaaaaefeedaaaaafdedafaaffdddgfffffhddggfgfihhhgggggiihh",
+   "size": 9,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 5.59,
+    "rest": 7.28,
+    "alts": 2,
+    "opening": 5.59,
+    "knots": 2,
+    "trick": "set3",
+    "score": 242
+   }
+  },
+  {
+   "num": 164,
+   "player": "a",
+   "key": "aaaaaaaaaabcdddaaccceedaccceeaaacfeeeeeecfeeegeehffgggeehfffggee",
+   "size": 8,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 3,
+   "repeatOf": 139,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 52
+   }
+  },
+  {
+   "num": 165,
+   "player": "a",
+   "key": "aaaabccbaadabbbbaadabbeefadaggeefdddhggeddddhhggddhhhhhgdddhhggg",
+   "size": 8,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 5,
+   "repeatOf": 140,
+   "features": {
+    "worst": 6.5,
+    "rest": 18.13,
+    "alts": 3,
+    "opening": 6.5,
+    "knots": 6,
+    "trick": "room",
+    "score": 289
+   }
+  },
+  {
+   "num": 166,
+   "player": "a",
+   "key": "aaaaaabbbaacadabbeaacddaddecccdddddeccccdeeeefffcddeddgfhccdddigghiciidigggiiiiii",
+   "size": 9,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 2,
+   "features": {
+    "worst": 5.53,
+    "rest": 12.95,
+    "alts": 2,
+    "opening": 5.53,
+    "knots": 4,
+    "trick": "set3",
+    "score": 282
+   }
+  },
+  {
+   "num": 167,
+   "player": "a",
+   "key": "aaaaaaaaaaaabbaaaccaaaabbaacccaaabbbdeeeaaaaeeeeefaaaaaaeeffgaaheeeeffgiahhjjeffgiiihhjeffgggiihffff",
+   "size": 10,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 1,
+   "features": {
+    "worst": 1.2,
+    "rest": 1.9,
+    "alts": 6,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 127
+   }
+  },
+  {
+   "num": 168,
+   "player": "a",
+   "key": "aaaaaabbbbacaaabbdddacccaabdefaacaaaeeefggccageeefgccaaggggfgggagghhffgggggghhhfggigggggffjiiigggggg",
+   "size": 10,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "repeatOf": 142,
+   "features": {
+    "worst": 6.1,
+    "rest": 1.8,
+    "alts": 4,
+    "opening": 0,
+    "knots": 2,
+    "trick": "set3",
+    "score": 240
+   }
+  },
+  {
+   "num": 169,
+   "player": "a",
+   "key": "aaaaaaabbcaacaaaaacccccddaaceecccddaceeecdfdaeeeccdfdgeeccddddgheidddggghhddddddg",
+   "size": 9,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 4,
+    "rest": 4.3,
+    "alts": 3,
+    "opening": 0,
+    "knots": 2,
+    "trick": "room",
+    "score": 182
+   }
+  },
+  {
+   "num": 170,
+   "player": "a",
+   "key": "aaaaaaaaaaaaaaabbbaaccccabbdabcceeaabbbbfcceeaebgbfccceeebggfcccggggggcccgggghgicccggghhiijjccchhhii",
+   "size": 10,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": -1,
+   "features": {
+    "worst": 1.2,
+    "rest": 1.85,
+    "alts": 1,
+    "opening": 0,
+    "knots": 2,
+    "trick": "line",
+    "score": 126
+   }
+  },
+  {
+   "num": 171,
+   "player": "a",
+   "key": "aaaaaaaabbcacaaaaaabccccdddaabcccdddbbabefffbbbbbbeegfbbhhbbeffffbhbbbeeffiihbbjeeefihhhhjeeeeiiihhj",
+   "size": 10,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 6.75,
+    "rest": 8.5,
+    "alts": 3,
+    "opening": 0,
+    "knots": 4,
+    "trick": "set4",
+    "score": 339
+   }
+  },
+  {
+   "num": 172,
+   "player": "a",
+   "key": "aaaaaaaaabaaaaaccccbaaaaddcccbeaaafccccbeaaafbbbcbeeeafffbbbegeahfibibeghhhhiiiieeeehhhiiieeeeehhhjj",
+   "size": 10,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 1,
+   "repeatOf": 128,
+   "features": {
+    "worst": 4.03,
+    "rest": 5.12,
+    "alts": 1,
+    "opening": 4.03,
+    "knots": 2,
+    "trick": "set2",
+    "score": 228
+   }
+  },
+  {
+   "num": 173,
+   "player": "a",
+   "key": "aaaaaabbbaccadabefaacadadefaacdddddfgcccdhhdfggccdhhdfdddddhhffddddhhhhhidddhhhhh",
+   "size": 9,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 77
+   }
+  },
+  {
+   "num": 174,
+   "player": "a",
+   "key": "aaaaaaaaaaaaabaaacaaddabaaacccdeabbaaaacdeeeeaaffcdaaeeagfhhdaaeaaaffhiaaaajffffiajajjfjjfiijjjjjjjf",
+   "size": 10,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 2,
+   "repeatOf": 148,
+   "features": {
+    "worst": 1.5,
+    "rest": 5.05,
+    "alts": 5,
+    "opening": 0,
+    "knots": 3,
+    "trick": "room",
+    "score": 158
+   }
+  },
+  {
+   "num": 175,
+   "player": "a",
+   "key": "aaaaaaabccaaaaabbbccadddaebcccaaedeeeecceaeeeeeeeeeeefeeeeghfeffffegghfefiifggghfffiggghhhfffiihhhjj",
+   "size": 10,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 5.53,
+    "rest": 9.01,
+    "alts": 1,
+    "opening": 5.53,
+    "knots": 3,
+    "trick": "set3",
+    "score": 306
+   }
+  },
+  {
+   "num": 176,
+   "player": "a",
+   "key": "aaaaaaaaaaaabbcbadaabbbbaddaabebafddeeebafdeegggdddeeggghhheeeeg",
+   "size": 8,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 3,
+   "features": {
+    "worst": 1.2,
+    "rest": 0.6,
+    "alts": 1,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 78
+   }
+  },
+  {
+   "num": 177,
+   "player": "a",
+   "key": "aaaaaaabbcadeeaaabbfaddeabbbffedeeaaggffedeeaagggheeeeaaggghiiieeeegghiieeejjhhhieeijjjjjhiiiiijjhhh",
+   "size": 10,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 5,
+   "repeatOf": 152,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 93
+   }
+  },
+  {
+   "num": 178,
+   "player": "a",
+   "key": "aaaaaabbbacaaaaddbccaaabbdbecffbbbbbecgfbbeeeeggfbeeeeeeffeeeheeeeeeeeeeeeeiiieee",
+   "size": 9,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": -1,
+   "repeatOf": 153,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.55,
+    "alts": 1,
+    "opening": 0,
+    "knots": 2,
+    "trick": "line",
+    "score": 120
+   }
+  },
+  {
+   "num": 179,
+   "player": "a",
+   "key": "aaaaaaaabaaaacdaabaaeaddddbaaedddbbbaaeedddbbfaeddddghfaiidggghfiiddiiggfiiiiiigg",
+   "size": 9,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 2,
+   "repeatOf": 154,
+   "features": {
+    "worst": 5.5,
+    "rest": 8,
+    "alts": 1,
+    "opening": 0,
+    "knots": 4,
+    "trick": "set3",
+    "score": 245
+   }
+  },
+  {
+   "num": 180,
+   "player": "a",
+   "key": "aaaaaaaaaaabbccbadaabbbbddaaabebddddfeebdgggfeeegggeeeeeeeeeehhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 4,
+   "repeatOf": 155,
+   "features": {
+    "worst": 3.64,
+    "rest": 10.86,
+    "alts": 1,
+    "opening": 3.64,
+    "knots": 5,
+    "trick": "set2",
+    "score": 179
+   }
+  },
+  {
+   "num": 331,
+   "player": "b",
+   "key": "aaaaaaaaaaaaaabbaaaacccbaadaccbbeadacffbeadcccbbeddghbbbeggggbbb",
+   "size": 8,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 0,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.9,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 62
+   }
+  },
+  {
+   "num": 332,
+   "player": "b",
+   "key": "aaaaaaaaaaaabbcbadaabbbbaddaabebafddeeebafdeegggdddeeggghhheeeeg",
+   "size": 8,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 1.2,
+    "rest": 0.6,
+    "alts": 1,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 78
+   }
+  },
+  {
+   "num": 333,
+   "player": "b",
+   "key": "aaaaaaaaaaaaabcaccaaabbccccdbbbbecccdddebecccfffegeeccfhfeeeeecfhhhefeeeffffffiie",
+   "size": 9,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.2,
+    "alts": 6,
+    "opening": 0,
+    "knots": 3,
+    "trick": "line",
+    "score": 118
+   }
+  },
+  {
+   "num": 334,
+   "player": "b",
+   "key": "aaaaaaabccaaaaabbbccadddaebcccaaedeeeecceaeeeeeeeeeeefeeeeghfeffffegghfefiifggghfffiggghhhfffiihhhjj",
+   "size": 10,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 5,
+   "features": {
+    "worst": 5.53,
+    "rest": 9.01,
+    "alts": 1,
+    "opening": 5.53,
+    "knots": 3,
+    "trick": "set3",
+    "score": 306
+   }
+  },
+  {
+   "num": 335,
+   "player": "b",
+   "key": "aaaaaabbbaccadabefaacadadefaacdddddfgcccdhhdfggccdhhdfdddddhhffddddhhhhhidddhhhhh",
+   "size": 9,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 5,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 77
+   }
+  },
+  {
+   "num": 336,
+   "player": "b",
+   "key": "aaaaaaaaaaaaabaaacaaddabaaacccdeabbaaaacdeeeeaaffcdaaeeagfhhdaaeaaaffhiaaaajffffiajajjfjjfiijjjjjjjf",
+   "size": 10,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 1,
+   "features": {
+    "worst": 1.5,
+    "rest": 5.05,
+    "alts": 5,
+    "opening": 0,
+    "knots": 3,
+    "trick": "room",
+    "score": 158
+   }
+  },
+  {
+   "num": 337,
+   "player": "b",
+   "key": "aaaaaaaaaaabaaaacaadabbbaccaaaabaaaceaaaabbacceeffagbccccchfagiiijchhfajjjjjchhfajjjjjcchfajjjjjjcff",
+   "size": 10,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 0,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 6,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 93
+   }
+  },
+  {
+   "num": 338,
+   "player": "b",
+   "key": "aaaaaaabaaabbbbbaacbcdbeaccccdbeacfffdffaffgfffffffggfggfhffgggg",
+   "size": 8,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 4,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.65,
+    "alts": 6,
+    "opening": 0,
+    "knots": 4,
+    "trick": "line",
+    "score": 100
+   }
+  },
+  {
+   "num": 339,
+   "player": "b",
+   "key": "aaaaabbbbcdddaaabbceedddddbccccdbbbbcccccbbbbccfgccbchcffgcccchffccccchhccciiiccc",
+   "size": 9,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 4,
+   "features": {
+    "worst": 3.95,
+    "rest": 11.18,
+    "alts": 1,
+    "opening": 0.39,
+    "knots": 6,
+    "trick": "set3",
+    "score": 227
+   }
+  },
+  {
+   "num": 340,
+   "player": "b",
+   "key": "aaaaabbbcbaadaaaabcbaadaaaabbbeaddbbbbffegddbbdbfbeggddbdbbbeeeddddddbeddddhddiidddddhhiiijjdhhhhhhi",
+   "size": 10,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 0,
+   "features": {
+    "worst": 3.85,
+    "rest": 5.18,
+    "alts": 3,
+    "opening": 0.39,
+    "knots": 2,
+    "trick": "set3",
+    "score": 224
+   }
+  },
+  {
+   "num": 341,
+   "player": "b",
+   "key": "aaaaaaaaaaaabacccaaabbddeefgadddddefaaadeddefaaaeeeeefaaaahieeeaahahieeeaahhhhhee",
+   "size": 9,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 6,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 77
+   }
+  },
+  {
+   "num": 342,
+   "player": "b",
+   "key": "aaaaaaaabaaaacdaabaaeaddddbaaedddbbbaaeedddbbfaeddddghfaiidggghfiiddiiggfiiiiiigg",
+   "size": 9,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 1,
+   "features": {
+    "worst": 5.5,
+    "rest": 8,
+    "alts": 1,
+    "opening": 0,
+    "knots": 4,
+    "trick": "set3",
+    "score": 245
+   }
+  },
+  {
+   "num": 343,
+   "player": "b",
+   "key": "aaaaaaabbcadeeaaabbfaddeabbbffedeeaaggffedeeaagggheeeeaaggghiiieeeegghiieeejjhhhieeijjjjjhiiiiijjhhh",
+   "size": 10,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 4,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 93
+   }
+  },
+  {
+   "num": 344,
+   "player": "b",
+   "key": "aaaaaaaabaaaccababdeeceebabdeeceebabddeeebbbbddefebbbbghhffffibgghffffffgggggffff",
+   "size": 9,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 63
+   }
+  },
+  {
+   "num": 345,
+   "player": "b",
+   "key": "aaaaaaaaaaabbccbadaabbbbddaaabebddddfeebdgggfeeegggeeeeeeeeeehhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 5,
+   "features": {
+    "worst": 3.64,
+    "rest": 10.86,
+    "alts": 1,
+    "opening": 3.64,
+    "knots": 5,
+    "trick": "set2",
+    "score": 179
+   }
+  },
+  {
+   "num": 346,
+   "player": "b",
+   "key": "aaaaaabbbacaaaaddbccaaabbdbecffbbbbbecgfbbeeeeggfbeeeeeeffeeeheeeeeeeeeeeeeiiieee",
+   "size": 9,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 0,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.55,
+    "alts": 1,
+    "opening": 0,
+    "knots": 2,
+    "trick": "line",
+    "score": 120
+   }
+  },
+  {
+   "num": 347,
+   "player": "b",
+   "key": "aaaaaaabbaccaadddbacaaeeddbccaaaefddcggagefddccgggffddccgggfhhdcccciffddciiiifffd",
+   "size": 9,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 4,
+   "features": {
+    "worst": 5.59,
+    "rest": 13.13,
+    "alts": 1,
+    "opening": 5.59,
+    "knots": 5,
+    "trick": "set3",
+    "score": 285
+   }
+  },
+  {
+   "num": 348,
+   "player": "b",
+   "key": "aaaaaaaaaabbbcbbbadebbbccbbbeebfbbbbbggebfggggggggffghhhhhggfffhhgghhgiihhhhghhgijjjhgghhgiijjhggggg",
+   "size": 10,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 5,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.3,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 84
+   }
+  },
+  {
+   "num": 349,
+   "player": "b",
+   "key": "aaaaaaaaabaacddddeabadcddfdeeedddfffdddedfffdfdddeddddddddeedddddggggedhhgggiiiiddhhggijiidddhggjjjj",
+   "size": 10,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 0,
+   "features": {
+    "worst": 4.29,
+    "rest": 9.97,
+    "alts": 3,
+    "opening": 4.29,
+    "knots": 3,
+    "trick": "set2",
+    "score": 276
+   }
+  },
+  {
+   "num": 350,
+   "player": "b",
+   "key": "aaaaaaaaaaaabbbcdaaabbccddaaabefddddebefggggeeefgghgggefghhggeef",
+   "size": 8,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 6,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.49,
+    "alts": 1,
+    "opening": 0.59,
+    "knots": 3,
+    "trick": "line",
+    "score": 99
+   }
+  },
+  {
+   "num": 351,
+   "player": "b",
+   "key": "aaaaaabbbaacadabbeaacddaddecccdddddeccccdeeeefffcddeddgfhccdddigghiciidigggiiiiii",
+   "size": 9,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 1,
+   "features": {
+    "worst": 5.53,
+    "rest": 12.95,
+    "alts": 2,
+    "opening": 5.53,
+    "knots": 4,
+    "trick": "set3",
+    "score": 282
+   }
+  },
+  {
+   "num": 352,
+   "player": "b",
+   "key": "aaaaaaaaabaaaaaccccbaaaaddcccbeaaafccccbeaaafbbbcbeeeafffbbbegeahfibibeghhhhiiiieeeehhhiiieeeeehhhjj",
+   "size": 10,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 4.03,
+    "rest": 5.12,
+    "alts": 1,
+    "opening": 4.03,
+    "knots": 2,
+    "trick": "set2",
+    "score": 228
+   }
+  },
+  {
+   "num": 353,
+   "player": "b",
+   "key": "aaaaaaaaaaaaaabbccaadaebbbbccaddefgbbacadggfggaacadgggggaaaadddgaaaahaggdgaaiiiaggggggggiagggjjjjgia",
+   "size": 10,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.3,
+    "alts": 6,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 84
+   }
+  },
+  {
+   "num": 354,
+   "player": "b",
+   "key": "aaaaaaabbacaaaaadbccaaeeeddaaaaefeedaaaaafdedafaaffdddgfffffhddggfgfihhhgggggiihh",
+   "size": 9,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 5.59,
+    "rest": 7.28,
+    "alts": 2,
+    "opening": 5.59,
+    "knots": 2,
+    "trick": "set3",
+    "score": 242
+   }
+  },
+  {
+   "num": 355,
+   "player": "b",
+   "key": "aaaaabbcdaeaccbcdeeacccceeaaccccffgggchhffghhhhhfffffffhffffhhhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 6,
+   "features": {
+    "worst": 4.16,
+    "rest": 3.51,
+    "alts": 1,
+    "opening": 4.16,
+    "knots": 1,
+    "trick": "set2",
+    "score": 148
+   }
+  },
+  {
+   "num": 356,
+   "player": "b",
+   "key": "aaaaaabbaaaaaaaaaaaaaaaaaacaaaaaddccaeffadccceefggcccceecccchhceecccchccieccchhhh",
+   "size": 9,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 63
+   }
+  },
+  {
+   "num": 357,
+   "player": "b",
+   "key": "aaaaaaaabbcacaaaaaabccccdddaabcccdddbbabefffbbbbbbeegfbbhhbbeffffbhbbbeeffiihbbjeeefihhhhjeeeeiiihhj",
+   "size": 10,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 6.75,
+    "rest": 8.5,
+    "alts": 3,
+    "opening": 0,
+    "knots": 4,
+    "trick": "set4",
+    "score": 339
+   }
+  },
+  {
+   "num": 358,
+   "player": "b",
+   "key": "aaaaaaaaabccacaaaaabcaacaaabbbccacaaadddeccccaaffdegggfffffheeeggffffhegggggihfhegejgiihhheeegggiiii",
+   "size": 10,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 4.15,
+    "rest": 9.3,
+    "alts": 1,
+    "opening": 0,
+    "knots": 5,
+    "trick": "set3",
+    "score": 267
+   }
+  },
+  {
+   "num": 359,
+   "player": "b",
+   "key": "aaaaaaaaaaaabbaaaccaaaabbaacccaaabbbdeeeaaaaeeeeefaaaaaaeeffgaaheeeeffgiahhjjeffgiiihhjeffgggiihffff",
+   "size": 10,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 1.2,
+    "rest": 1.9,
+    "alts": 6,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 127
+   }
+  },
+  {
+   "num": 360,
+   "player": "b",
+   "key": "aaaaaabbaabbabbbabbbbbccaaddbcccaddeecccfdeeegccfdfeeghhffffhhhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 4,
+   "features": {
+    "worst": 4.16,
+    "rest": 3.51,
+    "alts": 3,
+    "opening": 4.16,
+    "knots": 3,
+    "trick": "set2",
+    "score": 148
+   }
+  },
+  {
+   "num": 361,
+   "player": "b",
+   "key": "aaaaaabbbbacaaabbdddacccaabdefaacaaaeeefggccageeefgccaaggggfgggagghhffgggggghhhfggigggggffjiiigggggg",
+   "size": 10,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 6.1,
+    "rest": 1.8,
+    "alts": 4,
+    "opening": 0,
+    "knots": 2,
+    "trick": "set3",
+    "score": 240
+   }
+  },
+  {
+   "num": 362,
+   "player": "b",
+   "key": "aaaaaaaaaabcdddaaccceedaccceeaaacfeeeeeecfeeegeehffgggeehfffggee",
+   "size": 8,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 6,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 52
+   }
+  },
+  {
+   "num": 363,
+   "player": "b",
+   "key": "aaaabccbaadabbbbaadabbeefadaggeefdddhggeddddhhggddhhhhhgdddhhggg",
+   "size": 8,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 1,
+   "features": {
+    "worst": 6.5,
+    "rest": 18.13,
+    "alts": 3,
+    "opening": 6.5,
+    "knots": 6,
+    "trick": "room",
+    "score": 289
+   }
+  },
+  {
+   "num": 364,
+   "player": "b",
+   "key": "aaaaaaabbaccccdaabacaacddbbaaaaccdbdaeeeeedddfeegheeeefeehhheeeffehhiieehhhhiieee",
+   "size": 9,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 1,
+   "features": {
+    "worst": 4,
+    "rest": 11.05,
+    "alts": 3,
+    "opening": 0,
+    "knots": 5,
+    "trick": "room",
+    "score": 228
+   }
+  },
+  {
+   "num": 365,
+   "player": "b",
+   "key": "aaaaaaabcaaaabbbcccaabbadaaaaaaaddaaeeaafdddddagfffdaaagfffdhggg",
+   "size": 8,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 1.2,
+    "rest": 0.6,
+    "alts": 6,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 78
+   }
+  },
+  {
+   "num": 366,
+   "player": "b",
+   "key": "aaaaaaaaaaaaabaaacaaddabaaacccdeabbaaaacdeeeeaaffcdaaeeagfhhdaaeaaaffhiaaaajffffiajajjfjjfiijjjjjjjf",
+   "size": 10,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 5,
+   "repeatOf": 336,
+   "features": {
+    "worst": 1.5,
+    "rest": 5.05,
+    "alts": 5,
+    "opening": 0,
+    "knots": 3,
+    "trick": "room",
+    "score": 158
+   }
+  },
+  {
+   "num": 367,
+   "player": "b",
+   "key": "aaaaaaaabaaaacdaabaaeaddddbaaedddbbbaaeedddbbfaeddddghfaiidggghfiiddiiggfiiiiiigg",
+   "size": 9,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 5,
+   "repeatOf": 342,
+   "features": {
+    "worst": 5.5,
+    "rest": 8,
+    "alts": 1,
+    "opening": 0,
+    "knots": 4,
+    "trick": "set3",
+    "score": 245
+   }
+  },
+  {
+   "num": 368,
+   "player": "b",
+   "key": "aaaaaaabbcadeeaaabbfaddeabbbffedeeaaggffedeeaagggheeeeaaggghiiieeeegghiieeejjhhhieeijjjjjhiiiiijjhhh",
+   "size": 10,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": -1,
+   "repeatOf": 343,
+   "features": {
+    "worst": 0.3,
+    "rest": 1.2,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 93
+   }
+  },
+  {
+   "num": 369,
+   "player": "b",
+   "key": "aaaaaaaaaaaaaaabbbaaccccabbdabcceeaabbbbfcceeaebgbfccceeebggfcccggggggcccgggghgicccggghhiijjccchhhii",
+   "size": 10,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 1,
+   "features": {
+    "worst": 1.2,
+    "rest": 1.85,
+    "alts": 1,
+    "opening": 0,
+    "knots": 2,
+    "trick": "line",
+    "score": 126
+   }
+  },
+  {
+   "num": 370,
+   "player": "b",
+   "key": "aaaaaaaaaaabbccbadaabbbbddaaabebddddfeebdgggfeeegggeeeeeeeeeehhh",
+   "size": 8,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": -1,
+   "repeatOf": 345,
+   "features": {
+    "worst": 3.64,
+    "rest": 10.86,
+    "alts": 1,
+    "opening": 3.64,
+    "knots": 5,
+    "trick": "set2",
+    "score": 179
+   }
+  },
+  {
+   "num": 371,
+   "player": "b",
+   "key": "aaaaaabbbacaaaaddbccaaabbdbecffbbbbbecgfbbeeeeggfbeeeeeeffeeeheeeeeeeeeeeeeiiieee",
+   "size": 9,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 1,
+   "repeatOf": 346,
+   "features": {
+    "worst": 1.2,
+    "rest": 4.55,
+    "alts": 1,
+    "opening": 0,
+    "knots": 2,
+    "trick": "line",
+    "score": 120
+   }
+  },
+  {
+   "num": 372,
+   "player": "b",
+   "key": "aaaaaaaaaaaabccddeeafaaacgdeaafafacgeeeefffagggeeeffaaghggiefjjgghgiiiffjghhgiihffffhgghhhffffhhhhhh",
+   "size": 10,
+   "band": "B",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 3,
+   "features": {
+    "worst": 1.5,
+    "rest": 5.1,
+    "alts": 1,
+    "opening": 0,
+    "knots": 4,
+    "trick": "room",
+    "score": 158
+   }
+  },
+  {
+   "num": 373,
+   "player": "b",
+   "key": "aaaaaaaaaaaaaaabaacccaabbbadceeebaaadcceeeffagceeeeeffggeeeeeffgghheeiffggghheiif",
+   "size": 9,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 3,
+   "features": {
+    "worst": 1.56,
+    "rest": 1.73,
+    "alts": 5,
+    "opening": 1.56,
+    "knots": 1,
+    "trick": "line",
+    "score": 111
+   }
+  },
+  {
+   "num": 374,
+   "player": "b",
+   "key": "aaaabbbbaaccbcccaadccccceeddcddcfeedcdccfggddddcfggfhhddffffhhhd",
+   "size": 8,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 2,
+   "features": {
+    "worst": 5.53,
+    "rest": 10.73,
+    "alts": 2,
+    "opening": 5.53,
+    "knots": 4,
+    "trick": "set3",
+    "score": 220
+   }
+  },
+  {
+   "num": 375,
+   "player": "b",
+   "key": "aaaaaaabaacddeebadddddeeaaaaadeeafggdddeffggghheffgfghheffffgghe",
+   "size": 8,
+   "band": "A",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 3,
+   "features": {
+    "worst": 0.3,
+    "rest": 0.9,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 62
+   }
+  },
+  {
+   "num": 376,
+   "player": "b",
+   "key": "aaaaaaaaaaaabccaddeabbcaeeeacbcaeeffcccceefffffcgghhhffcgggghfff",
+   "size": 8,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 2,
+   "features": {
+    "worst": 4.16,
+    "rest": 10.46,
+    "alts": 4,
+    "opening": 4.16,
+    "knots": 6,
+    "trick": "room",
+    "score": 189
+   }
+  },
+  {
+   "num": 377,
+   "player": "b",
+   "key": "aaaaaaaaabaaaaaccccbaaaaddcccbeaaafccccbeaaafbbbcbeeeafffbbbegeahfibibeghhhhiiiieeeehhhiiieeeeehhhjj",
+   "size": 10,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 3,
+   "repeatOf": 352,
+   "features": {
+    "worst": 4.03,
+    "rest": 5.12,
+    "alts": 1,
+    "opening": 4.03,
+    "knots": 2,
+    "trick": "set2",
+    "score": 228
+   }
+  },
+  {
+   "num": 378,
+   "player": "b",
+   "key": "aaaaaabbbaaccaaaabadccabbbbadcccbbeecccccbbbefccccbbeeccgcccbbegggcccbbhgiiiiiibh",
+   "size": 9,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": -1,
+   "features": {
+    "worst": 1.5,
+    "rest": 1.7,
+    "alts": 1,
+    "opening": 0,
+    "knots": 1,
+    "trick": "room",
+    "score": 110
+   }
+  },
+  {
+   "num": 379,
+   "player": "b",
+   "key": "aaaaaaaaaaabaabcaddbbabcadeebbbbdddeebbbdddfggbbhhdffgbghhhfgggg",
+   "size": 8,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 4,
+   "features": {
+    "worst": 5.53,
+    "rest": 10.47,
+    "alts": 1,
+    "opening": 5.53,
+    "knots": 5,
+    "trick": "set3",
+    "score": 219
+   }
+  },
+  {
+   "num": 380,
+   "player": "b",
+   "key": "aaaaaabbbbaacccbbdbbaaefccbdddeeeffcccggehhhfffgggehehfggggieeehjggigieehhjggigihehhhgiigihhhgggiiii",
+   "size": 10,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 4,
+   "features": {
+    "worst": 5.85,
+    "rest": 6.95,
+    "alts": 1,
+    "opening": 5.85,
+    "knots": 4,
+    "trick": "set3",
+    "score": 296
+   }
+  },
+  {
+   "num": 381,
+   "player": "b",
+   "key": "aaaaaabbaaaaaaaaaaaaaaaaaacaaaaaddccaeffadccceefggcccceecccchhceecccchccieccchhhh",
+   "size": 9,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 1,
+   "repeatOf": 356,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 63
+   }
+  },
+  {
+   "num": 382,
+   "player": "b",
+   "key": "aaaaaabbbacaccddbbaccccdbbbaccdddbbedddddeeeedffgggeeeddffgggehdfffffeehffffffiih",
+   "size": 9,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": 2,
+   "features": {
+    "worst": 3.95,
+    "rest": 4.02,
+    "alts": 1,
+    "opening": 2.54,
+    "knots": 2,
+    "trick": "set3",
+    "score": 179
+   }
+  },
+  {
+   "num": 383,
+   "player": "b",
+   "key": "aaaaaaabbcaacaaaaacccccddaaceecccddaceeecdfdaeeeccdfdgeeccddddgheidddggghhddddddg",
+   "size": 9,
+   "band": "C",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": -1,
+   "features": {
+    "worst": 4,
+    "rest": 4.3,
+    "alts": 3,
+    "opening": 0,
+    "knots": 2,
+    "trick": "room",
+    "score": 182
+   }
+  },
+  {
+   "num": 384,
+   "player": "b",
+   "key": "aaaaaaaaabccaddebbbcaaddbabaaddabaaaaaaabafaaggaaafahhggaafaaaag",
+   "size": 8,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 6,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 7,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 52
+   }
+  },
+  {
+   "num": 385,
+   "player": "b",
+   "key": "aaaaaaaaabaaaaccbbadddccbdddeccfbbgeeeffbbgeefffbbbbeeehbbbbeehh",
+   "size": 8,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "few",
+   "symmetry": 1,
+   "features": {
+    "worst": 5.53,
+    "rest": 19.63,
+    "alts": 1,
+    "opening": 5.53,
+    "knots": 8,
+    "trick": "set3",
+    "score": 271
+   }
+  },
+  {
+   "num": 386,
+   "player": "b",
+   "key": "aaaaaabbbbacaaabbdddacccaabdefaacaaaeeefggccageeefgccaaggggfgggagghhffgggggghhhfggigggggffjiiigggggg",
+   "size": 10,
+   "band": "D",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 1,
+   "repeatOf": 361,
+   "features": {
+    "worst": 6.1,
+    "rest": 1.8,
+    "alts": 4,
+    "opening": 0,
+    "knots": 2,
+    "trick": "set3",
+    "score": 240
+   }
+  },
+  {
+   "num": 387,
+   "player": "b",
+   "key": "aaaaaaaaaabcdddaaccceedaccceeaaacfeeeeeecfeeegeehffgggeehfffggee",
+   "size": 8,
+   "band": "A",
+   "restCell": "low",
+   "altCell": "few",
+   "symmetry": -1,
+   "repeatOf": 362,
+   "features": {
+    "worst": 0.3,
+    "rest": 0,
+    "alts": 1,
+    "opening": 0,
+    "knots": 0,
+    "trick": "line",
+    "score": 52
+   }
+  },
+  {
+   "num": 388,
+   "player": "b",
+   "key": "aaaabccbaadabbbbaadabbeefadaggeefdddhggeddddhhggddhhhhhgdddhhggg",
+   "size": 8,
+   "band": "D",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 2,
+   "repeatOf": 363,
+   "features": {
+    "worst": 6.5,
+    "rest": 18.13,
+    "alts": 3,
+    "opening": 6.5,
+    "knots": 6,
+    "trick": "room",
+    "score": 289
+   }
+  },
+  {
+   "num": 389,
+   "player": "b",
+   "key": "aaaaaaabbaccccdaabacaacddbbaaaaccdbdaeeeeedddfeegheeeefeehhheeeffehhiieehhhhiieee",
+   "size": 9,
+   "band": "C",
+   "restCell": "high",
+   "altCell": "many",
+   "symmetry": 4,
+   "repeatOf": 364,
+   "features": {
+    "worst": 4,
+    "rest": 11.05,
+    "alts": 3,
+    "opening": 0,
+    "knots": 5,
+    "trick": "room",
+    "score": 228
+   }
+  },
+  {
+   "num": 390,
+   "player": "b",
+   "key": "aaaaaaabcaaaabbbcccaabbadaaaaaaaddaaeeaafdddddagfffdaaagfffdhggg",
+   "size": 8,
+   "band": "B",
+   "restCell": "low",
+   "altCell": "many",
+   "symmetry": 0,
+   "repeatOf": 365,
+   "features": {
+    "worst": 1.2,
+    "rest": 0.6,
+    "alts": 6,
+    "opening": 0,
+    "knots": 1,
+    "trick": "line",
+    "score": 78
+   }
+  }
+ ]
+}

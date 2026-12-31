@@ -25,7 +25,7 @@ import { canonical } from './gen-calm.mjs';
 import { humanEffort, KNOT } from './human.mjs';
 
 /** What the players have had, and up to which level somebody may have got with it (cef7e90 was out for one day; the furthest player was at 264). */
-export const SHIPPED = [['16199ce', 1060], ['b30dea1', 1060], ['cef7e90', 400]];
+export const SHIPPED = [['16199ce', 1060], ['b30dea1', 1060], ['cef7e90', 400], ['8c4f502', 400]]; // 8c4f502: 1.26.0, the packs before the timing experiment; nobody was past 322 then
 const DIR = new URL('../public/levels/', import.meta.url);
 export const TEACH = 20;
 const CAMPAIGN = 60;
@@ -84,9 +84,14 @@ function shard([n, count, k]) {
   });
 }
 
-const shipped = (commit) => ['campaign', ...[0, 1, 2, 3].map((c) => `endless-${c}`)].flatMap((f) => JSON.parse(execFileSync('git', ['show', `${commit}:public/levels/${f}.json`], { cwd: fileURLToPath(DIR), maxBuffer: 1e8 })).levels);
+export const shipped = (commit) => ['campaign', ...[0, 1, 2, 3].map((c) => `endless-${c}`)].flatMap((f) => JSON.parse(execFileSync('git', ['show', `${commit}:public/levels/${f}.json`], { cwd: fileURLToPath(DIR), maxBuffer: 1e8 })).levels);
 
-async function build() {
+/**
+ * What both generators start from: the packs of every commit of SHIPPED (`packs`, cut at the number somebody may have got to), the boards
+ * that may never be used again (`seen`: daily, calm, the 20 that teach), the lowest number each shipped board had (`until`), and the new
+ * boards of every pool of POOLS (`made`, from the CURVE_POOL cache file when there is one: it only makes the pools it lacks).
+ */
+export async function sources() {
   const packs = SHIPPED.map(([commit, upTo]) => shipped(commit).slice(0, upTo));
   const teach = packs[0].slice(0, TEACH);
   const seen = new Set(['daily', 'calm'].flatMap((f) => JSON.parse(readFileSync(new URL(`${f}.json`, DIR), 'utf8')).levels).concat(teach).map(canonical));
@@ -98,6 +103,11 @@ async function build() {
   const queue = POOLS.map((p, i) => [p, i]).filter(([, i]) => !made[i]); // a cache made with fewer pools only makes the new ones
   if (queue.length) await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => { while (queue.length) { const [p, i] = queue.shift(); made[i] = await shard(p); } }));
   if (cache) writeFileSync(cache, JSON.stringify(made));
+  return { packs, teach, seen, until, made };
+}
+
+async function build() {
+  const { packs, teach, seen, until, made } = await sources();
   const pool = {};
   for (const l of [...packs.flat(), ...made.flat()]) {
     const key = canonical(l);

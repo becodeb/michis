@@ -64,6 +64,10 @@ UI copy in Spanish like the rest of the game; code in English; no dependencies; 
 - [x] C16 "I left a level half way, came back and it started from zero" (owner 2026-12-29). Closed on the win sheet, the app opened the
       same finished level from zero, and a finished level played again was never restored. Also: two open windows erased each other's save.
       Branch `fix/keep-game`. Route: direct inline (few lines in three files, already read to diagnose).
+- [ ] C17 Difficulty proportional to solving time (owner 2026-12-31: "use us to experiment, any difficulty, any order, until you find out what
+      it depends on"). a) the experiment: levels 121-180 and 331-390 are 60 designed levels, the same 48 boards for both players. b) read it
+      with `node tools/experiment-report.mjs BASE`. c) recalibrate human.mjs and reorder what nobody played. Branch `feat/time-experiment`.
+      Route: delegated direct, verified by the parent.
 
 ## Checks
 TDD off (same as mvp.md). `node --test tools/*.test.mjs scripts/*.test.mjs server.test.mjs`; smoke, check-features, check-hard,
@@ -134,3 +138,9 @@ check-calm, check-offline. Delivery: one branch `feat/calm-mode`, forecast ~700 
 - 2026-12-29: C16. All three reproduced first with `scripts/check-resume.mjs` (6 of 7 failing), then fixed. Which one hit the owner is an
   inference: the public totals of level 89 show one player with two wins and one run left half way, which fits the first two. Unit 249;
   check-resume, check-daily, smoke, check-calm, check-features, check-hard, check-strip, check-secretos, check-plays and check-offline pass.
+- 2026-12-31: C17a. Before it, 97 clean levels of the 1.23.0 curve: the order agrees with the times only fairly (rank 0.62 and 0.48), the
+  11 marked levels all came in under the estimate and "very hard" was no slower than "hard". The best refit caps the dearest step at 3 and
+  halves the weight of the rest, for a small gain (0.387 against 0.397 in log), so played boards cannot tell the features apart.
+  Design: 3 sizes x 4 bands of the dearest step x 2 of the rest x 2 of alternatives, plus 12 boards that come back turned at least 25 levels
+  later (how much is chance). No marks on them. Limit: few boards with a very dear step exist, so there the alternatives barely differ.
+  Unit 261; check-daily, smoke, check-hard, check-features and check-offline pass.

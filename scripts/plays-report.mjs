@@ -16,7 +16,7 @@ import { locate, locateCalm, lapLevel } from '../public/js/sequence.js';
 
 const MIN_LEVELS = 8; // fewer levels than this say nothing about a correlation
 const LEVELS_URL = new URL('../public/levels/', import.meta.url);
-export const OLD_BOARDS = ['16199ce', 'cef7e90'];
+export const OLD_BOARDS = ['16199ce', 'cef7e90', '8c4f502']; // 8c4f502: the packs before the timing experiment replaced levels 121-180 and 331-390
 const pack = (file) => JSON.parse(fs.readFileSync(new URL(file, LEVELS_URL), 'utf8'));
 const oldPack = (commit) => (file) => JSON.parse(execFileSync('git', ['show', `${commit}:public/levels/${file}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
 
